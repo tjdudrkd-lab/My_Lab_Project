@@ -1,0 +1,10 @@
+{
+  "hospital": "강릉아산병원",
+  "date": "2026-11-20",
+  "time": "10:30",
+  "doc_type": "예약증",
+  "prep": ["전날 밤 9시 이후 금식"],
+  "need_companion": true,
+  "stay_hours": 2.5,
+  "confidence": 0.92
+}
