@@ -1,0 +1,11 @@
+{
+  "_note": "가상 마을 거점. 좌표는 해당 면 소재지 부근 대략값. main_hospitals는 가짜 예약을 만들 때 주로 가는 병원(가까운 순).",
+  "stops": [
+    {"id": "S1", "name": "평창 진부면 행정복지센터 앞", "lat": 37.6375, "lng": 128.5650, "main_hospitals": ["GNAH", "WJSV"]},
+    {"id": "S2", "name": "정선 임계면 마을회관 앞",     "lat": 37.4930, "lng": 128.8530, "main_hospitals": ["GNAH"]},
+    {"id": "S3", "name": "횡성 안흥면 복지회관 앞",     "lat": 37.4870, "lng": 128.1580, "main_hospitals": ["WJSV"]},
+    {"id": "S4", "name": "영월 주천면 버스정류장",      "lat": 37.2700, "lng": 128.2700, "main_hospitals": ["WJSV"]},
+    {"id": "S5", "name": "홍천 내촌면 행정복지센터 앞", "lat": 37.7930, "lng": 128.0880, "main_hospitals": ["CCSS", "KNUH"]},
+    {"id": "S6", "name": "인제 기린면 현리 정류장",     "lat": 37.9520, "lng": 128.3180, "main_hospitals": ["CCSS", "KNUH"]}
+  ]
+}

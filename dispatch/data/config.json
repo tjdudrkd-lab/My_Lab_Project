@@ -1,0 +1,10 @@
+{
+  "vehicle_capacity": 15,
+  "arrival_margin_min": 30,
+  "boarding_min": 3,
+  "outbound_window_min": 120,
+  "return_window_min": 60,
+  "return_buffer_min": 10,
+  "fallback_speed_kmh": 45,
+  "fallback_road_factor": 1.4
+}

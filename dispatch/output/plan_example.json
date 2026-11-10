@@ -1,0 +1,949 @@
+{
+  "dates": [
+    "2026-11-19",
+    "2026-11-20"
+  ],
+  "trips": [
+    {
+      "trip_id": "2026-11-19_KNUH_out_1",
+      "date": "2026-11-19",
+      "direction": "가는편",
+      "hospital": "강원대학교병원",
+      "depart_time": "08:35",
+      "arrive_time": "09:30",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S5",
+          "stop_name": "홍천 내촌면 행정복지센터 앞",
+          "time": "08:35",
+          "riders": [
+            {
+              "reservation_id": "r026",
+              "user_id": "u026",
+              "appointment": "10:00",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-19_KNUH_out_2",
+      "date": "2026-11-19",
+      "direction": "가는편",
+      "hospital": "강원대학교병원",
+      "depart_time": "13:05",
+      "arrive_time": "14:00",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S5",
+          "stop_name": "홍천 내촌면 행정복지센터 앞",
+          "time": "13:05",
+          "riders": [
+            {
+              "reservation_id": "r025",
+              "user_id": "u025",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-19_KNUH_ret_1",
+      "date": "2026-11-19",
+      "direction": "오는편",
+      "hospital": "강원대학교병원",
+      "depart_time": "11:40",
+      "arrive_time": "12:35",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S5",
+          "stop_name": "홍천 내촌면 행정복지센터 앞",
+          "time": "12:35",
+          "riders": [
+            {
+              "reservation_id": "r026",
+              "user_id": "u026",
+              "appointment": "10:00",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "11:30",
+              "wait_min": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-19_KNUH_ret_2",
+      "date": "2026-11-19",
+      "direction": "오는편",
+      "hospital": "강원대학교병원",
+      "depart_time": "17:10",
+      "arrive_time": "18:05",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S5",
+          "stop_name": "홍천 내촌면 행정복지센터 앞",
+          "time": "18:05",
+          "riders": [
+            {
+              "reservation_id": "r025",
+              "user_id": "u025",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "17:00",
+              "wait_min": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-19_WJSV_out_1",
+      "date": "2026-11-19",
+      "direction": "가는편",
+      "hospital": "원주세브란스기독병원",
+      "depart_time": "08:15",
+      "arrive_time": "09:00",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S4",
+          "stop_name": "영월 주천면 버스정류장",
+          "time": "08:15",
+          "riders": [
+            {
+              "reservation_id": "r027",
+              "user_id": "u027",
+              "appointment": "09:30",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-19_WJSV_out_2",
+      "date": "2026-11-19",
+      "direction": "가는편",
+      "hospital": "원주세브란스기독병원",
+      "depart_time": "13:25",
+      "arrive_time": "14:00",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S3",
+          "stop_name": "횡성 안흥면 복지회관 앞",
+          "time": "13:25",
+          "riders": [
+            {
+              "reservation_id": "r028",
+              "user_id": "u028",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-19_WJSV_ret_1",
+      "date": "2026-11-19",
+      "direction": "오는편",
+      "hospital": "원주세브란스기독병원",
+      "depart_time": "11:40",
+      "arrive_time": "12:25",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S4",
+          "stop_name": "영월 주천면 버스정류장",
+          "time": "12:25",
+          "riders": [
+            {
+              "reservation_id": "r027",
+              "user_id": "u027",
+              "appointment": "09:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "11:30",
+              "wait_min": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-19_WJSV_ret_2",
+      "date": "2026-11-19",
+      "direction": "오는편",
+      "hospital": "원주세브란스기독병원",
+      "depart_time": "15:40",
+      "arrive_time": "16:15",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S3",
+          "stop_name": "횡성 안흥면 복지회관 앞",
+          "time": "16:15",
+          "riders": [
+            {
+              "reservation_id": "r028",
+              "user_id": "u028",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "15:30",
+              "wait_min": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_GNAH_out_1",
+      "date": "2026-11-20",
+      "direction": "가는편",
+      "hospital": "강릉아산병원",
+      "depart_time": "06:41",
+      "arrive_time": "08:30",
+      "passenger_count": 11,
+      "stops": [
+        {
+          "stop": "S2",
+          "stop_name": "정선 임계면 마을회관 앞",
+          "time": "06:41",
+          "riders": [
+            {
+              "reservation_id": "r016",
+              "user_id": "u016",
+              "appointment": "09:30",
+              "need_companion": false,
+              "note": ""
+            },
+            {
+              "reservation_id": "r007",
+              "user_id": "u007",
+              "appointment": "10:00",
+              "need_companion": true,
+              "note": "동행 필요"
+            },
+            {
+              "reservation_id": "r015",
+              "user_id": "u015",
+              "appointment": "10:00",
+              "need_companion": false,
+              "note": ""
+            },
+            {
+              "reservation_id": "r005",
+              "user_id": "u005",
+              "appointment": "10:30",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        },
+        {
+          "stop": "S1",
+          "stop_name": "평창 진부면 행정복지센터 앞",
+          "time": "07:40",
+          "riders": [
+            {
+              "reservation_id": "r003",
+              "user_id": "u003",
+              "appointment": "09:00",
+              "need_companion": false,
+              "note": ""
+            },
+            {
+              "reservation_id": "r008",
+              "user_id": "u008",
+              "appointment": "09:30",
+              "need_companion": true,
+              "note": "동행 필요"
+            },
+            {
+              "reservation_id": "r014",
+              "user_id": "u014",
+              "appointment": "09:30",
+              "need_companion": false,
+              "note": ""
+            },
+            {
+              "reservation_id": "r006",
+              "user_id": "u006",
+              "appointment": "10:00",
+              "need_companion": true,
+              "note": "동행 필요"
+            },
+            {
+              "reservation_id": "r017",
+              "user_id": "u017",
+              "appointment": "10:00",
+              "need_companion": false,
+              "note": ""
+            },
+            {
+              "reservation_id": "r013",
+              "user_id": "u013",
+              "appointment": "10:30",
+              "need_companion": false,
+              "note": ""
+            },
+            {
+              "reservation_id": "r001",
+              "user_id": "u001",
+              "appointment": "11:00",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_GNAH_out_2",
+      "date": "2026-11-20",
+      "direction": "가는편",
+      "hospital": "강릉아산병원",
+      "depart_time": "12:11",
+      "arrive_time": "14:00",
+      "passenger_count": 6,
+      "stops": [
+        {
+          "stop": "S2",
+          "stop_name": "정선 임계면 마을회관 앞",
+          "time": "12:11",
+          "riders": [
+            {
+              "reservation_id": "r010",
+              "user_id": "u010",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": ""
+            },
+            {
+              "reservation_id": "r009",
+              "user_id": "u009",
+              "appointment": "15:00",
+              "need_companion": true,
+              "note": "동행 필요"
+            },
+            {
+              "reservation_id": "r012",
+              "user_id": "u012",
+              "appointment": "15:00",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        },
+        {
+          "stop": "S1",
+          "stop_name": "평창 진부면 행정복지센터 앞",
+          "time": "13:10",
+          "riders": [
+            {
+              "reservation_id": "r002",
+              "user_id": "u002",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": ""
+            },
+            {
+              "reservation_id": "r004",
+              "user_id": "u004",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": ""
+            },
+            {
+              "reservation_id": "r011",
+              "user_id": "u011",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_GNAH_ret_1",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "강릉아산병원",
+      "depart_time": "12:10",
+      "arrive_time": "13:59",
+      "passenger_count": 6,
+      "stops": [
+        {
+          "stop": "S1",
+          "stop_name": "평창 진부면 행정복지센터 앞",
+          "time": "13:00",
+          "riders": [
+            {
+              "reservation_id": "r003",
+              "user_id": "u003",
+              "appointment": "09:00",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "11:00",
+              "wait_min": 70
+            },
+            {
+              "reservation_id": "r014",
+              "user_id": "u014",
+              "appointment": "09:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "11:00",
+              "wait_min": 70
+            },
+            {
+              "reservation_id": "r013",
+              "user_id": "u013",
+              "appointment": "10:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "12:00",
+              "wait_min": 10
+            }
+          ]
+        },
+        {
+          "stop": "S2",
+          "stop_name": "정선 임계면 마을회관 앞",
+          "time": "13:59",
+          "riders": [
+            {
+              "reservation_id": "r005",
+              "user_id": "u005",
+              "appointment": "10:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "11:30",
+              "wait_min": 40
+            },
+            {
+              "reservation_id": "r015",
+              "user_id": "u015",
+              "appointment": "10:00",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "12:00",
+              "wait_min": 10
+            },
+            {
+              "reservation_id": "r016",
+              "user_id": "u016",
+              "appointment": "09:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "12:00",
+              "wait_min": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_GNAH_ret_2",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "강릉아산병원",
+      "depart_time": "13:10",
+      "arrive_time": "14:59",
+      "passenger_count": 5,
+      "stops": [
+        {
+          "stop": "S1",
+          "stop_name": "평창 진부면 행정복지센터 앞",
+          "time": "14:00",
+          "riders": [
+            {
+              "reservation_id": "r001",
+              "user_id": "u001",
+              "appointment": "11:00",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "12:30",
+              "wait_min": 40
+            },
+            {
+              "reservation_id": "r008",
+              "user_id": "u008",
+              "appointment": "09:30",
+              "need_companion": true,
+              "note": "동행 필요",
+              "expected_end": "12:30",
+              "wait_min": 40
+            },
+            {
+              "reservation_id": "r017",
+              "user_id": "u017",
+              "appointment": "10:00",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "12:30",
+              "wait_min": 40
+            },
+            {
+              "reservation_id": "r006",
+              "user_id": "u006",
+              "appointment": "10:00",
+              "need_companion": true,
+              "note": "동행 필요",
+              "expected_end": "13:00",
+              "wait_min": 10
+            }
+          ]
+        },
+        {
+          "stop": "S2",
+          "stop_name": "정선 임계면 마을회관 앞",
+          "time": "14:59",
+          "riders": [
+            {
+              "reservation_id": "r007",
+              "user_id": "u007",
+              "appointment": "10:00",
+              "need_companion": true,
+              "note": "동행 필요",
+              "expected_end": "13:00",
+              "wait_min": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_GNAH_ret_3",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "강릉아산병원",
+      "depart_time": "17:10",
+      "arrive_time": "18:59",
+      "passenger_count": 5,
+      "stops": [
+        {
+          "stop": "S1",
+          "stop_name": "평창 진부면 행정복지센터 앞",
+          "time": "18:00",
+          "riders": [
+            {
+              "reservation_id": "r011",
+              "user_id": "u011",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "16:30",
+              "wait_min": 40
+            },
+            {
+              "reservation_id": "r002",
+              "user_id": "u002",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "17:00",
+              "wait_min": 10
+            },
+            {
+              "reservation_id": "r004",
+              "user_id": "u004",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "17:00",
+              "wait_min": 10
+            }
+          ]
+        },
+        {
+          "stop": "S2",
+          "stop_name": "정선 임계면 마을회관 앞",
+          "time": "18:59",
+          "riders": [
+            {
+              "reservation_id": "r010",
+              "user_id": "u010",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "16:00",
+              "wait_min": 70
+            },
+            {
+              "reservation_id": "r012",
+              "user_id": "u012",
+              "appointment": "15:00",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "16:00",
+              "wait_min": 70
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_GNAH_ret_4",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "강릉아산병원",
+      "depart_time": "18:10",
+      "arrive_time": "19:10",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S2",
+          "stop_name": "정선 임계면 마을회관 앞",
+          "time": "19:10",
+          "riders": [
+            {
+              "reservation_id": "r009",
+              "user_id": "u009",
+              "appointment": "15:00",
+              "need_companion": true,
+              "note": "동행 필요",
+              "expected_end": "18:00",
+              "wait_min": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_WJSV_out_1",
+      "date": "2026-11-20",
+      "direction": "가는편",
+      "hospital": "원주세브란스기독병원",
+      "depart_time": "07:00",
+      "arrive_time": "10:00",
+      "passenger_count": 3,
+      "stops": [
+        {
+          "stop": "S1",
+          "stop_name": "평창 진부면 행정복지센터 앞",
+          "time": "07:00",
+          "riders": [
+            {
+              "reservation_id": "r019",
+              "user_id": "u019",
+              "appointment": "10:30",
+              "need_companion": true,
+              "note": "동행 필요"
+            }
+          ]
+        },
+        {
+          "stop": "S4",
+          "stop_name": "영월 주천면 버스정류장",
+          "time": "08:33",
+          "riders": [
+            {
+              "reservation_id": "r021",
+              "user_id": "u021",
+              "appointment": "11:30",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        },
+        {
+          "stop": "S3",
+          "stop_name": "횡성 안흥면 복지회관 앞",
+          "time": "09:25",
+          "riders": [
+            {
+              "reservation_id": "r020",
+              "user_id": "u020",
+              "appointment": "11:00",
+              "need_companion": true,
+              "note": "동행 필요"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_WJSV_out_2",
+      "date": "2026-11-20",
+      "direction": "가는편",
+      "hospital": "원주세브란스기독병원",
+      "depart_time": "12:03",
+      "arrive_time": "13:30",
+      "passenger_count": 2,
+      "stops": [
+        {
+          "stop": "S4",
+          "stop_name": "영월 주천면 버스정류장",
+          "time": "12:03",
+          "riders": [
+            {
+              "reservation_id": "r018",
+              "user_id": "u018",
+              "appointment": "14:30",
+              "need_companion": true,
+              "note": "동행 필요"
+            }
+          ]
+        },
+        {
+          "stop": "S3",
+          "stop_name": "횡성 안흥면 복지회관 앞",
+          "time": "12:55",
+          "riders": [
+            {
+              "reservation_id": "r022",
+              "user_id": "u022",
+              "appointment": "14:00",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_WJSV_ret_1",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "원주세브란스기독병원",
+      "depart_time": "13:40",
+      "arrive_time": "15:58",
+      "passenger_count": 2,
+      "stops": [
+        {
+          "stop": "S4",
+          "stop_name": "영월 주천면 버스정류장",
+          "time": "14:25",
+          "riders": [
+            {
+              "reservation_id": "r021",
+              "user_id": "u021",
+              "appointment": "11:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "12:30",
+              "wait_min": 70
+            }
+          ]
+        },
+        {
+          "stop": "S1",
+          "stop_name": "평창 진부면 행정복지센터 앞",
+          "time": "15:58",
+          "riders": [
+            {
+              "reservation_id": "r019",
+              "user_id": "u019",
+              "appointment": "10:30",
+              "need_companion": true,
+              "note": "동행 필요",
+              "expected_end": "13:30",
+              "wait_min": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_WJSV_ret_2",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "원주세브란스기독병원",
+      "depart_time": "14:10",
+      "arrive_time": "14:45",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S3",
+          "stop_name": "횡성 안흥면 복지회관 앞",
+          "time": "14:45",
+          "riders": [
+            {
+              "reservation_id": "r020",
+              "user_id": "u020",
+              "appointment": "11:00",
+              "need_companion": true,
+              "note": "동행 필요",
+              "expected_end": "14:00",
+              "wait_min": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_WJSV_ret_3",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "원주세브란스기독병원",
+      "depart_time": "16:10",
+      "arrive_time": "16:45",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S3",
+          "stop_name": "횡성 안흥면 복지회관 앞",
+          "time": "16:45",
+          "riders": [
+            {
+              "reservation_id": "r022",
+              "user_id": "u022",
+              "appointment": "14:00",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "16:00",
+              "wait_min": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_WJSV_ret_4",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "원주세브란스기독병원",
+      "depart_time": "17:40",
+      "arrive_time": "18:25",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S4",
+          "stop_name": "영월 주천면 버스정류장",
+          "time": "18:25",
+          "riders": [
+            {
+              "reservation_id": "r018",
+              "user_id": "u018",
+              "appointment": "14:30",
+              "need_companion": true,
+              "note": "동행 필요",
+              "expected_end": "17:30",
+              "wait_min": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_CCSS_out_1",
+      "date": "2026-11-20",
+      "direction": "가는편",
+      "hospital": "한림대학교춘천성심병원",
+      "depart_time": "12:12",
+      "arrive_time": "14:00",
+      "passenger_count": 2,
+      "stops": [
+        {
+          "stop": "S6",
+          "stop_name": "인제 기린면 현리 정류장",
+          "time": "12:12",
+          "riders": [
+            {
+              "reservation_id": "r024",
+              "user_id": "u024",
+              "appointment": "15:00",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        },
+        {
+          "stop": "S5",
+          "stop_name": "홍천 내촌면 행정복지센터 앞",
+          "time": "13:05",
+          "riders": [
+            {
+              "reservation_id": "r023",
+              "user_id": "u023",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "trip_id": "2026-11-20_CCSS_ret_1",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "한림대학교춘천성심병원",
+      "depart_time": "17:10",
+      "arrive_time": "18:58",
+      "passenger_count": 2,
+      "stops": [
+        {
+          "stop": "S5",
+          "stop_name": "홍천 내촌면 행정복지센터 앞",
+          "time": "18:05",
+          "riders": [
+            {
+              "reservation_id": "r023",
+              "user_id": "u023",
+              "appointment": "14:30",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "17:00",
+              "wait_min": 10
+            }
+          ]
+        },
+        {
+          "stop": "S6",
+          "stop_name": "인제 기린면 현리 정류장",
+          "time": "18:58",
+          "riders": [
+            {
+              "reservation_id": "r024",
+              "user_id": "u024",
+              "appointment": "15:00",
+              "need_companion": false,
+              "note": "",
+              "expected_end": "16:00",
+              "wait_min": 70
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "reservation_id": "r029",
+      "reason": "확인 필요"
+    },
+    {
+      "reservation_id": "r030",
+      "reason": "확인 필요"
+    }
+  ],
+  "warnings": [],
+  "summary": {
+    "reservations_in": 30,
+    "planned": 28,
+    "excluded": 2,
+    "outbound_trips": 9,
+    "return_trips": 13,
+    "return_wait_avg_min": 28.2,
+    "return_wait_max_min": 70
+  }
+}
