@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# 루트 .gitignore의 파이썬용 lib/ 규칙 예외 처리
+!lib/
