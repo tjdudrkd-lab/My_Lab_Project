@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import '../models/app_notification.dart';
 import '../models/guardian_trip.dart';
+import '../models/plan.dart';
 import '../models/reservation.dart';
 import 'fake_data.dart';
 
@@ -48,5 +49,11 @@ class ReservationRepository {
     final list = fakeNotificationJson.map(AppNotification.fromJson).toList();
     list.sort((a, b) => b.time.compareTo(a.time));
     return list;
+  }
+
+  /// 기사·운영자: 날짜별 운행 계획
+  /// 나중에: Firestore plans 컬렉션에서 해당 날짜 문서 읽기
+  Future<Plan> getPlan(String date) async {
+    return Plan.fromJson(fakePlanJson);
   }
 }
