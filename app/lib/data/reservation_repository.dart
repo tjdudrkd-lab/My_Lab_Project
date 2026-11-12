@@ -56,4 +56,21 @@ class ReservationRepository {
   Future<Plan> getPlan(String date) async {
     return Plan.fromJson(fakePlanJson);
   }
+
+  /// 운영자: 신뢰도가 낮아 "확인 필요"인 예약들
+  /// 나중에: Firestore reservations에서 status == "확인 필요"인 것만 읽기
+  Future<List<Reservation>> getCheckReservations() async {
+    final all = await getReservations();
+    return all.where((r) => r.needsCheck).toList();
+  }
+
+  /// 운영자: 운행 계획 승인. 나중에: plans 문서의 status를 approved로 바꾸고 알림 발송
+  Future<void> approvePlan(String date) async {
+    await Future.delayed(const Duration(milliseconds: 600));
+  }
+
+  /// 운영자: 확인 필요 예약을 확정. 나중에: reservations 문서 status 변경
+  Future<void> confirmReservation(Reservation reservation) async {
+    await Future.delayed(const Duration(milliseconds: 400));
+  }
 }

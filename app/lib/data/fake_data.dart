@@ -46,7 +46,18 @@ const Map<String, dynamic> _r4 = {
   'confidence': 0.55, // 낮은 신뢰도 → "확인 필요" 테스트용
 };
 
-const List<Map<String, dynamic>> fakeReservationJson = [_r1, _r2, _r3, _r4];
+const Map<String, dynamic> _r5 = {
+  'hospital': '한림대 춘천성심병원',
+  'date': '2026-11-25',
+  'time': '15:00',
+  'doc_type': '안내문',
+  'prep': ['혈압약은 평소대로 먹기'],
+  'need_companion': false,
+  'stay_hours': 2.0,
+  'confidence': 0.62, // 낮은 신뢰도 → "확인 필요" 테스트용
+};
+
+const List<Map<String, dynamic>> fakeReservationJson = [_r1, _r2, _r3, _r4, _r5];
 
 // ── 보호자 화면용: 가족의 예약 + 탑승/귀가 정보 ─────────────────
 // 임시 모양. 실제로는 users + reservations + plans를 합쳐서 만들게 됨.

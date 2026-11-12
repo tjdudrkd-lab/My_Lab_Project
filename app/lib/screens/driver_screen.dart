@@ -3,6 +3,7 @@ import '../app_colors.dart';
 import '../data/reservation_repository.dart';
 import '../models/plan.dart';
 import '../utils/format.dart';
+import '../widgets/stat_box.dart';
 
 class DriverScreen extends StatefulWidget {
   const DriverScreen({super.key});
@@ -119,21 +120,21 @@ class _DriverScreenState extends State<DriverScreen> {
             Row(
               children: [
                 Expanded(
-                  child: _StatBox(
+                  child: StatBox(
                     label: '출발',
                     value: formatTime(vehicle.departTime),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _StatBox(
+                  child: StatBox(
                     label: '탑승 확인',
                     value: '${_boarded.length} / ${vehicle.passengerCount}명',
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _StatBox(
+                  child: StatBox(
                     label: '동행 필요',
                     value: '${vehicle.companionCount}명',
                     highlight: vehicle.companionCount > 0,
@@ -199,46 +200,6 @@ class _SectionTitle extends StatelessWidget {
             Text(hint!,
                 style: const TextStyle(fontSize: 13, color: AppColors.slate)),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _StatBox extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool highlight;
-
-  const _StatBox({
-    required this.label,
-    required this.value,
-    this.highlight = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: highlight ? AppColors.noticeBg : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFDDE3E0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label,
-              style: const TextStyle(fontSize: 13, color: AppColors.slate)),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: highlight ? AppColors.busAmber : AppColors.ink,
-            ),
-          ),
         ],
       ),
     );
