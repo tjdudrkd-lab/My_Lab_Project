@@ -32,7 +32,11 @@ class RoleSelectScreen extends StatelessWidget {
                     letterSpacing: -1,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const Text(
+                  '원주세브란스기독병원 동행 셔틀',
+                  style: TextStyle(fontSize: 15, color: AppColors.slate),
+                ),
+                const SizedBox(height: 16),
                 const Text(
                   '누구로 시작할까요?',
                   style: TextStyle(fontSize: 22, color: AppColors.ink),
