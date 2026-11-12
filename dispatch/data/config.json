@@ -5,7 +5,27 @@
   "boarding_min": 3,
   "outbound_window_min": 120,
   "after_done_min": 30,
-  "return_rounds": ["10:00", "12:00", "14:00", "16:00", "18:00", "20:00"],
+  "return_mode": "fixed",
+  "return_rounds": [
+    "10:00",
+    "12:00",
+    "14:00",
+    "16:00",
+    "18:00",
+    "20:00"
+  ],
+  "immediate_batch_min": 15,
+  "ai_window_min": 60,
+  "test_minutes": {
+    "채혈": 30,
+    "엑스레이": 30,
+    "심전도": 30,
+    "초음파": 60,
+    "CT": 60,
+    "MRI": 90,
+    "내시경": 120,
+    "기타": 60
+  },
   "fallback_speed_kmh": 45,
   "fallback_road_factor": 1.4
 }

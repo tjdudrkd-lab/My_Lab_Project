@@ -15,9 +15,23 @@
       "passenger_count": 5,
       "stops": [
         {
+          "stop": "S3",
+          "stop_name": "귀래면 행정복지센터 앞",
+          "time": "07:17",
+          "riders": [
+            {
+              "reservation_id": "r001",
+              "user_id": "u001",
+              "appointment": "09:00",
+              "need_companion": false,
+              "note": ""
+            }
+          ]
+        },
+        {
           "stop": "S4",
           "stop_name": "신림면 행정복지센터 앞",
-          "time": "07:17",
+          "time": "07:55",
           "riders": [
             {
               "reservation_id": "r010",
@@ -46,20 +60,6 @@
               "appointment": "09:30",
               "need_companion": true,
               "note": "동행 필요"
-            }
-          ]
-        },
-        {
-          "stop": "S3",
-          "stop_name": "귀래면 행정복지센터 앞",
-          "time": "07:55",
-          "riders": [
-            {
-              "reservation_id": "r001",
-              "user_id": "u001",
-              "appointment": "09:00",
-              "need_companion": false,
-              "note": ""
             }
           ]
         }
@@ -350,28 +350,28 @@
       "passenger_count": 2,
       "stops": [
         {
-          "stop": "S4",
-          "stop_name": "신림면 행정복지센터 앞",
+          "stop": "S3",
+          "stop_name": "귀래면 행정복지센터 앞",
           "time": "12:17",
           "riders": [
             {
-              "reservation_id": "r024",
-              "user_id": "u024",
-              "appointment": "15:00",
+              "reservation_id": "r025",
+              "user_id": "u025",
+              "appointment": "14:00",
               "need_companion": false,
               "note": ""
             }
           ]
         },
         {
-          "stop": "S3",
-          "stop_name": "귀래면 행정복지센터 앞",
+          "stop": "S4",
+          "stop_name": "신림면 행정복지센터 앞",
           "time": "12:55",
           "riders": [
             {
-              "reservation_id": "r025",
-              "user_id": "u025",
-              "appointment": "14:00",
+              "reservation_id": "r024",
+              "user_id": "u024",
+              "appointment": "15:00",
               "need_companion": false,
               "note": ""
             }
@@ -492,9 +492,26 @@
       "passenger_count": 4,
       "stops": [
         {
+          "stop": "S3",
+          "stop_name": "귀래면 행정복지센터 앞",
+          "time": "12:35",
+          "riders": [
+            {
+              "reservation_id": "r001",
+              "user_id": "u001",
+              "appointment": "09:00",
+              "need_companion": false,
+              "note": "",
+              "done_time": "11:30",
+              "confirmed": false,
+              "wait_min": 30
+            }
+          ]
+        },
+        {
           "stop": "S4",
           "stop_name": "신림면 행정복지센터 앞",
-          "time": "12:35",
+          "time": "13:13",
           "riders": [
             {
               "reservation_id": "r005",
@@ -525,23 +542,6 @@
               "done_time": "11:00",
               "confirmed": false,
               "wait_min": 60
-            }
-          ]
-        },
-        {
-          "stop": "S3",
-          "stop_name": "귀래면 행정복지센터 앞",
-          "time": "13:13",
-          "riders": [
-            {
-              "reservation_id": "r001",
-              "user_id": "u001",
-              "appointment": "09:00",
-              "need_companion": false,
-              "note": "",
-              "done_time": "11:30",
-              "confirmed": false,
-              "wait_min": 30
             }
           ]
         }
@@ -945,14 +945,14 @@
       "passenger_count": 2,
       "stops": [
         {
-          "stop": "S4",
-          "stop_name": "신림면 행정복지센터 앞",
+          "stop": "S3",
+          "stop_name": "귀래면 행정복지센터 앞",
           "time": "18:35",
           "riders": [
             {
-              "reservation_id": "r024",
-              "user_id": "u024",
-              "appointment": "15:00",
+              "reservation_id": "r025",
+              "user_id": "u025",
+              "appointment": "14:00",
               "need_companion": false,
               "note": "",
               "done_time": "16:00",
@@ -962,14 +962,14 @@
           ]
         },
         {
-          "stop": "S3",
-          "stop_name": "귀래면 행정복지센터 앞",
+          "stop": "S4",
+          "stop_name": "신림면 행정복지센터 앞",
           "time": "19:13",
           "riders": [
             {
-              "reservation_id": "r025",
-              "user_id": "u025",
-              "appointment": "14:00",
+              "reservation_id": "r024",
+              "user_id": "u024",
+              "appointment": "15:00",
               "need_companion": false,
               "note": "",
               "done_time": "16:00",
@@ -1057,6 +1057,9 @@
     "return_trips": 11,
     "vehicles_used": 3,
     "vehicle_shortage": 3,
+    "vehicles_needed": 6,
+    "drive_min_total": 1454,
+    "riders_per_vehicle": 4.7,
     "return_wait_avg_min": 80.4,
     "return_wait_max_min": 120
   },
@@ -1561,5 +1564,6 @@
       "confidence": 0.45,
       "status": "확인 필요"
     }
-  ]
+  ],
+  "cancelled": []
 }

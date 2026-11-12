@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from fake_data import make_fake_reservations
-from planner import confirm_return, make_plan
+from planner import confirm_return, make_plan, replan
 
 OUT = Path(__file__).parent / "output"
 
@@ -50,13 +50,29 @@ def print_plan(plan):
 def print_receipt(rid, done, result):
     print(f"\n[영수증] {rid} 진료 종료 {done} -> {result['status']}"
           f" (귀가 회차 {result['before_round']} -> {result['after_round']})")
-    if not result["changes"]:
+    print_changes(result["changes"])
+
+
+def _fmt(x):
+    """승객 1명의 탑승 정보를 한 줄로."""
+    if not x:
+        return "-"
+    if x["round"] == "대체 수단":
+        return "대체 수단 필요"
+    head = f"{x['round']}회차 " if x["round"] else ""
+    return f"{head}{x['vehicle'] or '차량없음'} {x['stop_time']}"
+
+
+def print_changes(changes):
+    if not changes:
         print("   바뀐 승객 없음")
-    for c in result["changes"]:
-        b, a = c["before"] or {}, c["after"] or {}
-        print(f"   {c['reservation_id']} {c['direction']}: "
-              f"{b.get('round')}회차 {b.get('vehicle')} {b.get('stop_time')}"
-              f"  ->  {a.get('round')}회차 {a.get('vehicle')} {a.get('stop_time')}")
+    for c in changes:
+        print(f"   {c['reservation_id']} {c['direction']}: {_fmt(c['before'])}  ->  {_fmt(c['after'])}")
+
+
+def print_replan(result):
+    print(f"\n[이벤트] {result['message']}  -> 영향받는 승객 {len(result['affected'])}명: {', '.join(result['affected']) or '없음'}")
+    print_changes(result["changes"])
 
 
 if __name__ == "__main__":
@@ -85,4 +101,28 @@ if __name__ == "__main__":
     for k, v in plan["summary"].items():
         print(f"   {k}: {v}")
     (OUT / "plan_after_receipts.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # ---- 2번 기능: 추가 검사·지연·결행이 생기면 다시 짜기 ----
+    print("\n\n" + "#" * 64)
+    print("재계획 시나리오")
+    print("#" * 64)
+    events = [
+        {"type": "추가검사", "reservation_id": "r004", "test": "CT"},
+        {"type": "진료지연", "minutes": 40, "reservation_ids": ["r005", "r010", "r015"]},
+        {"type": "결행", "date": "2026-11-20", "round": "16:00"},              # 폭설로 16시 회차 전 노선 취소
+        {"type": "결행", "trip_id": "2026-11-20_WJSV_R3_out_3"},             # 차량이 없던 북부 가는 편 취소
+    ]
+    for ev in events:
+        result = replan(plan, ev)
+        print_replan(result)
+        plan = result["plan"]
+
+    print("\n재계획 후 요약:")
+    for k, v in plan["summary"].items():
+        print(f"   {k}: {v}")
+    if plan["fallback"]:
+        print("\n대체 수단 필요:")
+        for f in plan["fallback"]:
+            print(f"   {f['reservation_id']} - {f['reason']}")
+    (OUT / "plan_after_replan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\n저장: {OUT}")
