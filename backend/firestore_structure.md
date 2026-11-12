@@ -11,10 +11,14 @@
 | registered | true | 사전 등록 확인 여부 |
 | created_at | 시간 | 가입 시각 |
 
-## reservations — 예약 (shared/schema.json 기준)
+## reservations — 예약 (shared/schema.json 기준, 문서 이름 = reservation_id)
+※ 11/12 B의 dispatch 코드에 맞춰 수정: elder_id → user_id, reservation_id·pickup_stop·check_reasons 추가
+
 | 필드 | 예시 | 설명 |
 |---|---|---|
-| elder_id | "user_001" | 예약한 어르신 |
+| reservation_id | "r3fa9c2d1" | 예약 번호 |
+| user_id | "u001" | 예약한 어르신 |
+| pickup_stop | "S1" | 탑승 거점 id (dispatch/data/stops.json) |
 | hospital | "강릉아산병원" | 등록 병원 4곳 중 하나 |
 | date | "2026-11-20" | 진료 날짜 |
 | time | "10:30" | 진료 시각 |
@@ -24,19 +28,26 @@
 | stay_hours | 2.5 | 예상 체류시간 |
 | confidence | 0.92 | AI 판독 신뢰도 |
 | status | "확정" | 확정 / 확인 필요 / 취소 |
+| check_reasons | ["AI 신뢰도 낮음 (0.65)"] | '확인 필요'인 이유 (운영자 화면에 표시) |
 | created_at | 시간 | 등록 시각 |
 
 ※ 진료과 등 민감정보와 서류 원문은 저장하지 않음 (계획서 리스크 대응 항목)
 
-## plans — 운행 계획 (B의 make_plan() 결과)
+## plans — 운행 계획 (B의 make_plan() 결과, 문서 이름 = 날짜)
+※ 11/12 B의 make_plan() 출력에 맞춰 수정: vehicles → trips 등
+
 | 필드 | 예시 | 설명 |
 |---|---|---|
 | date | "2026-11-20" | 운행 날짜 |
-| vehicles | [ ... ] | 차량별 승차 순서·출발 시각·귀가 회차 |
 | status | "승인 대기" | 승인 대기 / 승인됨 |
+| trips | [ ... ] | 운행 목록. 1건 = trip_id, direction(가는편/오는편), hospital, depart_time, arrive_time, passenger_count, stops[거점별 time·riders] |
+| excluded | [{"reservation_id", "reason"}] | 배차에서 빠진 예약 ('확인 필요' 등) |
+| warnings | ["r005: 외래시간 밖"] | 주의 사항 |
+| summary | {planned, return_wait_avg_min, ...} | 요약 숫자 |
 | created_at | 시간 | 생성 시각 |
+| approved_by, approved_at | "op001", 시간 | 운영자 승인 기록 |
 
-※ vehicles 안쪽 형식은 B와 11/11 회의에서 확정
+※ trips 안쪽 형식은 dispatch/README.md 와 dispatch/output/plan_example.json 참고
 
 ## notifications — 알림·안내물
 | 필드 | 예시 | 설명 |
