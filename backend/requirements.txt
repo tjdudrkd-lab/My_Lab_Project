@@ -1,3 +1,5 @@
 fastapi
 uvicorn[standard]
 firebase-admin
+# 선택: 어르신 음성 안내 파일 만들기 (A make_voice)
+edge-tts
