@@ -110,3 +110,124 @@ const List<Map<String, dynamic>> fakeNotificationJson = [
     'read': true,
   },
 ];
+
+// ── 운행 계획 (기사·운영자 화면용) ─────────────────────────────
+// 임시 모양: B의 make_plan() 실제 출력 형식에 맞춰 키 이름 정리할 것.
+const Map<String, dynamic> fakePlanJson = {
+  'date': '2026-11-20',
+  'status': 'pending', // pending(승인 전) / approved(승인됨)
+  'vehicles': [
+    {
+      'id': '1호차',
+      'hospital': '강릉아산병원',
+      'depart_time': '07:40',
+      'arrive_time': '10:00',
+      'stops': [
+        {
+          'order': 1,
+          'pickup_point': '하장면 마을회관',
+          'pickup_time': '07:40',
+          'passengers': [
+            {
+              'name': '김순자',
+              'appointment_time': '10:30',
+              'need_companion': true,
+              'note': '동행 필요 · 귀가 시 보호자 대기',
+            },
+            {
+              'name': '이말순',
+              'appointment_time': '11:00',
+              'need_companion': false,
+              'note': '',
+            },
+          ],
+        },
+        {
+          'order': 2,
+          'pickup_point': '도계읍 버스정류장',
+          'pickup_time': '08:05',
+          'passengers': [
+            {
+              'name': '최영수',
+              'appointment_time': '10:30',
+              'need_companion': false,
+              'note': '지팡이 사용 · 승하차 도움',
+            },
+            {
+              'name': '정옥희',
+              'appointment_time': '13:00',
+              'need_companion': false,
+              'note': '',
+            },
+          ],
+        },
+        {
+          'order': 3,
+          'pickup_point': '신기면 보건지소',
+          'pickup_time': '08:30',
+          'passengers': [
+            {
+              'name': '한상철',
+              'appointment_time': '11:30',
+              'need_companion': false,
+              'note': '',
+            },
+          ],
+        },
+      ],
+      'return_trips': [
+        {
+          'round': 1,
+          'depart_time': '13:30',
+          'passengers': ['김순자', '최영수', '이말순'],
+        },
+        {
+          'round': 2,
+          'depart_time': '15:30',
+          'passengers': ['한상철', '정옥희'],
+        },
+      ],
+    },
+    {
+      'id': '2호차',
+      'hospital': '원주세브란스기독병원',
+      'depart_time': '12:40',
+      'arrive_time': '13:30',
+      'stops': [
+        {
+          'order': 1,
+          'pickup_point': '신림면 행정복지센터',
+          'pickup_time': '12:40',
+          'passengers': [
+            {
+              'name': '오복례',
+              'appointment_time': '14:00',
+              'need_companion': false,
+              'note': '',
+            },
+          ],
+        },
+        {
+          'order': 2,
+          'pickup_point': '귀래면 마을회관',
+          'pickup_time': '13:00',
+          'passengers': [
+            {
+              'name': '윤기남',
+              'appointment_time': '14:00',
+              'need_companion': true,
+              'note': '동행 필요',
+            },
+          ],
+        },
+      ],
+      'return_trips': [
+        {
+          'round': 1,
+          'depart_time': '15:40',
+          'passengers': ['오복례', '윤기남'],
+        },
+      ],
+    },
+  ],
+};
