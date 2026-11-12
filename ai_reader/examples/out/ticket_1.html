@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>탑승권 - 김순자</title>
+<style>
+  @page { size: A5 portrait; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 148mm; height: 210mm; overflow: hidden; padding: 8mm 9mm;
+    font-family: "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    color: #111; background: #fff;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    display: flex; flex-direction: column; gap: 3mm;
+  }
+  .head { display: flex; justify-content: space-between; align-items: baseline;
+          border-bottom: 1.2mm solid #1b6e5a; padding-bottom: 2mm; }
+  .head h1 { font-size: 22pt; color: #1b6e5a; letter-spacing: 1pt; }
+  .head .no { font-size: 11pt; color: #555; }
+  .name { font-size: 22pt; font-weight: 700; }
+  .name small { font-size: 15pt; font-weight: 400; }
+  .ride { background: #1b6e5a; color: #fff; border-radius: 4mm; padding: 4mm 5mm; }
+  .ride .day { font-size: 20pt; font-weight: 700; }
+  .ride .time { font-size: 44pt; font-weight: 900; line-height: 1.1; }
+  .ride .place { font-size: 20pt; font-weight: 700; }
+  .row { font-size: 15pt; line-height: 1.35; }
+  .row b { display: inline-block; min-width: 25mm; color: #1b6e5a; }
+  .must { border: 0.9mm solid #c0392b; border-radius: 3mm; padding: 2.5mm 4mm; }
+  .must h2 { font-size: 15pt; color: #c0392b; margin-bottom: 1.5mm; }
+  .must li { font-size: 15pt; line-height: 1.4; margin-left: 6mm; }
+  .badge { display: inline-block; background: #fdecea; color: #c0392b; font-weight: 700;
+           border-radius: 2mm; padding: 1mm 3mm; font-size: 14pt; }
+  .foot { margin-top: auto; border-top: 0.4mm dashed #888; padding-top: 3mm;
+          font-size: 11pt; color: #333; line-height: 1.45; }
+  .foot .tel { font-size: 16pt; font-weight: 700; color: #111; }
+</style>
+</head>
+<body>
+  <div class="head"><h1>병원 가는 날 탑승권</h1><span class="no">T-1120-01</span></div>
+  <div class="name">김순자 <small>어르신</small></div>
+
+  <div class="ride">
+    <div class="day">11월 20일(금)</div>
+    <div class="time">아침 8시 10분</div>
+    <div class="place">A마을 마을회관 앞에서 타세요</div>
+  </div>
+
+  <div class="row"><b>병원</b>원주세브란스기독병원 소화기내과</div>
+  <div class="row"><b>진료</b>오전 10시 30분 · 수면내시경</div>
+  <div class="row"><b>귀가</b>오후 2시 30분쯤 집 도착</div>
+  <div class="row"><span class="badge">보호자와 함께 가세요</span></div>
+
+  <div class="must"><h2>꼭 지켜 주세요</h2><ul><li>전날 밤 9시부터는 아무것도 드시지 마세요.</li></ul></div>
+
+  <div class="foot">
+    <div>기사 박기사 · 차량 12가 3456 · 010-3000-0001</div>
+    <div class="tel">문의 033-000-0000</div>
+    외래 동행 셔틀 운영센터
+  </div>
+</body>
+</html>

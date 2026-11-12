@@ -1,1 +1,74 @@
-A 담당 - 텍스트 판독 + 안내물 생성 (Python)
+# A파트: ai_reader (예약 문자 판독 + 안내물 생성)
+
+사진 없이 **글자 → 의미 해석**과 **사람별 안내물 생성**을 맡는 파이썬 패키지예요.
+기본 기능(판독, 안내 문구, 탑승권)은 외부 패키지 없이 Python 3.10 이상에서 돌아가요.
+
+## 빠른 시작
+```
+python -m unittest discover tests      # 단위 테스트 15개
+python tests/run_eval.py               # 테스트 문장 20개 판독 → tests/results_*.md
+python examples/make_examples.py       # 안내 문구·탑승권 PDF·음성 예시 → examples/out/
+```
+
+```python
+from ai_reader import read_text, make_guide, make_ticket_pdf, make_voice
+
+r = read_text("11월 20일 10시 30분 원주세브란스기독병원 소화기내과 수면내시경. 보호자 동반 필수. 전날 밤 9시 이후 금식")
+reservation = {"senior_name": "김순자", "village": "A마을", **r}
+plan = {"pickup_at": "2026-11-20T08:10", "pickup_place": "A마을 마을회관 앞", "return_at": "2026-11-20T14:30"}
+
+print(make_guide(reservation, plan, "senior"))
+make_ticket_pdf(reservation, plan, "ticket.pdf")
+make_voice(make_guide(reservation, plan, "senior"), "voice.mp3")
+```
+
+함수별 입력·출력 형식은 **[docs/ai_reader.md](docs/ai_reader.md)** 를 보세요 (D파트 연결용).
+
+## LLM 연결
+```
+export ANTHROPIC_API_KEY=...                 # 윈도우 PowerShell: $env:ANTHROPIC_API_KEY="..."
+export AI_READER_MODEL=claude-haiku-5-5      # 선택 (기본값)
+python tests/run_eval.py                     # → tests/results_llm.md
+python tests/run_eval.py --rule              # 규칙 기반과 비교
+```
+키가 없으면 자동으로 규칙 기반 판독과 템플릿 문구로 동작해요.
+다른 회사 API를 쓰기로 하면 `ai_reader/llm.py`의 `call_llm()`만 바꾸면 돼요.
+
+## 선택 설치
+| 기능 | 설치 | 비고 |
+|---|---|---|
+| 음성 (추천) | `pip install edge-tts` | 자연스러운 한국어, 인터넷 필요 |
+| 음성 (대안) | `pip install gTTS` 또는 `pip install pyttsx3` | pyttsx3는 인터넷 없이 됨 (윈도우 한국어 목소리) |
+| PDF | 보통 설치할 것 없음 | Chrome·Edge가 있으면 그걸로 변환. 없으면 `pip install playwright && playwright install chromium` |
+
+## 폴더
+```
+ai_reader/
+  reader.py        read_text, read_document(임시), 규칙 기반 판독, 규칙 검증
+  guide.py         make_guide (어르신·보호자·기사 문구, LLM + 안전 검사 + 템플릿)
+  ticket.py        make_ticket_pdf (HTML → PDF)
+  voice.py         make_voice (TTS)
+  llm.py           LLM 호출 (표준 라이브러리만)
+  config.py        등록 병원, 외래 시간, 신뢰도 기준, 체류 시간표, 운영센터 번호
+  prompts/         판독·안내 문구 프롬프트
+  templates/       탑승권 HTML
+tests/
+  sentences.json   테스트 문장 20개 + 정답
+  run_eval.py      판독 정확도 평가
+  results_rule.md  규칙 기반 결과
+  test_ai_reader.py 단위 테스트
+examples/
+  make_examples.py 안내물 예시 생성
+  out/             안내 문구(guides.md), 탑승권 PDF·HTML
+docs/ai_reader.md  함수·JSON 형식 설명
+```
+
+## 팀에서 정해 줄 것
+- 병원을 늘릴 때 `config.py`의 `HOSPITALS`에 추가 (현재 원주세브란스기독병원 1곳)
+- 운영센터 전화번호, 병원별·검사별 체류 시간
+- 사용할 LLM API (진흥원 지원 여부 확인)
+
+## 주의
+- 테스트 문장은 모두 가상이에요. 실제 어르신 문자·개인정보는 저장소에 넣지 마세요.
+- 규칙 기반 판독은 이 20문장을 보면서 만들었기 때문에 점수가 높게 나와요. 팀원이 **새로 쓴 문장 10개**를
+  `sentences.json`에 추가해서 다시 평가해야 실제 성능을 알 수 있어요.

@@ -1,0 +1,27 @@
+{
+  "today": "2026-11-12",
+  "about": "예약 문자·메모 형식 테스트 문장 (모두 가상). expect는 사람이 정한 정답. 등록 병원은 원주세브란스기독병원 1곳. 기준일 2026-11-12(목).",
+  "cases": [
+    {"id": "t01", "kind": "기본 예시", "text": "11월 20일 10시 30분 원주세브란스기독병원 소화기내과 수면내시경. 보호자 동반 필수. 전날 밤 9시 이후 금식", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-20", "visit_time": "10:30", "need_companion": true, "status": "정상"}},
+    {"id": "t02", "kind": "병원 문자 (슬래시 날짜, 오후 HH:MM)", "text": "[원주세브란스기독병원] 김*자님 11/18(수) 오후 2:00 정형외과 진료 예약되었습니다. 30분 전까지 1층 원무과로 오세요.", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-18", "visit_time": "14:00", "need_companion": false, "status": "정상"}},
+    {"id": "t03", "kind": "병원 문자 (연도 포함, 산동검사)", "text": "[원주세브란스] 박*길님 진료예약 안내\n일시: 2026.11.24(화) 09:00\n진료과: 안과\n※ 산동검사가 있어 운전하지 마시고 보호자와 함께 오세요.", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-24", "visit_time": "09:00", "need_companion": true, "status": "정상"}},
+    {"id": "t04", "kind": "병원 별칭(원주기독병원), 공복 검사", "text": "원주기독병원 내분비내과 11월 27일 오전 11시. 공복 혈액검사 있으니 아침 굶고 오세요. 당뇨약은 검사 후 복용.", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-27", "visit_time": "11:00", "need_companion": false, "status": "정상"}},
+    {"id": "t05", "kind": "검사 전 시간 금식 (시각 함정)", "text": "원주 세브란스 신경과 12월 3일 오후 3시 30분 MRI 검사. 금속 물품 제거, 검사 4시간 전부터 금식.", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-03", "visit_time": "15:30", "need_companion": false, "status": "정상"}},
+    {"id": "t06", "kind": "상대 날짜 (내일)", "text": "내일 오전 10시 원주세브란스기독병원 내과 정기 진료입니다. 드시는 약 봉투 가지고 오세요.", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-13", "visit_time": "10:00", "need_companion": false, "status": "정상"}},
+    {"id": "t07", "kind": "상대 날짜 (모레), 9시 반", "text": "모레 9시 반 원주세브란스 비뇨의학과 초음파", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-14", "visit_time": "09:30", "need_companion": false, "status": "정상"}},
+    {"id": "t08", "kind": "다음 주 요일, 오전/오후 없음", "text": "다음 주 화요일 2시 원주 기독병원 재활의학과 물리치료", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-17", "visit_time": "14:00", "need_companion": false, "status": "정상"}},
+    {"id": "t09", "kind": "등록 안 된 병원", "text": "서울아산병원 심장내과 11월 25일 10시 진료", "expect": {"hospital": "서울아산병원", "visit_date": "2026-11-25", "visit_time": "10:00", "need_companion": false, "status": "확인 필요"}},
+    {"id": "t10", "kind": "병원 이름이 애매함 (서울·원주 구분 안 됨)", "text": "세브란스병원 11월 19일 오전 10시 소화기내과", "expect": {"visit_date": "2026-11-19", "visit_time": "10:00", "need_companion": false, "status": "확인 필요"}},
+    {"id": "t11", "kind": "없는 날짜", "text": "원주세브란스기독병원 외과 11월 31일 오전 9시 수술 전 검사", "expect": {"hospital": "원주세브란스기독병원", "visit_date": null, "visit_time": "09:00", "status": "확인 필요"}},
+    {"id": "t12", "kind": "시각 없음", "text": "원주기독병원 안과 11월 21일 진료 예약 (시간은 추후 문자 안내)", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-21", "visit_time": null, "need_companion": false, "status": "확인 필요"}},
+    {"id": "t13", "kind": "대장내시경, 장정결제", "text": "11월 26일(목) 오전 8시 원주세브란스기독병원 대장내시경. 전날 장정결제 복용, 보호자 꼭 동행", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-26", "visit_time": "08:00", "need_companion": true, "status": "정상"}},
+    {"id": "t14", "kind": "요일이 날짜와 안 맞음", "text": "11월 20일(목) 10시 원주세브란스 정형외과", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-20", "visit_time": "10:00", "need_companion": false, "status": "확인 필요"}},
+    {"id": "t15", "kind": "지난 날짜", "text": "10월 30일 오전 10시 원주기독병원 내과", "expect": {"hospital": "원주세브란스기독병원", "visit_time": "10:00", "need_companion": false, "status": "확인 필요"}},
+    {"id": "t16", "kind": "항암치료, 동반 권장", "text": "원주세브란스기독병원 혈액종양내과 항암치료 12월 1일 오전 9시. 보호자 동반 권장. 치료 후 어지러울 수 있음", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-01", "visit_time": "09:00", "need_companion": true, "status": "정상"}},
+    {"id": "t17", "kind": "외래 시간 밖", "text": "원주세브란스기독병원 이비인후과 11월 23일 저녁 8시 진료", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-23", "visit_time": "20:00", "need_companion": false, "status": "확인 필요"}},
+    {"id": "t18", "kind": "보호자 메모, 한글 숫자 시각", "text": "할머니 원주기독병원 가셔야 함. 11/19 치과. 시간 오전 열시", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-19", "visit_time": "10:00", "need_companion": false, "status": "정상"}},
+    {"id": "t19", "kind": "예약 변경 문자", "text": "[원주세브란스기독병원] 예약변경 안내: 11월 25일 → 11월 28일 오후 1시 신경과", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-11-28", "visit_time": "13:00", "need_companion": false, "status": "정상"}},
+    {"id": "t20", "kind": "수술 당일 입원", "text": "원주세브란스 안과 백내장 수술 12월 8일 오전 7시 30분 입원 수속. 수술 당일 보호자 필수, 아침 금식", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-08", "visit_time": "07:30", "need_companion": true, "status": "정상"}},
+    {"id": "t21", "kind": "등록 안 된 병원 (강원 다른 지역)", "text": "[강릉아산병원] 이*남님 11월 25일(수) 오전 11시 소화기내과 진료 예약되었습니다.", "expect": {"hospital": "강릉아산병원", "visit_date": "2026-11-25", "visit_time": "11:00", "need_companion": false, "status": "확인 필요"}}
+  ]
+}
