@@ -1,7 +1,7 @@
 """가짜 예약 생성. 스키마 형식 그대로 만든다.
 
 테스트용으로 일부러 넣은 상황:
-- 11/20 강릉아산병원에 17명 -> 15명 넘어서 차량이 나뉘는지 확인
+- 오전 9~10시 예약을 몰아서 -> 정원 15명이 넘으면 차가 나뉘는지 확인
 - '확인 필요' 2건 -> 배차에서 빠지는지 확인
 """
 import random
@@ -17,24 +17,21 @@ VISIT_TYPES = [
     ("예약 문자", [], False, 1.0),                               # 단순 처방
 ]
 
-TIMES = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30",
-         "13:30", "14:00", "14:30", "15:00"]
+MORNING = ["09:00", "09:30", "10:00", "10:30"]
+LATE = ["11:00", "11:30", "13:30", "14:00", "14:30", "15:00"]
+
+HOSPITAL = next(iter(HOSPITALS.values()))  # 원주세브란스기독병원
 
 
-def _stops_for(hospital_id):
-    """그 병원을 주로 이용하는 거점 목록."""
-    return [s["id"] for s in STOPS.values() if hospital_id in s["main_hospitals"]]
-
-
-def _make(idx, date, hospital_id, rng, status="확정"):
+def _make(idx, date, time, rng, status="확정"):
     doc_type, prep, companion, stay = rng.choice(VISIT_TYPES)
     return {
         "reservation_id": f"r{idx:03d}",
         "user_id": f"u{idx:03d}",
-        "pickup_stop": rng.choice(_stops_for(hospital_id)),
-        "hospital": HOSPITALS[hospital_id]["name"],
+        "pickup_stop": rng.choice(list(STOPS)),
+        "hospital": HOSPITAL["name"],
         "date": date,
-        "time": rng.choice(TIMES),
+        "time": time,
         "doc_type": doc_type,
         "prep": list(prep),
         "need_companion": companion,
@@ -44,19 +41,12 @@ def _make(idx, date, hospital_id, rng, status="확정"):
     }
 
 
-def make_fake_reservations(n=30, seed=42):
+def make_fake_reservations(n=30, date="2026-11-20", seed=42):
     rng = random.Random(seed)  # seed가 같으면 매번 같은 데이터
-    plan = (
-        [("2026-11-20", "GNAH")] * 17          # 정원 초과 테스트
-        + [("2026-11-20", "WJSV")] * 5
-        + [("2026-11-20", "CCSS")] * 2
-        + [("2026-11-19", "KNUH")] * 2
-        + [("2026-11-19", "WJSV")] * 2
-    )
-    rows = [_make(i + 1, d, h, rng) for i, (d, h) in enumerate(plan)]
-    # 확인 필요 2건
-    rows.append(_make(len(rows) + 1, "2026-11-20", "GNAH", rng, status="확인 필요"))
-    rows.append(_make(len(rows) + 1, "2026-11-19", "KNUH", rng, status="확인 필요"))
+    times = [rng.choice(MORNING) for _ in range(18)] + [rng.choice(LATE) for _ in range(n - 20)]
+    rows = [_make(i + 1, date, t, rng) for i, t in enumerate(times)]
+    rows.append(_make(len(rows) + 1, date, "10:00", rng, status="확인 필요"))
+    rows.append(_make(len(rows) + 1, date, "14:00", rng, status="확인 필요"))
     return rows[:n]
 
 

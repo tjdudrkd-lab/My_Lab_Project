@@ -19,7 +19,9 @@ def _load_json(name):
 
 HOSPITALS = {h["id"]: h for h in _load_json("hospitals.json")["hospitals"]}
 HOSPITAL_BY_NAME = {h["name"]: h for h in HOSPITALS.values()}
-STOPS = {s["id"]: s for s in _load_json("stops.json")["stops"]}
+_STOPS_FILE = _load_json("stops.json")
+STOPS = {s["id"]: s for s in _STOPS_FILE["stops"]}
+ROUTES = _STOPS_FILE["routes"]
 CONFIG = _load_json("config.json")
 
 _TABLE = {}
