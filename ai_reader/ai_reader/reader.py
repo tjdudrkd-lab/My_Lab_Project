@@ -1,0 +1,405 @@
+"""판독: 예약 문자(글자) → 스키마 JSON.
+
+입구 함수
+  read_text(text) -> dict        글자를 LLM으로 해석 (키가 없으면 규칙 기반으로 대체) + 규칙 검증
+  read_document(image_bytes)     임시: 고정된 가짜 JSON. 나중에 사진→글자(OCR) 후 read_text 호출로 교체
+
+출력 스키마는 docs/ai_reader.md 참고.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from . import config, llm
+
+STATUS_OK = "정상"
+STATUS_CHECK = "확인 필요"
+WEEKDAYS = "월화수목금토일"
+PROMPT_DIR = Path(__file__).parent / "prompts"
+
+DEPARTMENTS = sorted([
+    "소화기내과", "순환기내과", "심장내과", "호흡기내과", "내분비내과", "신장내과", "혈액종양내과",
+    "류마티스내과", "감염내과", "내과", "가정의학과", "정형외과", "신경외과", "흉부외과", "외과",
+    "안과", "이비인후과", "비뇨의학과", "비뇨기과", "피부과", "신경과", "재활의학과", "산부인과",
+    "치과", "영상의학과", "정신건강의학과", "응급의학과", "통증의학과",
+], key=len, reverse=True)
+
+# 구체적인 것부터
+PURPOSES = [
+    "수면내시경", "대장내시경", "위내시경", "내시경", "백내장 수술", "수술 전 검사", "수술",
+    "항암치료", "항암", "투석", "MRI", "CT", "초음파", "산동검사", "혈액검사", "피검사", "채혈",
+    "물리치료", "재활치료", "주사", "건강검진", "정기 진료", "정기진료", "재진", "초진", "진료",
+]
+
+# ---------------------------------------------------------------- 임시 함수 (D 연결용)
+
+_FAKE_RESULT = {
+    "status": STATUS_OK,
+    "confidence": 0.95,
+    "issues": [],
+    "notes": ["임시 함수가 돌려준 가짜 결과"],
+    "hospital": "원주세브란스기독병원",
+    "hospital_registered": True,
+    "department": "소화기내과",
+    "purpose": "수면내시경",
+    "visit_date": "2026-11-20",
+    "visit_time": "10:30",
+    "need_companion": True,
+    "need_fasting": True,
+    "prep": ["전날 밤 9시 이후 금식"],
+    "stay_hours": 3.0,
+    "source": "stub",
+    "source_text": "11월 20일 10시 30분 원주세브란스기독병원 소화기내과 수면내시경. 보호자 동반 필수. 전날 밤 9시 이후 금식",
+}
+
+
+def read_document(image_bytes: bytes) -> dict:
+    """임시: 사진 내용과 상관없이 고정된 가짜 JSON을 돌려줘요.
+
+    나중에 사진 판독이 생기면 이렇게 바꾸면 됩니다:
+        text = ocr(image_bytes)      # 사진 → 글자
+        return read_text(text)
+    """
+    r = dict(_FAKE_RESULT)
+    r["issues"], r["notes"], r["prep"] = [], list(r["notes"]), list(r["prep"])
+    return r
+
+
+# ---------------------------------------------------------------- 메인
+
+def read_text(text: str, today: date | None = None, use_llm: bool = True) -> dict:
+    """예약 문자 → 스키마 JSON.
+
+    today: 기준 날짜 ("내일", 연도 없는 날짜 계산용). 테스트에서는 고정값을 넣어요.
+    use_llm: False면 규칙 기반만 (비교 실험용)
+    """
+    today = today or date.today()
+    text = text.strip()
+    notes: list[str] = []
+    result = None
+    if use_llm and llm.available():
+        try:
+            result = _llm_parse(text, today)
+        except llm.LLMUnavailable as e:
+            notes.append(f"LLM 사용 못 함({e}) → 규칙 기반으로 판독")
+    if result is None:
+        result = rule_parse(text, today)
+    result["notes"] = notes + result.get("notes", [])
+    return validate_rules(result, text, today)
+
+
+# ---------------------------------------------------------------- LLM 판독
+
+def _llm_parse(text: str, today: date) -> dict:
+    prompt = (PROMPT_DIR / "read_text.md").read_text(encoding="utf-8").format(
+        today=today.isoformat(),
+        today_weekday=WEEKDAYS[today.weekday()] + "요일",
+        hospitals=", ".join(config.HOSPITALS),
+    )
+    j = llm.call_llm_json(prompt, text)
+    return {
+        "hospital": j.get("hospital"),
+        "department": j.get("department"),
+        "purpose": j.get("purpose"),
+        "visit_date": j.get("visit_date"),
+        "visit_time": j.get("visit_time"),
+        "need_companion": bool(j.get("need_companion")),
+        "need_fasting": bool(j.get("need_fasting")),
+        "prep": [str(p) for p in j.get("prep") or []],
+        "stay_hours": j.get("stay_hours"),
+        "confidence": float(j.get("confidence") or 0),
+        "notes": [f"LLM: {u}" for u in j.get("uncertain") or []],
+        "source": "llm",
+    }
+
+
+# ---------------------------------------------------------------- 규칙 기반 판독 (LLM 없을 때)
+
+_WD_AFTER = re.compile(r"\s*(?:\(\s*([월화수목금토일])(?:요일)?\s*\)|([월화수목금토일])요일)")
+_P_YMD = re.compile(r"(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?")
+_P_MD_KO = re.compile(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일")
+_P_MD_SLASH = re.compile(r"(?<![\d/:])(\d{1,2})\s*/\s*(\d{1,2})(?![\d/:])")
+_P_REL = re.compile(r"오늘|내일|모레|글피|(이번\s*주|다음\s*주|담주)\s*([월화수목금토일])요일")
+
+_P_TIME_KO = re.compile(
+    r"(오전|오후|아침|낮|저녁|밤|새벽)?\s*(\d{1,2})\s*시(?!간)\s*(?:(\d{1,2})\s*분|(반))?")
+_P_TIME_COLON = re.compile(r"(오전|오후|아침|낮|저녁|밤|새벽)?\s*(\d{1,2}):(\d{2})")
+
+_PREP_HINT = re.compile(r"금식|이후|부터|전까지|까지|굶|복용|전에")
+_PREP_KW = re.compile(
+    r"금식|굶|공복|지참|가져|가지고|챙기|복용|중단|끊|도착|오세요|오십시오|오시기|내원|준비|신분증|"
+    r"약\s*봉투|장정결|관장|제거|운전하지|권장|주의|어지러")
+_COMP_POS = re.compile(
+    r"보호자[^.\n]{0,10}?(동반|동행|필수|함께|같이)|혼자\s*(오시면|귀가)[^.\n]{0,6}(안|불가)")
+_COMP_NEG = re.compile(r"보호자\s*(동반|동행)?\s*(불필요|필요\s*없|없이)")
+_COMP_RISK = re.compile(r"수면|마취|진정|산동|수술|항암")
+_FAST = re.compile(r"금식|굶|공복")
+_CHANGE = re.compile(r"변경|→|->|바뀌")
+
+
+def find_dates(text: str, today: date) -> list[dict]:
+    """글 속 날짜를 모두 찾음. 각 항목: {date, start, weekday, error}"""
+    found, taken = [], []
+
+    def overlaps(s, e):
+        return any(s < te and ts < e for ts, te in taken)
+
+    def weekday_after(end):
+        m = _WD_AFTER.match(text, end)
+        return (m.group(1) or m.group(2)) if m else None
+
+    for pat, has_year in ((_P_YMD, True), (_P_MD_KO, False), (_P_MD_SLASH, False)):
+        for m in pat.finditer(text):
+            if overlaps(m.start(), m.end()):
+                continue
+            taken.append((m.start(), m.end()))
+            y, mo, d = (int(m.group(1)), int(m.group(2)), int(m.group(3))) if has_year else \
+                (today.year, int(m.group(1)), int(m.group(2)))
+            item = {"start": m.start(), "raw": m.group(0), "weekday": weekday_after(m.end()),
+                    "date": None, "error": None}
+            try:
+                dt = date(y, mo, d)
+                if not has_year and dt < today - timedelta(days=60):
+                    dt = date(y + 1, mo, d)  # 12월에 받은 "1월 5일" 같은 경우
+                item["date"] = dt
+            except ValueError:
+                item["error"] = f"존재하지 않는 날짜: {m.group(0)}"
+            found.append(item)
+
+    for m in _P_REL.finditer(text):
+        word = m.group(0)
+        if word.startswith("오늘"):
+            dt = today
+        elif word.startswith("내일"):
+            dt = today + timedelta(days=1)
+        elif word.startswith("모레"):
+            dt = today + timedelta(days=2)
+        elif word.startswith("글피"):
+            dt = today + timedelta(days=3)
+        else:
+            monday = today - timedelta(days=today.weekday())
+            if not m.group(1).startswith("이번"):
+                monday += timedelta(days=7)
+            dt = monday + timedelta(days=WEEKDAYS.index(m.group(2)))
+        found.append({"start": m.start(), "raw": word, "weekday": None, "date": dt, "error": None})
+
+    return sorted(found, key=lambda x: x["start"])
+
+
+def _segments(text: str) -> list[tuple[int, str]]:
+    """문장 단위로 자르기 (시작 위치, 문장)"""
+    out, start = [], 0
+    for m in re.finditer(r"[.\n!?※,]|$", text):
+        seg = text[start:m.start()]
+        if seg.strip():
+            out.append((start, seg))
+        start = m.end()
+    return out
+
+
+def _segment_at(segs, pos):
+    for s, seg in segs:
+        if s <= pos < s + len(seg):
+            return seg
+    return ""
+
+
+def find_times(text: str) -> list[dict]:
+    """예약 시각 후보 (금식 시작 시각처럼 준비사항에 붙은 시각은 제외)"""
+    segs = _segments(text)
+    out, taken = [], []
+    for pat in (_P_TIME_COLON, _P_TIME_KO):
+        for m in pat.finditer(text):
+            if any(m.start() < te and ts < m.end() for ts, te in taken):
+                continue
+            taken.append((m.start(), m.end()))
+            if _PREP_HINT.search(_segment_at(segs, m.start())):
+                continue
+            ap, h = m.group(1), int(m.group(2))
+            if pat is _P_TIME_COLON:
+                mi = int(m.group(3))
+            else:
+                mi = 30 if m.group(4) else int(m.group(3) or 0)
+            note = None
+            if ap in ("오후", "저녁", "밤") and h < 12:
+                h += 12
+            elif ap == "낮" and h <= 6:
+                h += 12
+            elif ap is None and 1 <= h <= 6:
+                h += 12
+                note = f"오전/오후 표기 없음 → '{m.group(0).strip()}'을 오후로 가정"
+            if not (0 <= h <= 23 and 0 <= mi <= 59):
+                continue
+            out.append({"start": m.start(), "time": f"{h:02d}:{mi:02d}", "note": note})
+    return sorted(out, key=lambda x: x["start"])
+
+
+def match_hospital(text: str) -> tuple[str | None, bool, int]:
+    """(병원 이름, 등록 병원 여부, 위치)"""
+    aliases = sorted(((a, name) for name, al in config.HOSPITALS.items() for a in al),
+                     key=lambda x: -len(x[0]))
+    for alias, name in aliases:
+        i = text.find(alias)
+        if i >= 0:
+            return name, True, i
+    m = re.search(r"[가-힣]{2,}(?:대학교병원|대학병원|병원|의료원|의원)", text)
+    if m:
+        return m.group(0), False, m.start()
+    return None, False, -1
+
+
+def normalize_hospital(name: str | None) -> str | None:
+    """등록 병원이면 정식 이름, 아니면 None"""
+    if not name:
+        return None
+    compact = name.replace(" ", "")
+    for canon, aliases in config.HOSPITALS.items():
+        if compact == canon or any(compact == a.replace(" ", "") for a in aliases):
+            return canon
+    return None
+
+
+def estimate_stay_hours(text: str) -> float:
+    for kw, hours in config.STAY_HOURS:
+        if kw in text:
+            return hours
+    return config.DEFAULT_STAY_HOURS
+
+
+def rule_parse(text: str, today: date) -> dict:
+    notes = ["규칙 기반 판독 (LLM 미사용)"]
+    dates = [d for d in find_dates(text, today) if d["date"]]
+    times = find_times(text)
+
+    chosen = None
+    if dates:
+        chosen = dates[-1] if (_CHANGE.search(text) and len(dates) > 1) else dates[0]
+        if chosen is dates[-1] and len(dates) > 1:
+            notes.append("예약 변경 문자로 보고 마지막 날짜 사용")
+    t = None
+    if times:
+        after = [x for x in times if chosen and x["start"] > chosen["start"]]
+        t = (after or times)[0]
+        if t["note"]:
+            notes.append(t["note"])
+
+    hospital, _, _ = match_hospital(text)
+    dept = next((d for d in DEPARTMENTS if d in text), None)
+    purpose = next((p for p in PURPOSES if p in text), None)
+    if purpose in ("진료", "정기진료"):
+        purpose = "정기 진료" if "정기" in text else "외래 진료"
+    if purpose is None and dept:
+        purpose = "외래 진료"
+
+    if _COMP_NEG.search(text):
+        need_comp = False
+    elif _COMP_POS.search(text):
+        need_comp = True
+    elif m := _COMP_RISK.search(text):
+        need_comp = True
+        notes.append(f"'{m.group(0)}' 때문에 동행 필요로 판단")
+    else:
+        need_comp = False
+
+    prep = []
+    for _, seg in _segments(text):
+        s = seg.strip(" ※-·•\t")
+        if _PREP_KW.search(s) and not _P_MD_KO.search(s):
+            prep.append(s)
+
+    conf = 0.85
+    conf -= 0.2 * sum(x is None for x in (chosen, t, hospital))
+    conf -= 0.05 * (len(notes) - 1)
+
+    return {
+        "hospital": hospital,
+        "department": dept,
+        "purpose": purpose,
+        "visit_date": chosen["date"].isoformat() if chosen else None,
+        "visit_time": t["time"] if t else None,
+        "need_companion": need_comp,
+        "need_fasting": bool(_FAST.search(text)),
+        "prep": prep,
+        "stay_hours": estimate_stay_hours(text),
+        "confidence": round(max(conf, 0.0), 2),
+        "notes": notes,
+        "source": "rule",
+    }
+
+
+# ---------------------------------------------------------------- 규칙 검증 (LLM·규칙 공통)
+
+def validate_rules(r: dict, text: str, today: date) -> dict:
+    issues: list[str] = []
+
+    # 1) 등록 병원
+    canon = normalize_hospital(r.get("hospital"))
+    if canon:
+        r["hospital"], r["hospital_registered"] = canon, True
+    else:
+        r["hospital_registered"] = False
+        issues.append(f"등록 병원이 아님: {r['hospital']}" if r.get("hospital")
+                      else "병원 이름을 찾지 못함")
+
+    # 2) 날짜
+    text_dates = find_dates(text, today)
+    for d in text_dates:
+        if d["error"]:
+            issues.append(d["error"])
+    vd = None
+    if r.get("visit_date"):
+        try:
+            vd = date.fromisoformat(str(r["visit_date"]))
+        except ValueError:
+            issues.append(f"날짜 형식 오류: {r['visit_date']}")
+            r["visit_date"] = None
+    if vd:
+        if vd < today:
+            issues.append(f"지난 날짜: {vd.isoformat()}")
+        elif vd > today + timedelta(days=31 * config.MAX_MONTHS_AHEAD):
+            issues.append(f"너무 먼 날짜: {vd.isoformat()}")
+        for d in text_dates:
+            if d["date"] == vd and d["weekday"] and WEEKDAYS[vd.weekday()] != d["weekday"]:
+                issues.append(f"요일 불일치: {d['raw']}({d['weekday']})인데 실제는 "
+                              f"{WEEKDAYS[vd.weekday()]}요일")
+    elif not any(d["error"] for d in text_dates):
+        issues.append("예약 날짜를 찾지 못함")
+
+    # 3) 시각
+    vt = r.get("visit_time")
+    if vt:
+        if not re.fullmatch(r"\d{2}:\d{2}", str(vt)):
+            issues.append(f"시각 형식 오류: {vt}")
+            r["visit_time"] = None
+        elif not (config.CLINIC_OPEN <= vt <= config.CLINIC_CLOSE):
+            issues.append(f"외래 시간 밖의 시각: {vt}")
+    else:
+        issues.append("예약 시각을 찾지 못함")
+
+    # 4) 체류 시간 보정
+    try:
+        r["stay_hours"] = float(r.get("stay_hours"))
+        if not 0.5 <= r["stay_hours"] <= 12:
+            raise ValueError
+    except (TypeError, ValueError):
+        r["stay_hours"] = estimate_stay_hours(text)
+
+    # 5) 신뢰도
+    conf = float(r.get("confidence") or 0)
+    if conf < config.MIN_CONFIDENCE:
+        issues.append(f"신뢰도 낮음 ({conf:.2f})")
+
+    r["confidence"] = round(conf, 2)
+    r["issues"] = issues
+    r["status"] = STATUS_CHECK if issues else STATUS_OK
+    r["source_text"] = text
+    r.setdefault("notes", [])
+    r.setdefault("prep", [])
+
+    order = ["status", "confidence", "issues", "notes", "hospital", "hospital_registered",
+             "department", "purpose", "visit_date", "visit_time", "need_companion",
+             "need_fasting", "prep", "stay_hours", "source", "source_text"]
+    return {k: r.get(k) for k in order}
