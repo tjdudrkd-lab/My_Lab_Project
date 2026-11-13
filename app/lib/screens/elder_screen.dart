@@ -210,7 +210,7 @@ class _TestInputBox extends StatelessWidget {
             decoration: const InputDecoration(
               border: OutlineInputBorder(),
               hintText:
-                  '예: 11월 20일 10시 30분 강릉아산병원 소화기내과 수면내시경. 보호자 동반 필수. 전날 밤 9시 이후 금식',
+                  '예: 11월 20일 10시 30분 원주세브란스기독병원 소화기내과 수면내시경. 보호자 동반 필수. 전날 밤 9시 이후 금식',
             ),
           ),
           const SizedBox(height: 12),
