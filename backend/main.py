@@ -12,9 +12,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import service
+from auth_routes import router as auth_router
 from store import get_store
 
 app = FastAPI(title="한걸음 백엔드", description="글자 입력 → AI 판독 → 저장 → 운행 계획 → 안내물")
+app.include_router(auth_router)  # 회원가입·로그인 (/auth/...)
 
 # C의 Flutter 웹 앱이 이 서버를 부를 수 있게 허용 (개발용)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
