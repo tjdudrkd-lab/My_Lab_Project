@@ -127,6 +127,10 @@ _P_REL = re.compile(r"오늘|내일|모레|글피|(이번\s*주|다음\s*주|담
 _P_TIME_KO = re.compile(
     r"(오전|오후|아침|낮|저녁|밤|새벽)?\s*(\d{1,2})\s*시(?!간)\s*(?:(\d{1,2})\s*분|(반))?")
 _P_TIME_COLON = re.compile(r"(오전|오후|아침|낮|저녁|밤|새벽)?\s*(\d{1,2}):(\d{2})")
+_KO_HOURS = {"한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8,
+             "아홉": 9, "열": 10, "열한": 11, "열두": 12}
+_P_TIME_WORD = re.compile(
+    r"(오전|오후|아침|낮|저녁|밤|새벽)?\s*(열한|열두|다섯|여섯|일곱|여덟|아홉|열|한|두|세|네)\s*시(?!간)\s*(반)?")
 
 _PREP_HINT = re.compile(r"금식|이후|부터|전까지|까지|굶|복용|전에")
 _PREP_KW = re.compile(
@@ -211,17 +215,20 @@ def find_times(text: str) -> list[dict]:
     """예약 시각 후보 (금식 시작 시각처럼 준비사항에 붙은 시각은 제외)"""
     segs = _segments(text)
     out, taken = [], []
-    for pat in (_P_TIME_COLON, _P_TIME_KO):
+    for pat in (_P_TIME_COLON, _P_TIME_KO, _P_TIME_WORD):
         for m in pat.finditer(text):
             if any(m.start() < te and ts < m.end() for ts, te in taken):
                 continue
             taken.append((m.start(), m.end()))
             if _PREP_HINT.search(_segment_at(segs, m.start())):
                 continue
-            ap, h = m.group(1), int(m.group(2))
-            if pat is _P_TIME_COLON:
-                mi = int(m.group(3))
+            ap = m.group(1)
+            if pat is _P_TIME_WORD:  # "열시", "두시 반" 같은 한글 숫자
+                h, mi = _KO_HOURS[m.group(2)], 30 if m.group(3) else 0
+            elif pat is _P_TIME_COLON:
+                h, mi = int(m.group(2)), int(m.group(3))
             else:
+                h = int(m.group(2))
                 mi = 30 if m.group(4) else int(m.group(3) or 0)
             note = None
             if ap in ("오후", "저녁", "밤") and h < 12:

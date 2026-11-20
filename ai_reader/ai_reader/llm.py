@@ -19,15 +19,9 @@ def available() -> bool:
     return bool(config.LLM_API_KEY)
 
 
-def call_llm(system: str, user: str, max_tokens: int = 1200) -> str:
+def _post(body: dict) -> dict:
     if not config.LLM_API_KEY:
         raise LLMUnavailable("ANTHROPIC_API_KEY 환경변수가 없음")
-    body = {
-        "model": config.LLM_MODEL,
-        "max_tokens": max_tokens,
-        "system": system,
-        "messages": [{"role": "user", "content": user}],
-    }
     req = urllib.request.Request(
         "https://api.anthropic.com/v1/messages",
         data=json.dumps(body).encode("utf-8"),
@@ -39,10 +33,30 @@ def call_llm(system: str, user: str, max_tokens: int = 1200) -> str:
     )
     try:
         with urllib.request.urlopen(req, timeout=config.LLM_TIMEOUT) as resp:
-            data = json.load(resp)
+            return json.load(resp)
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise LLMUnavailable(f"LLM 호출 실패: {e}") from e
+
+
+def call_llm(system: str, user: str, max_tokens: int = 1200) -> str:
+    data = _post({
+        "model": config.LLM_MODEL,
+        "max_tokens": max_tokens,
+        "system": system,
+        "messages": [{"role": "user", "content": user}],
+    })
     return "".join(b.get("text", "") for b in data.get("content", []))
+
+
+def call_messages(system: str, messages: list, tools: list, max_tokens: int = 2000) -> dict:
+    """함수 호출(tool use)용. 응답 전체를 돌려줌: {"content": [...], "stop_reason": ...}"""
+    return _post({
+        "model": config.MANAGER_MODEL,
+        "max_tokens": max_tokens,
+        "system": system,
+        "messages": messages,
+        "tools": tools,
+    })
 
 
 def call_llm_json(system: str, user: str) -> dict:
