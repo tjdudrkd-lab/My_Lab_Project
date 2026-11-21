@@ -80,3 +80,33 @@
 | place | "마을회관A" | 거점 또는 병원 |
 | time | 시간 | 버튼 누른 시각 |
 | driver_id | "user_010" | 기록한 기사 |
+
+---
+
+# 로그인·회원가입 (11/19 추가, backend/auth.py)
+
+## users — 사용자 (문서 이름 = uid)
+| 필드 | 예시 | 설명 |
+|---|---|---|
+| uid | "u3fa9c2d1" | |
+| name, phone, birth_date | "김말순", "01011112222", "1952-03-14" | phone = 로그인 아이디 (숫자만) |
+| pw_hash | "pbkdf2$200000$..." | 비밀번호 원문은 저장 안 함 |
+| roles | {"elder": "approved", "guardian": "pending"} | 역할별 상태: pending / approved / rejected. 여러 역할 가능 |
+| pickup_stop, proxy_signup | "S1", true | 어르신: 탑승 거점, 가족 대리 신청 |
+| relation | "자녀" | 보호자 |
+| org, vehicle | "원주시 노인복지관", "V1" | 기사·운영자 (초대 코드에서 자동) |
+
+## sessions — 로그인 토큰 (문서 이름 = 토큰의 sha256, 원문 저장 안 함)
+uid, created_at, expires_at (30일)
+
+## signup_requests — 가입·역할 추가 신청 (운영자 심사)
+request_id, uid, role, type(new / add_role), summary, status(pending/approved/rejected), docs_checked(서류 대면 확인), reject_reason, reviewed_by, reviewed_at
+
+## invite_codes — 기사·운영자 초대 코드 (문서 이름 = 코드, 7일, 1회)
+code, role, org, created_by, expires_at, used_by
+
+## link_codes — 보호자 연결 번호 (문서 이름 = 6자리, 10분, 1회)
+elder_id, expires_at, used
+
+## links — 보호자 ↔ 어르신 연결 (문서 이름 = 어르신uid_보호자uid)
+elder_id, guardian_id, elder_name, guardian_name, relation, status(requested / active / ended)

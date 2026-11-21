@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
-import 'screens/role_select_screen.dart';
+import 'screens/auth/login_screen.dart';
 
 void main() {
   runApp(const HangeoleumApp());
@@ -19,7 +19,8 @@ class HangeoleumApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: AppColors.pine),
         scaffoldBackgroundColor: AppColors.background,
       ),
-      home: const RoleSelectScreen(),
+      // 첫 화면: 로그인 (로그인 없이 보려면 로그인 화면 아래 '개발용: 로그인 없이 둘러보기')
+      home: const LoginScreen(),
     );
   }
 }
