@@ -16,7 +16,11 @@ while True:
     if phone.isdigit() and len(phone) in (10, 11):
         break
     print("  - 없이 숫자 10~11자리로 다시 입력해 주세요")
-birth = input("생년월일 (예: 1990-01-31): ").strip()
+while True:
+    birth = input("생년월일 (8자리 숫자, 예: 19900131): ").strip()
+    if birth.isdigit() and len(birth) == 8:
+        break
+    print("  - 없이 숫자 8자리로 다시 입력해 주세요")
 org = input("소속 기관 (예: 원주시 노인복지관): ").strip() or "한걸음 운영"
 pw = getpass.getpass("비밀번호 (8자 이상, 입력해도 화면에 안 보여요): ")
 

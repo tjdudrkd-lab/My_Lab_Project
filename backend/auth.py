@@ -58,12 +58,20 @@ def normalize_phone(phone):
     return digits
 
 
+def normalize_birth(birth_date):
+    """생년월일 8자리 숫자(19520314) → 저장 형식 1952-03-14. 1952-03-14 로 와도 받아 줌."""
+    digits = re.sub(r"\D", "", birth_date or "")
+    try:
+        if len(digits) != 8:
+            raise ValueError
+        return date(int(digits[:4]), int(digits[4:6]), int(digits[6:])).isoformat()
+    except ValueError:
+        raise AuthError("생년월일을 8자리 숫자로 입력해 주세요 (예: 19520314)")
+
+
 def age_on(birth_date, today=None):
     today = today or date.today()
-    try:
-        b = date.fromisoformat(birth_date)
-    except (TypeError, ValueError):
-        raise AuthError("생년월일을 확인해 주세요 (예: 1952-03-14)")
+    b = date.fromisoformat(normalize_birth(birth_date))
     if b > today:
         raise AuthError("생년월일을 확인해 주세요")
     return today.year - b.year - ((today.month, today.day) < (b.month, b.day))
@@ -180,6 +188,7 @@ def signup(role, name, phone, password, birth_date, extra=None, today=None):
         raise AuthError("이름을 입력해 주세요")
     phone = normalize_phone(phone)
     _check_password(role, password)
+    birth_date = normalize_birth(birth_date)
     user_age = age_on(birth_date, today)
     if _user_by_phone(phone):
         raise AuthError("이미 가입된 번호예요. 로그인한 뒤 [역할 추가 신청]을 해 주세요", 409)
@@ -309,6 +318,7 @@ def create_first_operator(name, phone, password, birth_date, org):
     """처음 한 번: 승인된 운영자 계정을 바로 만든다 (create_operator.py 에서만 사용)."""
     phone = normalize_phone(phone)
     _check_password("operator", password)
+    birth_date = normalize_birth(birth_date)
     age_on(birth_date)
     if _user_by_phone(phone):
         raise AuthError("이미 가입된 번호예요", 409)

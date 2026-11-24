@@ -52,8 +52,8 @@ class LabeledField extends StatelessWidget {
   final TextInputType? keyboard;
   final ValueChanged<String>? onChanged;
 
-  /// true 이면 휴대폰 번호 칸: 숫자만, 11자리까지 (- 입력 안 됨)
-  final bool phone;
+  /// 숫자만 받는 칸이면 최대 자릿수 (휴대폰 11, 생년월일 8). - 는 입력 안 됨
+  final int? digits;
 
   const LabeledField({
     super.key,
@@ -64,7 +64,7 @@ class LabeledField extends StatelessWidget {
     this.obscure = false,
     this.keyboard,
     this.onChanged,
-    this.phone = false,
+    this.digits,
   });
 
   @override
@@ -79,9 +79,9 @@ class LabeledField extends StatelessWidget {
           TextField(
             controller: controller,
             obscureText: obscure,
-            keyboardType: phone ? TextInputType.number : keyboard,
-            inputFormatters: phone
-                ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(11)]
+            keyboardType: digits != null ? TextInputType.number : keyboard,
+            inputFormatters: digits != null
+                ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(digits)]
                 : null,
             onChanged: onChanged,
             style: const TextStyle(fontSize: 20),

@@ -46,10 +46,13 @@ const statusKo = {'pending': '심사 중', 'approved': '이용 가능', 'rejecte
 const relations = ['자녀', '배우자', '손자녀', '형제자매', '요양보호사', '기타 가족'];
 const vehicles = ['V1', 'V2', 'V3'];
 
-/// 만 나이 (생년월일 "1952-03-14"). 형식이 틀리면 null
+/// 만 나이 (생년월일 8자리 숫자 "19520314"). 형식이 틀리거나 없는 날짜면 null
 int? ageFrom(String birthDate) {
-  final b = DateTime.tryParse(birthDate.trim());
-  if (b == null) return null;
+  final s = birthDate.replaceAll(RegExp(r'\D'), '');
+  if (s.length != 8) return null;
+  final y = int.parse(s.substring(0, 4)), m = int.parse(s.substring(4, 6)), d = int.parse(s.substring(6, 8));
+  final b = DateTime(y, m, d);
+  if (b.year != y || b.month != m || b.day != d) return null; // 2월 30일 같은 날짜 거르기
   final now = DateTime.now();
   var age = now.year - b.year;
   if (now.month < b.month || (now.month == b.month && now.day < b.day)) age--;
