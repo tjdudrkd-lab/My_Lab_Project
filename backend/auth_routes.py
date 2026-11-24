@@ -39,9 +39,9 @@ class SignupIn(BaseModel):
     vehicle: str | None = None      # 기사: V1~V3
 
     model_config = {"json_schema_extra": {"examples": [
-        {"role": "elder", "name": "김말순", "phone": "010-1111-2222", "password": "123456",
+        {"role": "elder", "name": "김말순", "phone": "01011112222", "password": "123456",
          "birth_date": "1952-03-14", "pickup_stop": "S1"},
-        {"role": "guardian", "name": "박민지", "phone": "010-3333-4444", "password": "guardian1",
+        {"role": "guardian", "name": "박민지", "phone": "01033334444", "password": "guardian1",
          "birth_date": "1985-06-02", "relation": "자녀"},
     ]}}
 
@@ -54,7 +54,7 @@ class LoginIn(BaseModel):
     phone: str
     password: str
 
-    model_config = {"json_schema_extra": {"examples": [{"phone": "010-1111-2222", "password": "123456"}]}}
+    model_config = {"json_schema_extra": {"examples": [{"phone": "01011112222", "password": "123456"}]}}
 
 
 class AddRoleIn(BaseModel):

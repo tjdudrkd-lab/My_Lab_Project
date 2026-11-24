@@ -11,7 +11,11 @@ import auth
 
 print("첫 운영자 계정 만들기")
 name = input("이름: ").strip()
-phone = input("휴대폰 번호 (로그인 아이디): ").strip()
+while True:
+    phone = input("휴대폰 번호 (로그인 아이디, 숫자만 예: 01012345678): ").strip()
+    if phone.isdigit() and len(phone) in (10, 11):
+        break
+    print("  - 없이 숫자 10~11자리로 다시 입력해 주세요")
 birth = input("생년월일 (예: 1990-01-31): ").strip()
 org = input("소속 기관 (예: 원주시 노인복지관): ").strip() or "한걸음 운영"
 pw = getpass.getpass("비밀번호 (8자 이상, 입력해도 화면에 안 보여요): ")

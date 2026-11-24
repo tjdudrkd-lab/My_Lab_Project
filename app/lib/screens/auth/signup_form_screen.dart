@@ -165,7 +165,13 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
           ),
           if (_role == 'guardian' && (ageFrom(_birth.text) ?? 0) >= 65)
             const NoticeBox('만 65세 이상이시네요. 셔틀을 직접 타시려면 가입한 뒤 [어르신 이용 추가 신청]도 할 수 있어요.'),
-          LabeledField(label: '휴대폰 번호 (로그인 아이디)', controller: _phone, hint: '010-0000-0000', keyboard: TextInputType.phone),
+          LabeledField(
+            label: '휴대폰 번호 (로그인 아이디)',
+            controller: _phone,
+            hint: '01012345678',
+            helper: '숫자만 입력 (- 없이)',
+            phone: true,
+          ),
           LabeledField(
             label: _isElder ? '비밀번호 (숫자 6자리)' : '비밀번호 (8자 이상)',
             controller: _password,
