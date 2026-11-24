@@ -56,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const Text('병원 가는 날, 셔틀이 마을까지 모시러 와요',
             style: TextStyle(fontSize: 17, color: AppColors.slate)),
         const SizedBox(height: 40),
-        LabeledField(label: '휴대폰 번호', controller: _phone, hint: '010-0000-0000', keyboard: TextInputType.phone),
+        LabeledField(label: '휴대폰 번호', controller: _phone, hint: '01012345678', helper: '숫자만 입력 (- 없이)', phone: true),
         LabeledField(
           label: '비밀번호',
           controller: _password,

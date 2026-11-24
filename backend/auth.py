@@ -54,7 +54,7 @@ def _iso(dt):
 def normalize_phone(phone):
     digits = re.sub(r"\D", "", phone or "")
     if not re.fullmatch(r"01\d{8,9}", digits):
-        raise AuthError("휴대폰 번호를 확인해 주세요 (예: 010-1234-5678)")
+        raise AuthError("휴대폰 번호를 숫자만 입력해 주세요 (예: 01012345678)")
     return digits
 
 

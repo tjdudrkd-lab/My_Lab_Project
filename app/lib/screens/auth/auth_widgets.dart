@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../app_colors.dart';
 
 /// 로그인·가입 화면들이 같이 쓰는 작은 부품
@@ -51,6 +52,9 @@ class LabeledField extends StatelessWidget {
   final TextInputType? keyboard;
   final ValueChanged<String>? onChanged;
 
+  /// true 이면 휴대폰 번호 칸: 숫자만, 11자리까지 (- 입력 안 됨)
+  final bool phone;
+
   const LabeledField({
     super.key,
     required this.label,
@@ -60,6 +64,7 @@ class LabeledField extends StatelessWidget {
     this.obscure = false,
     this.keyboard,
     this.onChanged,
+    this.phone = false,
   });
 
   @override
@@ -74,7 +79,10 @@ class LabeledField extends StatelessWidget {
           TextField(
             controller: controller,
             obscureText: obscure,
-            keyboardType: keyboard,
+            keyboardType: phone ? TextInputType.number : keyboard,
+            inputFormatters: phone
+                ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(11)]
+                : null,
             onChanged: onChanged,
             style: const TextStyle(fontSize: 20),
             decoration: InputDecoration(
