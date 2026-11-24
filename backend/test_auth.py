@@ -50,8 +50,13 @@ expect_error(auth.signup, "elder", "김말순", "010-1000-0002", "123456", "1952
              {"pickup_stop": "S9"}, today=TODAY, contains="셔틀 타실 곳")
 expect_error(auth.signup, "elder", "김말순", "02-123-4567", "123456", "1952-03-14",
              {"pickup_stop": "S1"}, today=TODAY, contains="휴대폰 번호")
-r = auth.signup("elder", "김말순", "010-1000-0002", "123456", "1952-03-14",
+expect_error(auth.signup, "elder", "김말순", "01010000002", "123456", "1952314",
+             {"pickup_stop": "S1"}, today=TODAY, contains="8자리 숫자")
+expect_error(auth.signup, "elder", "김말순", "01010000002", "123456", "19520230",
+             {"pickup_stop": "S1"}, today=TODAY, contains="8자리 숫자")  # 없는 날짜 2월 30일
+r = auth.signup("elder", "김말순", "01010000002", "123456", "19520314",
                 {"pickup_stop": "S1", "proxy": True}, today=TODAY)
+check(r["user"]["birth_date"] == "1952-03-14", "생년월일 8자리 숫자 → 1952-03-14 로 저장")
 elder_req = r["request"]["request_id"]
 check(r["user"]["roles"] == {"elder": "pending"} and "pw_hash" not in r["user"], "가입 → 심사 대기, 비밀번호 해시는 안 돌려줌")
 expect_error(auth.signup, "guardian", "또가입", "010-1000-0002", "guardian1", "1980-01-01",

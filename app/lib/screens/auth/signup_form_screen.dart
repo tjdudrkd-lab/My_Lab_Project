@@ -65,7 +65,7 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
   /// 생년월일 칸 아래 안내 (만 나이 계산)
   String? get _ageHelper {
     final age = ageFrom(_birth.text);
-    if (age == null) return '예: 1952-03-14';
+    if (age == null) return '예: 19520314 (- 없이 숫자 8자리)';
     if (_isElder) return age >= 65 ? '만 $age세 · 어르신으로 가입할 수 있어요' : '만 $age세 · 어르신 이용은 만 65세 이상부터예요';
     return '만 $age세';
   }
@@ -73,7 +73,7 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
   String? _checkInput() {
     if (!widget.addRole) {
       if (_name.text.trim().isEmpty) return '이름을 입력해 주세요';
-      if (ageFrom(_birth.text) == null) return '생년월일을 1952-03-14 처럼 입력해 주세요';
+      if (ageFrom(_birth.text) == null) return '생년월일을 19520314 처럼 숫자 8자리로 입력해 주세요';
       if (_phone.text.trim().isEmpty) return '휴대폰 번호를 입력해 주세요';
       if (_password.text != _password2.text) return '비밀번호 두 칸이 서로 달라요';
       if (!_agreePrivacy) return '개인정보 수집·이용에 동의해 주세요';
@@ -158,9 +158,9 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
           LabeledField(
             label: '생년월일',
             controller: _birth,
-            hint: '1952-03-14',
+            hint: '19520314',
             helper: _ageHelper,
-            keyboard: TextInputType.datetime,
+            digits: 8,
             onChanged: (_) => setState(() {}),
           ),
           if (_role == 'guardian' && (ageFrom(_birth.text) ?? 0) >= 65)
@@ -169,8 +169,8 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
             label: '휴대폰 번호 (로그인 아이디)',
             controller: _phone,
             hint: '01012345678',
-            helper: '숫자만 입력 (- 없이)',
-            phone: true,
+            helper: '예: 01012345678 (- 없이 숫자만)',
+            digits: 11,
           ),
           LabeledField(
             label: _isElder ? '비밀번호 (숫자 6자리)' : '비밀번호 (8자 이상)',

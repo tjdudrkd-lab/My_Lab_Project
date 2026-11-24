@@ -31,7 +31,7 @@ class SignupIn(BaseModel):
     name: str
     phone: str
     password: str
-    birth_date: str                 # 1952-03-14
+    birth_date: str                 # 8자리 숫자 19520314
     pickup_stop: str | None = None  # 어르신: S1~S6
     proxy: bool = False             # 어르신: 가족이 대신 신청
     relation: str | None = None     # 보호자: 자녀/배우자/손자녀/형제자매/요양보호사/기타 가족
@@ -40,9 +40,9 @@ class SignupIn(BaseModel):
 
     model_config = {"json_schema_extra": {"examples": [
         {"role": "elder", "name": "김말순", "phone": "01011112222", "password": "123456",
-         "birth_date": "1952-03-14", "pickup_stop": "S1"},
+         "birth_date": "19520314", "pickup_stop": "S1"},
         {"role": "guardian", "name": "박민지", "phone": "01033334444", "password": "guardian1",
-         "birth_date": "1985-06-02", "relation": "자녀"},
+         "birth_date": "19850602", "relation": "자녀"},
     ]}}
 
     def extra(self):
