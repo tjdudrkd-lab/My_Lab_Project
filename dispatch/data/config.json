@@ -1,11 +1,13 @@
 {
   "vehicles": 3,
+  "spare_vehicles": 1,
   "vehicle_capacity": 15,
   "arrival_margin_min": 30,
   "boarding_min": 3,
   "outbound_window_min": 120,
   "after_done_min": 30,
-  "return_mode": "fixed",
+  "return_mode": "call",
+  "max_wait_min": 30,
   "return_rounds": [
     "10:00",
     "12:00",
@@ -14,8 +16,6 @@
     "18:00",
     "20:00"
   ],
-  "immediate_batch_min": 15,
-  "ai_window_min": 60,
   "test_minutes": {
     "채혈": 30,
     "엑스레이": 30,

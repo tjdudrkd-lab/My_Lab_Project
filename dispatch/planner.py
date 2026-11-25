@@ -2,30 +2,36 @@
 
 입구 함수
 - make_plan(reservations) -> plan          : 예약 목록 -> 운행 계획
-- confirm_return(plan, reservation_id, done_time) -> {"plan", "changes"}
-                                           : 영수증이 들어오면 귀가 회차 확정/조정
-- diff_plans(old_plan, new_plan) -> list   : 두 계획을 비교해 바뀐 승객 목록 (안내문 다시 보낼 사람)
+- confirm_return(plan, reservation_id, done_time) -> {"plan", "status", "changes", ...}
+                                           : "진료 끝" 호출(영수증 사진)이 들어오면 귀가편 배정
 - replan(plan, event) -> {"plan", "changes", "affected", "message"}
                                            : 추가 검사·진료 지연·결행이 생기면 다시 짜기
+- diff_plans(old_plan, new_plan) -> list   : 두 계획을 비교해 바뀐 승객 목록 (안내문 다시 보낼 사람)
+
+가는 편과 오는 편은 성격이 다른 문제다.
+- 가는 편 = 정적 문제: 예약 시각이 서류에 있으므로 전날 한 번에 계획한다.
+- 오는 편 = 동적 문제: 진료가 언제 끝날지 모르므로 "진료 끝" 호출이 들어올 때마다 결정한다.
 
 규칙
 1. status가 '확정'인 예약만 배차 (그 외는 excluded에 사유와 함께)
 2. 노선(서부·남부·북부)별로 따로 운행. 같은 노선 마을끼리만 한 차에 탐
-   가는 편: 예약시각이 outbound_window_min 안에 드는 사람끼리, 최대 vehicle_capacity명
-   - 승차 순서: 병원에서 먼 거점부터
-   - 병원 도착 = 가장 이른 예약시각 - arrival_margin_min
-3. 오는 편: 고정 귀가 회차(return_rounds) 중 '준비 완료 시각' 이후 첫 회차에 배정
-   - 준비 완료 = 진료 종료 + after_done_min (수납·약국)
-   - 진료 종료 = 영수증이 들어왔으면 그 시각(done_time), 아니면 예상(예약시각 + stay_hours)
-                 + 추가 검사·지연 시간(extra_min)
-   - 결행된 회차(cancelled)는 건너뜀
-   - 막차 이후에 끝나면 fallback(대체 귀가 수단 필요)
-   - return_mode로 귀가 방식을 바꿀 수 있음 (시뮬레이션용)
-       fixed     : 고정 회차 (기본, 위 설명)
-       immediate : 즉시 출발 - 준비된 사람이 생기면 immediate_batch_min 안에 모인 사람끼리 바로 출발
-       ai        : AI 귀가 시각 결정 - 예상 종료 시각을 보고 ai_window_min 안에 끝나는 사람끼리 묶어
-                   마지막 사람이 준비되는 시각에 출발 (최대 대기 = ai_window_min + 수납·약국)
-4. 차량: vehicles대를 시간 순서대로 배정. 모자라면 warnings에 '차량 부족'
+3. 가는 편 (정적): 예약시각이 outbound_window_min 안에 드는 사람끼리, 최대 vehicle_capacity명
+   - 승차 순서: 병원에서 먼 거점부터 / 병원 도착 = 가장 이른 예약시각 - arrival_margin_min
+4. 오는 편 (동적) - return_mode로 선택
+   call  (호출형 합승, 기본)
+     - 어르신이 진료가 끝나면 "진료 끝" 호출(영수증 사진)을 보낸다
+     - 탑승 가능 = 호출 + after_done_min (수납·약국)
+     - 같은 노선에서 첫 사람이 탑승 가능해진 뒤 max_wait_min이 지나면 출발.
+       그 사이 탑승 가능해진 같은 노선 사람은 함께 탄다(합승). 정원이 차면 바로 출발
+     - 출발할 때 정규 차량이 모두 운행 중이면 예비 차량, 예비도 없으면 차가 돌아올 때까지 출발 지연
+       (기다리는 동안 탑승 가능해진 사람도 함께 탐)
+     - 호출 전에는 예상 종료 시각(예약시각 + stay_hours)으로 미리 계산해 둔다 (안내하지 않는 내부 예상값)
+     - 호출해서 안내받은 출발 시각(promised)은 약속이므로, 다른 사람 사정으로 바꾸지 않고 차량을 먼저 확보한다
+   fixed (고정 회차, 비교용)
+     - return_rounds 중 탑승 가능 시각 이후 첫 회차
+   진료 종료 = 호출이 들어왔으면 그 시각(done_time), 아니면 예상 + 추가 검사·지연(extra_min)
+   운행 종료(return_rounds 마지막) 이후에 탑승 가능하면 fallback(대체 귀가 수단 필요)
+5. 차량: 정규 vehicles대 + 예비 spare_vehicles대. 정규를 먼저 쓰고 모자랄 때만 예비
 """
 from copy import deepcopy
 
@@ -49,15 +55,23 @@ def expected_done(r):
 
 
 def done_min(r):
-    """진료 종료 시각(분). 영수증이 들어왔으면 실제 시각, 아니면 예상. 추가 검사·지연 시간을 더한다."""
+    """진료 종료 시각(분). 호출(영수증)이 들어왔으면 실제 시각, 아니면 예상. 추가 검사·지연 시간을 더한다."""
     base = to_min(r["done_time"]) if r.get("done_time") else expected_done(r)
     return base + r.get("extra_min", 0)
 
 
-def pick_round(ready_min, skip=()):
-    """준비 완료 시각 이후 첫 귀가 회차(결행된 회차 skip은 건너뜀). 없으면 None(막차 이후)."""
+def ready_min(r):
+    """탑승 가능 시각(분) = 진료 종료 + 수납·약국. 결행 등으로 not_before가 있으면 그 이후."""
+    t = done_min(r) + CONFIG["after_done_min"]
+    if r.get("not_before"):
+        t = max(t, to_min(r["not_before"]))
+    return t
+
+
+def pick_round(ready, skip=()):
+    """고정 회차 방식: 탑승 가능 시각 이후 첫 귀가 회차(결행된 회차 skip은 건너뜀). 없으면 None."""
     for t in CONFIG["return_rounds"]:
-        if to_min(t) >= ready_min and t not in skip:
+        if to_min(t) >= ready and t not in skip:
             return t
     return None
 
@@ -111,7 +125,11 @@ def _by_stop(group, order_ids):
     return [(sid, rows[sid]) for sid in order_ids]
 
 
-# ---------- 가는 편 / 오는 편 ----------
+def _route(r):
+    return STOPS[r["pickup_stop"]]["route"]
+
+
+# ---------- 가는 편 / 오는 편 운행 만들기 ----------
 def _outbound(date, hosp, route, group, seq):
     hid = hosp["id"]
     stop_ids = sorted({r["pickup_stop"] for r in group},
@@ -142,11 +160,12 @@ def _outbound(date, hosp, route, group, seq):
     }
 
 
-def _return(date, hosp, route, group, round_time, seq):
+def _return(date, hosp, route, group, depart, seq, pooled=False):
+    """병원에서 depart(분)에 출발해 가까운 마을부터 내려 주는 귀가 운행."""
     hid = hosp["id"]
-    depart = to_min(round_time)
+    depart_str = to_hhmm(depart)
     stop_ids = sorted({r["pickup_stop"] for r in group},
-                      key=lambda s: (get_travel_time(hid, s), s))  # 가까운 곳부터 내려줌 (같으면 거점 번호 순)
+                      key=lambda s: (get_travel_time(hid, s), s))  # 가까운 곳부터 (같으면 거점 번호 순)
 
     t, prev, times = depart, hid, []
     for sid in stop_ids:
@@ -157,23 +176,26 @@ def _return(date, hosp, route, group, round_time, seq):
     stops = []
     for (sid, rows), t in zip(_by_stop(group, stop_ids), times):
         riders = []
-        for r in rows:
+        for r in sorted(rows, key=lambda r: r["reservation_id"]):
             info = _rider(r)
             info["done_time"] = to_hhmm(done_min(r))
-            info["confirmed"] = bool(r.get("done_time"))   # 영수증으로 확정됐는지
-            info["wait_min"] = depart - done_min(r)         # 진료 끝 ~ 출발 (수납·약국 포함)
+            info["ready_time"] = to_hhmm(ready_min(r))
+            info["confirmed"] = bool(r.get("done_time"))       # 호출(영수증)로 확정됐는지
+            info["wait_min"] = depart - done_min(r)             # 진료 끝 ~ 출발 (수납·약국 포함)
+            info["idle_wait_min"] = depart - ready_min(r)       # 약까지 받은 뒤 순수 대기
             riders.append(info)
         stops.append({"stop": sid, "stop_name": STOPS[sid]["name"], "time": to_hhmm(t), "riders": riders})
 
     return {
-        "trip_id": f"{date}_{hid}_{route}_ret_{round_time.replace(':', '')}_{seq}",
+        "trip_id": f"{date}_{hid}_{route}_ret_{depart_str.replace(':', '')}_{seq}",
         "date": date,
         "direction": "오는편",
         "hospital": hosp["name"],
         "route": route,
         "route_name": ROUTES[route],
-        "round": round_time,
-        "depart_time": round_time,
+        "round": depart_str,
+        "pooled": pooled,                 # True = 호출형 합승, False = 고정 회차
+        "depart_time": depart_str,
         "arrive_time": stops[-1]["time"],
         "passenger_count": len(group),
         "stops": stops,
@@ -182,65 +204,170 @@ def _return(date, hosp, route, group, round_time, seq):
     }
 
 
-# ---------- 차량 배정 ----------
+# ---------- 차량 ----------
+class _Fleet:
+    """하루 동안 차량별 운행 시간표. 정규 차량을 먼저, 모자랄 때 예비 차량을 쓴다."""
+
+    def __init__(self):
+        self.regular = [f"V{i}" for i in range(1, CONFIG["vehicles"] + 1)]
+        self.spare = [f"예비{i}" for i in range(1, CONFIG.get("spare_vehicles", 0) + 1)]
+        self.busy = {v: [] for v in self.regular + self.spare}
+
+    def _free(self, v, start, end):
+        return all(end <= a or start >= b for a, b in self.busy[v])
+
+    def find(self, start, end):
+        for v in self.regular + self.spare:
+            if self._free(v, start, end):
+                return v
+        return None
+
+    def take(self, v, start, end):
+        self.busy[v].append((start, end))
+
+    def next_free_times(self, after):
+        """after 이후에 어떤 차가 돌아오는 시각들 (출발을 미룰 후보)."""
+        return sorted({b for v in self.busy for _, b in self.busy[v] if b > after})
+
+
+def _assign(fleet, trip, warnings):
+    start, end = trip["_busy"]
+    v = fleet.find(start, end)
+    if v:
+        fleet.take(v, start, end)
+    else:
+        warnings.append(f"차량 부족: {trip['trip_id']} ({to_hhmm(start)}~{to_hhmm(end)})")
+    trip["vehicle"] = v
+    trip["vehicle_busy"] = [to_hhmm(start), to_hhmm(end)]
+
+
 def _vehicles_needed(trips):
-    """하루 중 동시에 움직여야 하는 차량 수의 최댓값 = 필요한 차량 수."""
+    """하루 중 동시에 움직이는 차량 수의 최댓값."""
     need = 0
     for date in {t["date"] for t in trips}:
         points = []
         for t in trips:
             if t["date"] == date:
-                points += [(t["_busy"][0], 1), (t["_busy"][1], -1)]
+                a, b = (to_min(x) for x in t["vehicle_busy"])
+                points += [(a, 1), (b, -1)]
         cur = 0
-        for _, d in sorted(points, key=lambda p: (p[0], p[1])):   # 같은 시각이면 도착(-1) 먼저
+        for _, d in sorted(points):   # 같은 시각이면 도착(-1) 먼저
             cur += d
             need = max(need, cur)
     return need
 
 
-def _assign_vehicles(trips):
-    """시간 순서대로 비어 있는 차량에 배정. 모자라면 경고."""
-    warnings = []
-    names = [f"V{i}" for i in range(1, CONFIG["vehicles"] + 1)]
-    for date in sorted({t["date"] for t in trips}):
-        free_at = {v: -1 for v in names}
-        for t in sorted((t for t in trips if t["date"] == date), key=lambda t: t["_busy"][0]):
-            start, end = t["_busy"]
-            free = [v for v in names if free_at[v] <= start]
-            if free:
-                t["vehicle"] = free[0]
-                free_at[free[0]] = end
-            else:
-                t["vehicle"] = None
-                warnings.append(f"차량 부족: {t['trip_id']} ({to_hhmm(start)}~{to_hhmm(end)})")
-            t["vehicle_busy"] = [to_hhmm(start), to_hhmm(end)]
-            del t["_busy"]
-    return warnings
-
-
 def _no_return(r):
     return {"reservation_id": r["reservation_id"], "direction": "오는편",
-            "reason": f"진료 종료 {to_hhmm(done_min(r))} - 탈 수 있는 귀가 회차 없음, 대체 귀가 수단 필요"}
+            "reason": f"탑승 가능 {to_hhmm(ready_min(r))} - 운행 종료 이후, 대체 귀가 수단 필요"}
 
 
-def _assign_flexible_rounds(ok, mode, fallback):
-    """즉시 출발 / AI 결정 방식: 노선별로 준비 시각이 가까운 사람끼리 묶고, 마지막 사람 준비 시각에 출발."""
-    window = CONFIG["immediate_batch_min"] if mode == "immediate" else CONFIG["ai_window_min"]
-    last = to_min(CONFIG["return_rounds"][-1])          # 마지막 운행 가능 시각
-    ready = lambda r: done_min(r) + CONFIG["after_done_min"]
+# ---------- 오는 편: 호출형 합승 ----------
+def _pool_returns(date, hosp, riders, fleet, trips, warnings):
+    """호출형 합승. 노선별 대기열에서 시간 순서대로 출발을 정하고 차량을 배정한다.
+
+    1) 이미 안내한 출발(약속)은 그 승객만으로 먼저 차량을 확보한다
+    2) 나머지 승객은 시간 순서대로 처리한다. 출발 시각이 되면
+       - 같은 노선의 약속된 차가 최대 대기 안에 출발하면 그 차에 합류(합승)
+       - 아니면 새 차를 보낸다. 차가 없으면 차가 돌아올 때까지 미루고, 그 사이 준비된 사람도 함께 탄다
+    """
+    cap, wait = CONFIG["vehicle_capacity"], CONFIG["max_wait_min"]
+    queues = {}
+    for r in sorted(riders, key=lambda r: (ready_min(r), r["reservation_id"])):
+        queues.setdefault(_route(r), []).append(r)
+    seq = {}
+
+    def build(route, group, depart):
+        seq[route] = seq.get(route, 0) + 1
+        return _return(date, hosp, route, group, depart, seq[route], pooled=True)
+
+    def book(trip, v, group, planned):
+        fleet.take(v, *trip["_busy"])
+        trip["vehicle"] = v
+        trip["vehicle_busy"] = [to_hhmm(x) for x in trip["_busy"]]
+        trip["delay_min"] = to_min(trip["depart_time"]) - planned     # 차가 없어서 늦어진 시간
+        trip["_riders"] = list(group)
+
+    def place(route, group, planned):
+        """planned 이후 가장 이른, 차가 있는 시각에 출발. 기다리는 동안 준비된 사람도 태운다."""
+        for depart in [planned] + fleet.next_free_times(planned):
+            g = group if group is not None else [r for r in queues[route] if ready_min(r) <= depart][:cap]
+            trip = build(route, g, depart)
+            v = fleet.find(*trip["_busy"])
+            if v:
+                return trip, v, g
+            seq[route] -= 1
+        raise RuntimeError("차량을 찾을 수 없음")
+
+    # 1) 약속된 출발: 그 승객만으로 먼저 차량 확보
+    promised_trips = {}
     groups = {}
-    for r in ok:
-        groups.setdefault((r["date"], STOPS[r["pickup_stop"]]["route"]), []).append(r)
-    for rows in groups.values():
-        rows.sort(key=lambda r: (ready(r), r["reservation_id"]))
-        for g in _chunk(rows, ready, window, CONFIG["vehicle_capacity"]):
-            depart = max(ready(r) for r in g)
-            for r in g:
-                if depart > last:
-                    r["return_round"] = None
-                    fallback.append(_no_return(r))
-                else:
-                    r["return_round"] = to_hhmm(depart)
+    for r in riders:
+        if r.get("promised"):
+            groups.setdefault((to_min(r["promised"]), _route(r)), []).append(r)
+    for (p, route), fixed in sorted(groups.items()):
+        fixed = sorted(fixed, key=lambda r: r["reservation_id"])
+        trip, v, g = place(route, fixed, p)
+        if to_min(trip["depart_time"]) != p:
+            warnings.append(f"약속한 출발 {to_hhmm(p)}을 지킬 차량이 없어 {trip['depart_time']}에 출발: {trip['trip_id']}")
+        book(trip, v, g, p)
+        promised_trips.setdefault(route, []).append(trip)
+        for r in g:
+            queues[route].remove(r)
+
+    def planned_depart(q):
+        """대기열 첫 사람 기준: 최대 대기가 끝나는 시각, 또는 정원이 차는 시각 중 빠른 쪽."""
+        deadline = ready_min(q[0]) + wait
+        if len(q) >= cap and ready_min(q[cap - 1]) <= deadline:
+            return ready_min(q[cap - 1])
+        return deadline
+
+    def try_join(route, q, limit):
+        """새 차가 출발할 수 있는 시각(limit)보다 먼저 떠나는 같은 노선의 약속된 차가 있으면 합류시킨다."""
+        head = ready_min(q[0])
+        for t in sorted(promised_trips.get(route, []), key=lambda t: t["depart_time"]):
+            p = to_min(t["depart_time"])
+            room = cap - len(t["_riders"])
+            if not (head <= p <= limit) or room <= 0:
+                continue
+            extra = [r for r in q if ready_min(r) <= p][:room]
+            v = t["vehicle"]
+            old = (to_min(t["vehicle_busy"][0]), to_min(t["vehicle_busy"][1]))
+            fleet.busy[v].remove(old)
+            merged = _return(date, hosp, route, t["_riders"] + extra, p,
+                             int(t["trip_id"].rsplit("_", 1)[1]), pooled=True)
+            if fleet._free(v, *merged["_busy"]):
+                fleet.take(v, *merged["_busy"])
+                merged.update(vehicle=v, vehicle_busy=[to_hhmm(x) for x in merged["_busy"]],
+                              delay_min=t["delay_min"], _riders=t["_riders"] + extra)
+                promised_trips[route][promised_trips[route].index(t)] = merged
+                for r in extra:
+                    q.remove(r)
+                return True
+            fleet.take(v, *old)            # 합류하면 운행이 길어져 다음 운행과 겹침 -> 원래대로
+        return False
+
+    # 2) 나머지: 시간 순서대로
+    done_trips = []
+    while any(queues.values()):
+        route = min((rt for rt in queues if queues[rt]), key=lambda rt: (planned_depart(queues[rt]), rt))
+        q = queues[route]
+        planned = planned_depart(q)
+        trip, v, g = place(route, None, planned)          # 새 차를 보내면 언제 출발할 수 있나
+        if try_join(route, q, to_min(trip["depart_time"])):
+            seq[route] -= 1
+            continue
+        book(trip, v, g, planned)
+        for r in g:
+            q.remove(r)
+        done_trips.append(trip)
+
+    for t in done_trips + [t for ts in promised_trips.values() for t in ts]:
+        for r in t.pop("_riders"):
+            r["return_round"] = t["round"]
+        if t["delay_min"] > 0:
+            warnings.append(f"차량 대기로 출발 {t['delay_min']}분 지연: {t['trip_id']}")
+        trips.append(t)
 
 
 # ---------- 입구 함수 ----------
@@ -256,81 +383,107 @@ def _build(reservations, cancelled):
       "dates": [...],
       "trips": [가는편/오는편 운행 목록, 각 운행에 vehicle],
       "excluded": [{"reservation_id", "reason"}],
-      "fallback": [{"reservation_id", "direction", "reason"}],   # 막차 이후, 결행 등 대체 수단 필요
+      "fallback": [{"reservation_id", "direction", "reason"}],   # 운행 종료 이후, 결행 등 대체 수단 필요
       "warnings": [문자열],
       "summary": {...},
       "reservations": [입력 예약 + return_round],  # confirm_return/replan에서 다시 쓰기 위해 보관
-      "cancelled": [{"date", "round", "route"}]     # 결행된 귀가 회차
+      "cancelled": [{"date", "round", "route"}]     # 결행된 귀가 회차 (고정 회차 방식)
     }
     """
     rows = deepcopy(reservations)
-    mode = CONFIG.get("return_mode", "fixed")
-    ok, excluded, fallback = [], [], []
+    mode = CONFIG.get("return_mode", "call")
+    last = to_min(CONFIG["return_rounds"][-1])        # 운행 종료 시각
+    cap = CONFIG["vehicle_capacity"]
+    ok, excluded, fallback, warnings = [], [], [], []
+
     for r in rows:
         reason = _check(r)
         if reason:
             excluded.append({"reservation_id": r.get("reservation_id"), "reason": reason})
             continue
+        r["return_round"] = None
         if r.get("outbound_cancelled"):
-            r["return_round"] = None
             fallback.append({"reservation_id": r["reservation_id"], "direction": "가는편",
                              "reason": "가는 편 결행 - 예약 변경 또는 대체 이동 필요"})
             continue
-        if mode == "fixed":
-            r["return_round"] = pick_round(done_min(r) + CONFIG["after_done_min"], _skipped_rounds(r, cancelled))
-            if r["return_round"] is None:
-                fallback.append(_no_return(r))
         ok.append(r)
-    if mode != "fixed":
-        _assign_flexible_rounds(ok, mode, fallback)
 
-    cap = CONFIG["vehicle_capacity"]
     trips = []
-    groups = {}
+    days = {}
     for r in ok:
-        groups.setdefault((r["date"], r["hospital"]), []).append(r)
+        days.setdefault((r["date"], r["hospital"]), []).append(r)
 
-    for (date, hosp_name), day in sorted(groups.items()):
+    for (date, hosp_name), day in sorted(days.items()):
         hosp = HOSPITAL_BY_NAME[hosp_name]
+        fleet = _Fleet()
+
+        # 1) 가는 편 (정적): 전날 계획 -> 먼저 차량 배정
+        outs = []
         for route in ROUTES:
-            group = [r for r in day if STOPS[r["pickup_stop"]]["route"] == route]
-
-            out_sorted = sorted(group, key=lambda r: to_min(r["time"]))
-            for i, g in enumerate(_chunk(out_sorted, lambda r: to_min(r["time"]),
+            group = sorted((r for r in day if _route(r) == route), key=lambda r: to_min(r["time"]))
+            for i, g in enumerate(_chunk(group, lambda r: to_min(r["time"]),
                                          CONFIG["outbound_window_min"], cap), 1):
-                trips.append(_outbound(date, hosp, route, g, i))
+                outs.append(_outbound(date, hosp, route, g, i))
+        for t in sorted(outs, key=lambda t: t["_busy"][0]):
+            _assign(fleet, t, warnings)
+        trips += outs
 
-            by_round = {}
-            for r in group:
-                if r["return_round"]:
-                    by_round.setdefault(r["return_round"], []).append(r)
-            for rd in sorted(by_round, key=to_min):
-                riders = sorted(by_round[rd], key=lambda r: (get_travel_time(hosp["id"], r["pickup_stop"]),
-                                                           r["pickup_stop"], r["reservation_id"]))
-                for i in range(0, len(riders), cap):        # 15명 넘으면 같은 회차에 차를 하나 더
-                    trips.append(_return(date, hosp, route, riders[i:i + cap], rd, i // cap + 1))
+        # 2) 오는 편 (동적)
+        riders = []
+        for r in day:
+            if ready_min(r) > last:
+                fallback.append(_no_return(r))
+            else:
+                riders.append(r)
 
-    needed = _vehicles_needed(trips)
-    drive_min = sum(t["_busy"][1] - t["_busy"][0] for t in trips)
-    warnings = _assign_vehicles(trips)
+        if mode == "call":
+            _pool_returns(date, hosp, riders, fleet, trips, warnings)
+        else:   # fixed
+            rets = []
+            for route in ROUTES:
+                by_round = {}
+                for r in riders:
+                    if _route(r) != route:
+                        continue
+                    r["return_round"] = pick_round(ready_min(r), _skipped_rounds(r, cancelled))
+                    if r["return_round"] is None:
+                        fallback.append(_no_return(r))
+                    else:
+                        by_round.setdefault(r["return_round"], []).append(r)
+                for rd in sorted(by_round, key=to_min):
+                    group = sorted(by_round[rd], key=lambda r: r["reservation_id"])
+                    for i in range(0, len(group), cap):
+                        rets.append(_return(date, hosp, route, group[i:i + cap], to_min(rd), i // cap + 1))
+            for t in sorted(rets, key=lambda t: t["_busy"][0]):
+                _assign(fleet, t, warnings)
+            trips += rets
+
+    for t in trips:
+        t.pop("_busy", None)
     trips.sort(key=lambda t: (t["date"], t["direction"] != "가는편", t["depart_time"], t["route"]))
 
-    waits = [rd["wait_min"] for t in trips if t["direction"] == "오는편"
-             for s in t["stops"] for rd in s["riders"]]
+    rets = [t for t in trips if t["direction"] == "오는편"]
+    riders_out = [rd for t in rets for s in t["stops"] for rd in s["riders"]]
+    waits = [rd["wait_min"] for rd in riders_out]
+    idle = [rd["idle_wait_min"] for rd in riders_out]
     summary = {
         "reservations_in": len(reservations),
-        "planned": len(ok),          # 가는 편 결행자는 fallback으로 빠짐
+        "planned": len(ok),
         "excluded": len(excluded),
         "fallback": len(fallback),
-        "outbound_trips": sum(t["direction"] == "가는편" for t in trips),
-        "return_trips": sum(t["direction"] == "오는편" for t in trips),
+        "return_mode": mode,
+        "outbound_trips": len(trips) - len(rets),
+        "return_trips": len(rets),
+        "avg_riders_per_return": round(len(riders_out) / len(rets), 1) if rets else 0,   # 합승 인원
         "vehicles_used": len({t["vehicle"] for t in trips if t["vehicle"]}),
+        "spare_trips": sum(1 for t in trips if t["vehicle"] and t["vehicle"].startswith("예비")),
         "vehicle_shortage": sum(t["vehicle"] is None for t in trips),
-        "vehicles_needed": needed,                     # 부족 없이 돌리려면 필요한 차량 수
-        "drive_min_total": drive_min,                  # 차량 운행 시간 합계(빈 차 이동 포함)
-        "riders_per_vehicle": round(len(ok) / needed, 1) if needed else 0,
-        "return_wait_avg_min": round(sum(waits) / len(waits), 1) if waits else 0,
+        "delayed_departures": sum(1 for t in rets if t.get("delay_min")),
+        "vehicles_needed": _vehicles_needed([t for t in trips if t["vehicle"]]),
+        "return_wait_avg_min": round(sum(waits) / len(waits), 1) if waits else 0,   # 진료 끝 ~ 출발
         "return_wait_max_min": max(waits) if waits else 0,
+        "idle_wait_avg_min": round(sum(idle) / len(idle), 1) if idle else 0,        # 약 받은 뒤 순수 대기
+        "idle_wait_max_min": max(idle) if idle else 0,
     }
     return {
         "dates": sorted({r["date"] for r in ok}),
@@ -345,36 +498,47 @@ def _build(reservations, cancelled):
 
 
 def _rider_index(plan):
-    """(예약번호, 방향) -> 그 사람이 타는 차·시각·회차."""
+    """(예약번호, 방향) -> 그 사람이 타는 차·시각·출발."""
     idx = {}
     for t in plan["trips"]:
         for s in t["stops"]:
             for rd in s["riders"]:
                 idx[(rd["reservation_id"], t["direction"])] = {
-                    "vehicle": t["vehicle"], "stop_time": s["time"], "round": t.get("round")}
+                    "vehicle": t["vehicle"], "stop_time": s["time"], "round": t.get("round"),
+                    # 안내받은 시각인가: 가는 편·고정 회차는 미리 안내, 호출형은 호출한 뒤에만 안내
+                    "notified": t["direction"] == "가는편" or not t.get("pooled") or rd.get("confirmed", False)}
     for f in plan.get("fallback", []):
         dirs = ["가는편", "오는편"] if f.get("direction") == "가는편" else ["오는편"]
         for d in dirs:
-            idx[(f["reservation_id"], d)] = {"vehicle": None, "stop_time": None, "round": "대체 수단"}
+            idx[(f["reservation_id"], d)] = {"vehicle": None, "stop_time": None, "round": "대체 수단",
+                                             "notified": True}   # 대체 수단은 항상 안내
     return idx
 
 
 def diff_plans(old_plan: dict, new_plan: dict) -> list[dict]:
-    """두 계획을 비교해 탑승 차량·시각·회차가 바뀐 승객 목록을 돌려준다."""
+    """두 계획을 비교해 어르신·보호자에게 다시 안내해야 할 승객 목록을 돌려준다.
+
+    - 차량 번호만 바뀐 경우는 넣지 않는다 (어르신이 할 일이 같음, 기사 운행표에서만 갱신)
+    - 호출형 합승의 귀가편은 '진료 끝' 호출 전에는 안내하지 않은 내부 예상값이므로 넣지 않는다
+      (이미 호출해서 출발 시각을 안내받은 사람만 넣음)
+    """
     a, b = _rider_index(old_plan), _rider_index(new_plan)
+    when = lambda x: (x["round"], x["stop_time"]) if x else None
+    notified = lambda x: bool(x and x["notified"])
     changes = []
     for key in sorted(set(a) | set(b)):
-        if a.get(key) != b.get(key):
+        if when(a.get(key)) != when(b.get(key)) and (notified(a.get(key)) or notified(b.get(key))):
             changes.append({"reservation_id": key[0], "direction": key[1],
                             "before": a.get(key), "after": b.get(key)})
     return changes
 
 
 def confirm_return(plan: dict, reservation_id: str, done_time: str) -> dict:
-    """영수증이 들어왔을 때 귀가 회차를 확정하거나 조정한다.
+    """'진료 끝' 호출(영수증 사진)이 들어왔을 때 귀가편을 배정한다.
 
-    done_time: 영수증에 찍힌(또는 사진이 올라온) 진료 종료 시각 "HH:MM"
-    반환: {"plan": 새 계획, "status": "확정"|"변경"|"대체 수단 필요", "changes": [바뀐 승객]}
+    done_time: 진료가 끝난 시각 "HH:MM"
+    반환: {"plan": 새 계획, "status": "확정"|"변경"|"대체 수단 필요",
+           "before_round"/"after_round": 귀가 출발 시각, "changes": [바뀐 승객]}
     """
     rows = deepcopy(plan["reservations"])
     target = next((r for r in rows if r.get("reservation_id") == reservation_id), None)
@@ -383,8 +547,12 @@ def confirm_return(plan: dict, reservation_id: str, done_time: str) -> dict:
 
     before = target.get("return_round")
     target["done_time"] = done_time
+    target.pop("promised", None)
     new_plan = _build(rows, plan.get("cancelled", []))
-    after = next(r for r in new_plan["reservations"] if r["reservation_id"] == reservation_id)["return_round"]
+    row = next(r for r in new_plan["reservations"] if r["reservation_id"] == reservation_id)
+    after = row["return_round"]
+    if after:
+        row["promised"] = after          # 이 시각을 어르신에게 안내 -> 이후 재계획에서 지킴
 
     if after is None:
         status = "대체 수단 필요"
@@ -402,13 +570,14 @@ def replan(plan: dict, event: dict) -> dict:
 
     event 종류
       {"type": "추가검사", "reservation_id": "r005", "test": "CT"}
-          -> config의 test_minutes만큼 진료 종료를 늦추고 귀가 회차 재배정
+          -> config의 test_minutes만큼 진료 종료를 늦추고 귀가편 재배정
       {"type": "진료지연", "minutes": 40, "reservation_ids": ["r001", ...]}
-          -> 해당 사람들(생략하면 그날 영수증 안 낸 전원) 진료 종료를 늦춤
+          -> 해당 사람들(생략하면 그날 호출 안 한 전원) 진료 종료를 늦춤
       {"type": "결행", "trip_id": "..."}
-          -> 그 운행 취소. 귀가편이면 같은 노선 다음 회차로, 가는 편이면 대체 이동 필요로
+          -> 그 운행 취소. 가는 편이면 대체 이동 필요로,
+             귀가편이면 그 승객들은 원래 출발 시각 이후 다음 차로 (호출형 합승이면 다시 합승 대기열로)
       {"type": "결행", "date": "2026-11-20", "round": "14:00", "route": "R1"(생략하면 전 노선)}
-          -> 그 귀가 회차 취소 (예: 폭설)
+          -> 고정 회차 방식 전용: 그 귀가 회차 취소 (예: 폭설)
 
     반환: {"plan": 새 계획, "changes": [바뀐 승객], "affected": [예약번호], "message": 설명}
     """
@@ -424,6 +593,7 @@ def replan(plan: dict, event: dict) -> dict:
         test = event.get("test", "기타")
         minutes = CONFIG["test_minutes"].get(test, CONFIG["test_minutes"]["기타"])
         r["extra_min"] = r.get("extra_min", 0) + minutes
+        r.pop("promised", None)          # 본인 일정이 바뀌었으니 새로 안내
         message = f"{r['reservation_id']} 추가 검사({test}) {minutes}분 반영"
 
     elif kind == "진료지연":
@@ -431,6 +601,7 @@ def replan(plan: dict, event: dict) -> dict:
         targets = [by_id[i] for i in ids] if ids else [r for r in rows if not _check(r) and not r.get("done_time")]
         for r in targets:
             r["extra_min"] = r.get("extra_min", 0) + event["minutes"]
+            r.pop("promised", None)
         message = f"진료 지연 {event['minutes']}분 반영 ({len(targets)}명)"
 
     elif kind == "결행":
@@ -438,14 +609,20 @@ def replan(plan: dict, event: dict) -> dict:
             trip = next((t for t in plan["trips"] if t["trip_id"] == event["trip_id"]), None)
             if trip is None:
                 raise ValueError(f"없는 운행: {event['trip_id']}")
-            if trip["direction"] == "가는편":
-                for s in trip["stops"]:
-                    for rd in s["riders"]:
-                        by_id[rd["reservation_id"]]["outbound_cancelled"] = True
-            else:
+            for s in trip["stops"]:
+                for rd in s["riders"]:
+                    r = by_id[rd["reservation_id"]]
+                    if trip["direction"] == "가는편":
+                        r["outbound_cancelled"] = True
+                    else:
+                        r["not_before"] = to_hhmm(to_min(trip["depart_time"]) + 1)
+                        r.pop("promised", None)
+            if trip["direction"] == "오는편" and not trip.get("pooled"):
                 cancelled.append({"date": trip["date"], "round": trip["round"], "route": trip["route"]})
             message = f"{trip['route_name']} {trip['direction']} {trip['depart_time']} 운행 결행"
         else:
+            if CONFIG.get("return_mode", "call") == "call":
+                raise ValueError("호출형 합승에는 정해진 회차가 없어요. 운행 하나를 결행하려면 trip_id를 쓰세요.")
             cancelled.append({"date": event["date"], "round": event["round"], "route": event.get("route")})
             where = ROUTES[event["route"]] if event.get("route") else "전 노선"
             message = f"{event['date']} {event['round']} 귀가 회차 결행 ({where})"
