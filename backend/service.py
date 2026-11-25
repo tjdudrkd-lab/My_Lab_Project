@@ -189,9 +189,12 @@ def _rides(plan):
                 info = rides.setdefault(rd["reservation_id"], {})
                 if t["direction"] == "가는편":
                     info.update(pickup_time=s["time"], pickup_place=s["stop_name"], vehicle=t["vehicle"])
-                else:
+                elif rd.get("confirmed"):
+                    # B 규칙: "진료 끝" 호출(영수증)로 약속된 귀가만 안내한다. 호출 전 예상 시각은 알려 주지 않음
                     # return_time = 마을에 내리는 시각 (A 안내문: "집에는 ~쯤 돌아와요")
                     info.update(return_time=s["time"], return_round=t["depart_time"], return_vehicle=t["vehicle"])
+                else:
+                    info.update(return_expected=s["time"])  # 예상값: 안내문에는 넣지 않음
     for f in plan.get("fallback", []):
         rides.setdefault(f["reservation_id"], {})["fallback"] = f["reason"]
     return rides
