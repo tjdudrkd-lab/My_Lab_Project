@@ -4,8 +4,10 @@ import '../data/reservation_repository.dart';
 import '../models/plan.dart';
 import '../models/reservation.dart';
 import '../utils/format.dart';
+import '../widgets/common.dart';
 import '../widgets/stat_box.dart';
 
+/// 운영자: 운행 계획 승인 + 확인 필요 예약 (시안 색과 모양에 맞춤)
 class OperatorScreen extends StatefulWidget {
   const OperatorScreen({super.key});
 
@@ -22,6 +24,7 @@ class _OperatorScreenState extends State<OperatorScreen> {
   bool _approved = false;
   bool _approving = false;
   String? _error;
+  int _tab = 0; // 0: 운행 계획, 1: 확인 필요
 
   @override
   void initState() {
@@ -42,12 +45,6 @@ class _OperatorScreenState extends State<OperatorScreen> {
     } catch (e) {
       if (mounted) setState(() => _error = '불러오지 못했어요. 다시 열어 주세요.');
     }
-  }
-
-  void _say(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message, style: const TextStyle(fontSize: 16))),
-    );
   }
 
   Future<void> _approve() async {
@@ -76,191 +73,133 @@ class _OperatorScreenState extends State<OperatorScreen> {
       _approving = false;
       _approved = true;
     });
-    _say('승인했어요. 기사·보호자 안내 발송은 준비 중이에요.');
+    showNote(context, '승인했어요. 기사·보호자 안내 발송은 준비 중이에요.');
   }
 
   Future<void> _confirm(Reservation r) async {
     await _repo.confirmReservation(r);
     if (!mounted) return;
     setState(() => _checks?.remove(r));
-    _say('${r.hospital} 예약을 확정했어요.');
+    showNote(context, '${formatShortDate(r.date)} 예약을 확정했어요.');
   }
 
   @override
   Widget build(BuildContext context) {
-    final checkCount = _checks?.length ?? 0;
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('운영자'),
-          bottom: TabBar(
-            labelColor: AppColors.slate,
-            indicatorColor: AppColors.slate,
-            labelStyle:
-                const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-            tabs: [
-              const Tab(text: '운행 계획'),
-              Tab(text: checkCount > 0 ? '확인 필요 $checkCount' : '확인 필요'),
-            ],
-          ),
-        ),
-        body: _buildBody(),
-      ),
-    );
-  }
-
-  Widget _buildBody() {
-    if (_error != null) {
-      return Center(child: Text(_error!, style: const TextStyle(fontSize: 16)));
-    }
     final plan = _plan;
     final checks = _checks;
-    if (plan == null || checks == null) {
-      return const Center(child: CircularProgressIndicator());
+    final checkCount = checks?.length ?? 0;
+
+    final List<Widget> body;
+    if (_error != null) {
+      body = [CenterMessage(text: _error)];
+    } else if (plan == null || checks == null) {
+      body = const [CenterMessage()];
+    } else {
+      body = _tab == 0 ? _planTab(plan) : _checksTab(checks);
     }
-    return TabBarView(
+
+    return AppPage(
+      top: AppTopBar(title: '운영자'),
       children: [
-        _buildPlanTab(plan),
-        _buildChecksTab(checks),
+        Row(
+          children: [
+            ChoiceChipButton(
+              label: '운행 계획',
+              selected: _tab == 0,
+              onTap: () => setState(() => _tab = 0),
+            ),
+            const SizedBox(width: 8),
+            ChoiceChipButton(
+              label: checkCount > 0 ? '확인 필요 $checkCount' : '확인 필요',
+              selected: _tab == 1,
+              onTap: () => setState(() => _tab = 1),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ...body,
       ],
+      bottom: (_tab == 0 && plan != null)
+          ? PillButton(
+              label: _approved ? '승인 완료' : '운행 계획 승인',
+              icon: _approved ? Icons.check_circle : Icons.check,
+              height: 60,
+              fontSize: 19,
+              onPressed: (_approved || _approving) ? null : _approve,
+            )
+          : null,
     );
   }
 
-  Widget _buildPlanTab(Plan plan) {
+  List<Widget> _planTab(Plan plan) {
     final passengers =
         plan.vehicles.fold<int>(0, (sum, v) => sum + v.passengerCount);
     final companions =
         plan.vehicles.fold<int>(0, (sum, v) => sum + v.companionCount);
-
-    return _Constrained(
-      child: ListView(
-        padding: const EdgeInsets.all(16),
+    return [
+      Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${formatShortDate(plan.date)} 운행 계획',
-                  style: const TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.w700),
-                ),
-              ),
-              _StatusChip(approved: _approved),
-            ],
+          Expanded(
+            child: Text(
+              '${formatShortDate(plan.date)} 운행 계획',
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+            ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                  child: StatBox(
-                      label: '차량', value: '${plan.vehicles.length}대')),
-              const SizedBox(width: 8),
-              Expanded(child: StatBox(label: '승객', value: '$passengers명')),
-              const SizedBox(width: 8),
-              Expanded(
-                child: StatBox(
-                  label: '동행 필요',
-                  value: '$companions명',
-                  highlight: companions > 0,
-                ),
-              ),
-            ],
+          Tag(
+            text: _approved ? '승인됨' : '승인 전',
+            background: _approved ? AppColors.navyTint : AppColors.yellowTint,
+            foreground: _approved ? AppColors.navy : AppColors.amber,
           ),
-          const SizedBox(height: 16),
-          for (final v in plan.vehicles) _VehicleCard(vehicle: v),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 56,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.pine,
-                textStyle:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-              ),
-              icon: Icon(_approved ? Icons.check_circle : Icons.check),
-              label: Text(_approved ? '승인 완료' : '운행 계획 승인'),
-              onPressed: (_approved || _approving) ? null : _approve,
+        ],
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+              child: StatBox(label: '차량', value: '${plan.vehicles.length}대')),
+          const SizedBox(width: 8),
+          Expanded(child: StatBox(label: '승객', value: '$passengers명')),
+          const SizedBox(width: 8),
+          Expanded(
+            child: StatBox(
+              label: '동행 필요',
+              value: '$companions명',
+              highlight: companions > 0,
             ),
           ),
         ],
       ),
-    );
+      const SizedBox(height: 16),
+      for (final v in plan.vehicles) ...[
+        _VehicleCard(vehicle: v),
+        const SizedBox(height: 12),
+      ],
+    ];
   }
 
-  Widget _buildChecksTab(List<Reservation> checks) {
+  List<Widget> _checksTab(List<Reservation> checks) {
     if (checks.isEmpty) {
-      return const Center(
-        child: Text('확인할 예약이 없어요',
-            style: TextStyle(fontSize: 17, color: AppColors.slate)),
-      );
+      return const [CenterMessage(text: '확인할 예약이 없어요')];
     }
-    return _Constrained(
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: checks.length + 1,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (_, i) {
-          if (i == 0) {
-            return const Text(
-              '판독 신뢰도가 낮은 예약이에요. 원본 서류와 비교해 확정해 주세요.',
-              style: TextStyle(fontSize: 15, color: AppColors.slate),
-            );
-          }
-          final r = checks[i - 1];
-          return _CheckCard(
-            reservation: r,
-            onConfirm: () => _confirm(r),
-            onEdit: () => _say('수정 기능은 준비 중이에요.'),
-          );
-        },
+    return [
+      const Text(
+        '판독 신뢰도가 낮은 예약이에요. 원본 서류와 비교해 확정해 주세요.',
+        style: TextStyle(fontSize: 14, color: AppColors.sub),
       ),
-    );
-  }
-}
-
-class _Constrained extends StatelessWidget {
-  final Widget child;
-
-  const _Constrained({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 700),
-        child: child,
-      ),
-    );
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  final bool approved;
-
-  const _StatusChip({required this.approved});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: approved ? const Color(0xFFE3F0EB) : AppColors.noticeBg,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        approved ? '승인됨' : '승인 전',
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-          color: approved ? AppColors.pine : AppColors.busAmber,
+      const SizedBox(height: 12),
+      for (final r in checks) ...[
+        _CheckCard(
+          reservation: r,
+          onConfirm: () => _confirm(r),
+          onEdit: () => showNote(context, '수정 기능은 준비 중이에요.'),
         ),
-      ),
-    );
+        const SizedBox(height: 12),
+      ],
+    ];
   }
 }
 
-/// 차량 한 대 요약: 병원, 출발·도착, 가는 편 거점별 승객, 오는 편 회차
+/// 차량 한 대 요약: 출발·도착, 가는 편 거점별 승객, 오는 편 회차
 class _VehicleCard extends StatelessWidget {
   final Vehicle vehicle;
 
@@ -269,47 +208,42 @@ class _VehicleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = vehicle;
-    const lineStyle = TextStyle(fontSize: 15, height: 1.5);
+    const lineStyle = TextStyle(fontSize: 15, height: 1.6);
     const labelStyle = TextStyle(
-        fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.slate);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFDDE3E0)),
-      ),
+      fontSize: 12,
+      fontWeight: FontWeight.w800,
+      color: AppColors.sub,
+    );
+    return SoftCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text(v.id,
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(v.hospital,
-                    style: const TextStyle(
-                        fontSize: 16, color: AppColors.slate)),
+              Tag(
+                text: v.id,
+                background: AppColors.navy,
+                foreground: Colors.white,
               ),
-              Text('승객 ${v.passengerCount}명',
-                  style: const TextStyle(fontSize: 14)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${formatHm(v.departTime)} 출발 → ${formatHm(v.arriveTime)} 도착',
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text('${v.passengerCount}명',
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w700)),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            '${formatTime(v.departTime)} 출발 → ${formatTime(v.arriveTime)} 도착',
-            style: const TextStyle(fontSize: 15, color: AppColors.ink),
-          ),
-          const Divider(height: 24),
+          const Divider(height: 24, color: AppColors.line),
           const Text('가는 편', style: labelStyle),
           const SizedBox(height: 4),
           for (final s in v.stops)
             Text(
-              '${s.order}. ${formatTime(s.pickupTime)} ${s.pickupPoint} — '
+              '${s.order}. ${formatHm(s.pickupTime)} ${s.pickupPoint} — '
               '${s.passengers.map((p) => p.needCompanion ? '${p.name}(동행)' : p.name).join(', ')}',
               style: lineStyle,
             ),
@@ -318,7 +252,7 @@ class _VehicleCard extends StatelessWidget {
           const SizedBox(height: 4),
           for (final t in v.returnTrips)
             Text(
-              '${t.round}회차 ${formatTime(t.departTime)} — ${t.passengers.join(', ')}',
+              '${t.round}회차 ${formatHm(t.departTime)} — ${t.passengers.join(', ')}',
               style: lineStyle,
             ),
         ],
@@ -342,71 +276,57 @@ class _CheckCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = reservation;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.busAmber),
-      ),
+    return SoftCard(
+      borderColor: AppColors.yellow,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(
-                child: Text(r.hospital,
-                    style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.w700)),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.noticeBg,
-                  borderRadius: BorderRadius.circular(8),
-                ),
                 child: Text(
-                  '신뢰도 ${(r.confidence * 100).round()}%',
+                  '${formatShortDate(r.date)} ${formatClock(r.time)}',
                   style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.busAmber,
-                  ),
+                      fontSize: 18, fontWeight: FontWeight.w900),
                 ),
+              ),
+              Tag(
+                text: '신뢰도 ${(r.confidence * 100).round()}%',
+                background: AppColors.yellowTint,
+                foreground: AppColors.amber,
               ),
             ],
           ),
           const SizedBox(height: 4),
-          Text(
-            '${formatShortDate(r.date)} ${formatTime(r.time)} · ${r.docType}',
-            style: const TextStyle(fontSize: 15),
-          ),
+          Text('${r.hospital} · ${r.docType}',
+              style: const TextStyle(fontSize: 15)),
           if (r.needCompanion)
-            const Padding(
-              padding: EdgeInsets.only(top: 2),
-              child: Text('보호자 동행 필요', style: TextStyle(fontSize: 15)),
-            ),
+            const Text('보호자 동행 필요', style: TextStyle(fontSize: 15)),
           if (r.prep.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text('준비: ${r.prep.join(', ')}',
-                  style: const TextStyle(fontSize: 15)),
-            ),
-          const SizedBox(height: 12),
+            Text('준비: ${r.prep.join(', ')}',
+                style: const TextStyle(fontSize: 15)),
+          const SizedBox(height: 14),
           Row(
             children: [
-              OutlinedButton(
-                onPressed: onEdit,
-                child: const Text('수정'),
+              SizedBox(
+                width: 90,
+                child: PillButton(
+                  label: '수정',
+                  background: Colors.white,
+                  foreground: AppColors.ink,
+                  borderColor: AppColors.line,
+                  height: 48,
+                  fontSize: 15,
+                  onPressed: onEdit,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.pine),
+                child: PillButton(
+                  label: '맞아요, 확정',
+                  height: 48,
+                  fontSize: 15,
                   onPressed: onConfirm,
-                  child: const Text('맞아요, 확정'),
                 ),
               ),
             ],

@@ -1,5 +1,15 @@
 const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 
+/// "14:30" → (14, 30). 형식이 다르면 null
+(int, int)? _parseHm(String hm) {
+  final parts = hm.split(':');
+  if (parts.length != 2) return null;
+  final h = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  if (h == null || m == null) return null;
+  return (h, m);
+}
+
 /// "2026-11-20" → "11월 20일 금요일"
 String formatDate(String ymd) {
   final d = DateTime.tryParse(ymd);
@@ -14,16 +24,32 @@ String formatShortDate(String ymd) {
   return '${d.month}월 ${d.day}일 (${_weekdays[d.weekday - 1]})';
 }
 
-/// "14:30" → "오후 2시 30분"
-String formatTime(String hm) {
-  final parts = hm.split(':');
-  if (parts.length != 2) return hm;
-  final h = int.tryParse(parts[0]);
-  final m = int.tryParse(parts[1]);
-  if (h == null || m == null) return hm;
+/// "09:00" → "9:00" (시안의 큰 숫자용). "10:30~"처럼 다른 형식은 그대로
+String formatHm(String hm) {
+  final p = _parseHm(hm);
+  if (p == null) return hm;
+  final (h, m) = p;
+  return '$h:${m.toString().padLeft(2, '0')}';
+}
+
+/// "14:00" → "오후 2:00"
+String formatClock(String hm) {
+  final p = _parseHm(hm);
+  if (p == null) return hm;
+  final (h, m) = p;
   final ampm = h < 12 ? '오전' : '오후';
   final h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
-  return m == 0 ? '$ampm ${h12}시' : '$ampm ${h12}시 ${m}분';
+  return '$ampm $h12:${m.toString().padLeft(2, '0')}';
+}
+
+/// "14:30" → "오후 2시 30분" (문장 안에서 읽기 쉬운 형태)
+String formatTime(String hm) {
+  final p = _parseHm(hm);
+  if (p == null) return hm;
+  final (h, m) = p;
+  final ampm = h < 12 ? '오전' : '오후';
+  final h12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
+  return m == 0 ? '$ampm $h12시' : '$ampm $h12시 $m분';
 }
 
 /// 2.5 → "2시간 30분"
@@ -31,6 +57,20 @@ String formatHours(double hours) {
   final total = (hours * 60).round();
   final h = total ~/ 60;
   final m = total % 60;
-  if (h == 0) return '${m}분';
-  return m == 0 ? '${h}시간' : '${h}시간 ${m}분';
+  if (h == 0) return '$m분';
+  return m == 0 ? '$h시간' : '$h시간 $m분';
+}
+
+/// 받침에 맞는 조사. josa('예약증', '을', '를') → '을'
+String josa(String word, String withBatchim, String withoutBatchim) {
+  if (word.isEmpty) return withoutBatchim;
+  final code = word.codeUnitAt(word.length - 1);
+  if (code < 0xAC00 || code > 0xD7A3) return withoutBatchim;
+  return (code - 0xAC00) % 28 == 0 ? withoutBatchim : withBatchim;
+}
+
+/// "부론면 마을회관" → "마을회관" (짧게 부를 때)
+String shortPlace(String place) {
+  final parts = place.trim().split(' ');
+  return parts.isEmpty ? place : parts.last;
 }

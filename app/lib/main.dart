@@ -16,8 +16,13 @@ class HangeoleumApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: AppColors.pine),
+        colorScheme: ColorScheme.fromSeed(seedColor: AppColors.navy),
         scaffoldBackgroundColor: AppColors.background,
+        snackBarTheme: const SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.night,
+          contentTextStyle: TextStyle(fontSize: 16, color: Colors.white),
+        ),
       ),
       home: const RoleSelectScreen(),
     );

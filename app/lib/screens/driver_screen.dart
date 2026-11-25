@@ -3,8 +3,9 @@ import '../app_colors.dart';
 import '../data/reservation_repository.dart';
 import '../models/plan.dart';
 import '../utils/format.dart';
-import '../widgets/stat_box.dart';
+import '../widgets/common.dart';
 
+/// 기사: 오늘 운행표 (시안 색과 모양에 맞춤)
 class DriverScreen extends StatefulWidget {
   const DriverScreen({super.key});
 
@@ -20,7 +21,10 @@ class _DriverScreenState extends State<DriverScreen> {
   final _repo = ReservationRepository();
   late final Future<Plan> _plan;
 
-  // 탑승 확인한 승객 이름. 나중에: 체크 시 보호자에게 탑승 알림(FCM) 보내기
+  // 지금 보고 있는 차량. 내 차가 아니면 조회만 가능
+  String _selectedId = _myVehicleId;
+
+  // 탑승 확인한 승객 이름 (내 차만). 나중에: 체크 시 보호자에게 탑승 알림(FCM) 보내기
   final Set<String> _boarded = {};
 
   @override
@@ -29,9 +33,9 @@ class _DriverScreenState extends State<DriverScreen> {
     _plan = _repo.getPlan(_today);
   }
 
-  Vehicle? _findMyVehicle(Plan plan) {
+  Vehicle? _findVehicle(Plan plan, String id) {
     for (final v in plan.vehicles) {
-      if (v.id == _myVehicleId) return v;
+      if (v.id == id) return v;
     }
     return null;
   }
@@ -44,97 +48,125 @@ class _DriverScreenState extends State<DriverScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('기사')),
-      body: FutureBuilder<Plan>(
-        future: _plan,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError || snapshot.data == null) {
-            return const Center(
-              child: Text('운행표를 불러오지 못했어요.',
-                  style: TextStyle(fontSize: 16)),
-            );
-          }
-          final plan = snapshot.data!;
-          final vehicle = _findMyVehicle(plan);
-          if (vehicle == null) {
-            return const Center(
-              child: Text('오늘 배정된 운행이 없어요',
-                  style: TextStyle(fontSize: 17, color: AppColors.slate)),
-            );
-          }
-          return _buildSchedule(plan, vehicle);
-        },
-      ),
+    return FutureBuilder<Plan>(
+      future: _plan,
+      builder: (context, snap) {
+        final List<Widget> body;
+        if (snap.connectionState != ConnectionState.done) {
+          body = const [CenterMessage()];
+        } else if (snap.hasError || snap.data == null) {
+          body = const [CenterMessage(text: '운행표를 불러오지 못했어요')];
+        } else {
+          body = _schedule(snap.data!);
+        }
+        return AppPage(top: const AppTopBar(title: '오늘 운행표'), children: body);
+      },
     );
   }
 
-  Widget _buildSchedule(Plan plan, Vehicle vehicle) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+  /// 맨 위 호차 고르기 + 고른 차량의 운행표
+  List<Widget> _schedule(Plan plan) {
+    final vehicle = _findVehicle(plan, _selectedId);
+    return [
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
           children: [
-            Text(
-              '${formatShortDate(plan.date)} 운행표',
-              style: const TextStyle(fontSize: 15, color: AppColors.slate),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '${vehicle.id} · ${vehicle.hospital}',
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink,
-              ),
-            ),
-            if (!plan.isApproved) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.noticeBg,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.info_outline, color: AppColors.busAmber),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '운영자 승인 전이에요. 시간이 바뀔 수 있어요.',
-                        style: TextStyle(fontSize: 15),
-                      ),
-                    ),
-                  ],
+            for (final v in plan.vehicles)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChipButton(
+                  label: v.id == _myVehicleId ? '${v.id} · 내 차' : v.id,
+                  selected: v.id == _selectedId,
+                  onTap: () => setState(() => _selectedId = v.id),
                 ),
               ),
-            ],
-            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      if (vehicle == null)
+        const CenterMessage(text: '오늘 배정된 운행이 없어요')
+      else
+        ..._vehicleSchedule(plan, vehicle, vehicle.id == _myVehicleId),
+    ];
+  }
 
-            // 요약: 출발 / 탑승 확인 / 동행 필요
+  List<Widget> _vehicleSchedule(Plan plan, Vehicle vehicle, bool isMine) {
+    return [
+      // 맨 위 파란 카드: 차량, 병원, 요약
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.navy,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Row(
               children: [
                 Expanded(
-                  child: StatBox(
+                  child: Text(
+                    formatShortDate(plan.date),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                if (!isMine)
+                  const Tag(
+                    text: '조회만 가능',
+                    background: Colors.white,
+                    foreground: AppColors.navy,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              vehicle.id,
+              style: const TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+                height: 1.1,
+              ),
+            ),
+            Text(
+              vehicle.hospital,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: _HeaderStat(
                     label: '출발',
-                    value: formatTime(vehicle.departTime),
+                    value: formatHm(vehicle.departTime),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: StatBox(
-                    label: '탑승 확인',
-                    value: '${_boarded.length} / ${vehicle.passengerCount}명',
-                  ),
+                  child: isMine
+                      ? _HeaderStat(
+                          label: '탑승 확인',
+                          value:
+                              '${_boarded.length}/${vehicle.passengerCount}',
+                        )
+                      : _HeaderStat(
+                          label: '승객',
+                          value: '${vehicle.passengerCount}명',
+                        ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: StatBox(
+                  child: _HeaderStat(
                     label: '동행 필요',
                     value: '${vehicle.companionCount}명',
                     highlight: vehicle.companionCount > 0,
@@ -142,37 +174,110 @@ class _DriverScreenState extends State<DriverScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-
-            const _SectionTitle(text: '가는 편', hint: '승객을 누르면 탑승 확인'),
-            for (final stop in vehicle.stops)
-              _StopCard(
-                stop: stop,
-                boarded: _boarded,
-                onToggle: _toggleBoarded,
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-              child: Row(
-                children: [
-                  const Icon(Icons.local_hospital, color: AppColors.pine),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '${formatTime(vehicle.arriveTime)} ${vehicle.hospital} 도착 예정',
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 28),
-
-            const _SectionTitle(text: '오는 편'),
-            for (final trip in vehicle.returnTrips) _ReturnCard(trip: trip),
           ],
         ),
+      ),
+      if (!plan.isApproved) ...[
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.yellowTint,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.info, color: AppColors.amber),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '운영자 승인 전이에요. 시간이 바뀔 수 있어요.',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      const SizedBox(height: 24),
+      _SectionTitle(
+        text: '가는 편',
+        hint: isMine ? '승객을 누르면 탑승 확인' : '다른 호차는 조회만 가능해요',
+      ),
+      for (final stop in vehicle.stops) ...[
+        _StopCard(
+          stop: stop,
+          boarded: isMine ? _boarded : const <String>{},
+          onToggle: isMine ? _toggleBoarded : null,
+        ),
+        const SizedBox(height: 10),
+      ],
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+        child: Row(
+          children: [
+            const Icon(Icons.local_hospital, color: AppColors.navy),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${formatHm(vehicle.arriveTime)} 병원 도착 예정',
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 28),
+      const _SectionTitle(text: '오는 편'),
+      for (final trip in vehicle.returnTrips) ...[
+        _ReturnCard(trip: trip),
+        const SizedBox(height: 10),
+      ],
+    ];
+  }
+}
+
+class _HeaderStat extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool highlight;
+
+  const _HeaderStat({
+    required this.label,
+    required this.value,
+    this.highlight = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: highlight ? AppColors.yellow : AppColors.navySoft,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: highlight ? AppColors.ink : Colors.white,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              color: highlight ? AppColors.ink : Colors.white,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -193,12 +298,12 @@ class _SectionTitle extends StatelessWidget {
         children: [
           Text(
             text,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
           ),
           if (hint != null) ...[
             const SizedBox(width: 8),
             Text(hint!,
-                style: const TextStyle(fontSize: 13, color: AppColors.slate)),
+                style: const TextStyle(fontSize: 13, color: AppColors.sub)),
           ],
         ],
       ),
@@ -206,11 +311,11 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
-/// 승차 거점 한 곳: 순서 번호, 시각, 장소, 그곳에서 타는 승객들
+/// 승차 거점 한 곳: 순서, 시각, 장소, 그곳에서 타는 승객
 class _StopCard extends StatelessWidget {
   final Stop stop;
   final Set<String> boarded;
-  final void Function(String name) onToggle;
+  final void Function(String name)? onToggle; // null이면 조회만
 
   const _StopCard({
     required this.stop,
@@ -220,54 +325,47 @@ class _StopCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFDDE3E0)),
-      ),
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               CircleAvatar(
-                radius: 16,
-                backgroundColor: AppColors.busAmber,
+                radius: 17,
+                backgroundColor: AppColors.navy,
                 child: Text(
                   '${stop.order}',
                   style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w700),
+                      color: Colors.white, fontWeight: FontWeight.w900),
                 ),
               ),
               const SizedBox(width: 12),
+              Text(
+                formatHm(stop.pickupTime),
+                style:
+                    const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      formatTime(stop.pickupTime),
-                      style: const TextStyle(
-                          fontSize: 19, fontWeight: FontWeight.w700),
-                    ),
-                    Text(
-                      stop.pickupPoint,
-                      style: const TextStyle(
-                          fontSize: 16, color: AppColors.slate),
-                    ),
-                  ],
+                child: Text(
+                  stop.pickupPoint,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.sub,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           for (final p in stop.passengers)
             _PassengerRow(
               passenger: p,
               boarded: boarded.contains(p.name),
-              onTap: () => onToggle(p.name),
+              onTap: onToggle == null ? null : () => onToggle!(p.name),
             ),
         ],
       ),
@@ -278,7 +376,7 @@ class _StopCard extends StatelessWidget {
 class _PassengerRow extends StatelessWidget {
   final Passenger passenger;
   final bool boarded;
-  final VoidCallback onTap;
+  final VoidCallback? onTap; // null이면 조회만
 
   const _PassengerRow({
     required this.passenger,
@@ -291,16 +389,18 @@ class _PassengerRow extends StatelessWidget {
     final p = passenger;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              boarded ? Icons.check_box : Icons.check_box_outline_blank,
-              size: 28,
-              color: boarded ? AppColors.pine : AppColors.slate,
+              onTap == null
+                  ? Icons.person_outline
+                  : (boarded ? Icons.check_circle : Icons.radio_button_unchecked),
+              size: 30,
+              color: boarded ? AppColors.navy : AppColors.faint,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -314,33 +414,23 @@ class _PassengerRow extends StatelessWidget {
                       Text(
                         p.name,
                         style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w600),
+                            fontSize: 18, fontWeight: FontWeight.w900),
                       ),
                       Text(
-                        '${formatTime(p.appointmentTime)} 진료',
+                        '진료 ${formatHm(p.appointmentTime)}',
                         style: const TextStyle(
-                            fontSize: 14, color: AppColors.slate),
+                            fontSize: 13, color: AppColors.sub),
                       ),
                     ],
                   ),
-                  if (p.note.isNotEmpty)
-                    Container(
-                      margin: const EdgeInsets.only(top: 4),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.noticeBg,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        p.note,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.busAmber,
-                        ),
-                      ),
+                  if (p.note.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Tag(
+                      text: p.note,
+                      background: AppColors.yellowTint,
+                      foreground: AppColors.amber,
                     ),
+                  ],
                 ],
               ),
             ),
@@ -359,33 +449,33 @@ class _ReturnCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+    return SoftCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFDDE3E0)),
-      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.home, color: AppColors.pine, size: 26),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              color: AppColors.yellowTint,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.home, color: AppColors.ink, size: 22),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${trip.round}회차 · ${formatTime(trip.departTime)} 병원 출발',
+                  '${trip.round}회차 · ${formatHm(trip.departTime)} 병원 출발',
                   style: const TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w700),
+                      fontSize: 17, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  trip.passengers.join(', '),
-                  style: const TextStyle(fontSize: 16),
-                ),
+                Text(trip.passengers.join(', '),
+                    style: const TextStyle(fontSize: 15)),
               ],
             ),
           ),

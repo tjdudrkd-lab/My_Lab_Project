@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 
-/// 앱 전체에서 같이 쓰는 색
+/// 앱 전체 색 (디자인 시안 기준: 진한 파랑 + 노랑)
 class AppColors {
-  static const pine = Color(0xFF1F5B4A); // 어르신, 앱 대표색
-  static const pineLight = Color(0xFF4F7A6D);
-  static const guardianBlue = Color(0xFF2F5F96);
-  static const busAmber = Color(0xFFB8740F);
-  static const slate = Color(0xFF4E555C);
-  static const ink = Color(0xFF1A1F1D);
-  static const background = Color(0xFFF4F6F5);
-  static const noticeBg = Color(0xFFFFF3D6);
+  static const navy = Color(0xFF143C96); // 대표 파랑
+  static const navySoft = Color(0xFF2E5BC4); // 파란 카드 위 장식 원
+  static const navyTint = Color(0xFFE7EDF9); // 아이콘 배경
+  static const night = Color(0xFF111C33); // 가장 진한 버튼
+  static const yellow = Color(0xFFFFC700);
+  static const yellowTint = Color(0xFFFFF4CC);
+  static const amber = Color(0xFFB07800); // 노란 배경 위 글자
+  static const red = Color(0xFFD7263D);
+  static const redTint = Color(0xFFFDE8EB);
+  static const ink = Color(0xFF111827); // 기본 글자
+  static const sub = Color(0xFF6B7280); // 보조 글자
+  static const faint = Color(0xFFB8C0CC); // 아직 안 된 단계
+  static const line = Color(0xFFE3E7EF);
+  static const background = Color(0xFFF3F5FA);
 }

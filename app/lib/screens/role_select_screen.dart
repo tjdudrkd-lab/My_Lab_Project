@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
-import '../widgets/big_button.dart';
+import '../widgets/common.dart';
+import '../widgets/logo.dart';
+import 'driver_screen.dart';
 import 'elder_screen.dart';
 import 'guardian_screen.dart';
-import 'driver_screen.dart';
 import 'operator_screen.dart';
 
+/// 1 시작: 역할 고르기
 class RoleSelectScreen extends StatelessWidget {
   const RoleSelectScreen({super.key});
 
@@ -17,65 +19,276 @@ class RoleSelectScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
-              children: [
-                const Text(
-                  '한걸음',
-                  style: TextStyle(
-                    fontSize: 44,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.pine,
-                    letterSpacing: -1,
+        child: PhoneFrame(
+          child: CustomScrollView(
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const HangeoleumLogo(),
+                      const SizedBox(height: 36),
+                      const Text.rich(
+                        TextSpan(
+                          style: TextStyle(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.ink,
+                            height: 1.25,
+                            letterSpacing: -1,
+                          ),
+                          children: [
+                            TextSpan(text: '병원 가는 날도\n'),
+                            TextSpan(
+                              text: '든든하게',
+                              style: TextStyle(color: AppColors.navy),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        '원주세브란스기독병원 동행 셔틀',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.sub,
+                        ),
+                      ),
+                      const Spacer(),
+                      const SizedBox(height: 32),
+                      _ElderCard(
+                          onTap: () => _go(context, const ElderScreen())),
+                      const SizedBox(height: 12),
+                      _GuardianCard(
+                          onTap: () => _go(context, const GuardianScreen())),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _SmallRoleCard(
+                              title: '기사',
+                              sub: '오늘 운행표',
+                              onTap: () => _go(context, const DriverScreen()),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _SmallRoleCard(
+                              title: '운영자',
+                              sub: '계획 승인',
+                              onTap: () =>
+                                  _go(context, const OperatorScreen()),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                const Text(
-                  '원주세브란스기독병원 동행 셔틀',
-                  style: TextStyle(fontSize: 15, color: AppColors.slate),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 어르신: 가장 크게, 파란 카드
+class _ElderCard extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _ElderCard({required this.onTap});
+
+  Widget _circle(double size, Color color) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.navy,
+      borderRadius: BorderRadius.circular(28),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 200,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                right: -40,
+                top: -50,
+                child: _circle(180, AppColors.navySoft.withAlpha(150)),
+              ),
+              Positioned(
+                right: 76,
+                top: 64,
+                child: _circle(44, AppColors.navySoft),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Tag(
+                      text: '처음이면 여기',
+                      background: Colors.white,
+                      foreground: AppColors.navy,
+                    ),
+                    const Spacer(),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '어르신',
+                                style: TextStyle(
+                                  fontSize: 40,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                  height: 1.1,
+                                ),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                '서류 찍고 차 시간 보기',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: const BoxDecoration(
+                            color: AppColors.night,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.arrow_forward,
+                              color: AppColors.yellow, size: 28),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  '누구로 시작할까요?',
-                  style: TextStyle(fontSize: 22, color: AppColors.ink),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 보호자: 노란 카드
+class _GuardianCard extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _GuardianCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.yellow,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: const Padding(
+          padding: EdgeInsets.fromLTRB(20, 16, 14, 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '보호자',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      '가족 일정과 탑승·귀가 알림',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 32),
-                BigButton(
-                  label: '어르신',
-                  description: '서류를 찍고 차 타는 시간을 확인해요',
-                  icon: Icons.elderly,
-                  color: AppColors.pine,
-                  large: true,
-                  onTap: () => _go(context, const ElderScreen()),
+              ),
+              Icon(Icons.chevron_right, color: AppColors.ink, size: 28),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 기사·운영자: 작은 흰 카드
+class _SmallRoleCard extends StatelessWidget {
+  final String title;
+  final String sub;
+  final VoidCallback onTap;
+
+  const _SmallRoleCard({
+    required this.title,
+    required this.sub,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: const BorderSide(color: AppColors.line, width: 1.5),
+    );
+    return Material(
+      color: Colors.white,
+      shape: shape,
+      child: InkWell(
+        customBorder: shape,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.ink,
                 ),
-                const SizedBox(height: 16),
-                BigButton(
-                  label: '보호자',
-                  description: '가족의 병원 일정과 탑승·귀가 알림을 봐요',
-                  icon: Icons.family_restroom,
-                  color: AppColors.guardianBlue,
-                  onTap: () => _go(context, const GuardianScreen()),
-                ),
-                const SizedBox(height: 12),
-                BigButton(
-                  label: '기사',
-                  description: '오늘 운행표와 승차 순서를 봐요',
-                  icon: Icons.directions_bus,
-                  color: AppColors.busAmber,
-                  onTap: () => _go(context, const DriverScreen()),
-                ),
-                const SizedBox(height: 12),
-                BigButton(
-                  label: '운영자',
-                  description: '운행 계획을 승인하고 확인할 예약을 봐요',
-                  icon: Icons.fact_check,
-                  color: AppColors.slate,
-                  onTap: () => _go(context, const OperatorScreen()),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                sub,
+                style: const TextStyle(fontSize: 12, color: AppColors.sub),
+              ),
+            ],
           ),
         ),
       ),

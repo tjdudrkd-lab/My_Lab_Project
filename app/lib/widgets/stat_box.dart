@@ -17,24 +17,28 @@ class StatBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: highlight ? AppColors.noticeBg : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFDDE3E0)),
+        color: highlight ? AppColors.yellowTint : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+            color: highlight ? AppColors.yellow : AppColors.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(fontSize: 13, color: AppColors.slate)),
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.sub)),
           const SizedBox(height: 4),
           Text(
             value,
             style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: highlight ? AppColors.busAmber : AppColors.ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              color: highlight ? AppColors.amber : AppColors.ink,
             ),
           ),
         ],
