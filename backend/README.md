@@ -81,6 +81,19 @@ py -m uvicorn main:app --reload
 서버 끄기: 터미널에서 `Ctrl + C`
 
 
+
+## A 2주차: AI 운영 매니저 · 영수증 (재서 작성, `ai_reader/docs/for_D_server.md`)
+| 주소 | 하는 일 |
+|---|---|
+| `POST /manager` `{"request": "내일 운행 계획 만들어줘"}` | 예약 모으기 → B 배차 → A 안내문 → **승인 대기** |
+| `POST /manager/{date}/approve` | 운영자 승인 → 승인 대기 안내문 발송 (`notify.py` 의 `send_notification`, 없으면 "발송 기능 없음"으로 기록) |
+| `POST /manager/{date}/reject` | 반려 |
+| `POST /receipts/text` `{"text", "reservation_id" 또는 "user_id"}` | 영수증 → 진료 확인 → 귀가 확정(B confirm_return) → 다음 예약 자동 등록 |
+
+- 매니저로 만든 계획은 **`/manager/{date}/approve`** 로 승인해야 안내문이 나간다 (`/plans/{date}/approve` 는 승인 기록만)
+- B 규칙: "진료 끝" 호출(영수증) **전에는 귀가 시각을 안내문에 넣지 않음**. 영수증 뒤 약속된 시각으로 다시 안내(변경안내)
+- 시험: `py -3.12 test_manager.py` → `모두 통과 ✅`
+
 ## 로그인·회원가입 (`auth.py`, `auth_routes.py`)
 | 누가 | 가입 | 승인 |
 |---|---|---|

@@ -410,28 +410,29 @@
           ]
         }
       ],
-      "vehicle": null,
+      "vehicle": "V3",
       "vehicle_busy": [
         "12:40",
         "13:30"
       ]
     },
     {
-      "trip_id": "2026-11-20_WJSV_R1_ret_1000_1",
+      "trip_id": "2026-11-20_WJSV_R1_ret_1025_1",
       "date": "2026-11-20",
       "direction": "오는편",
       "hospital": "원주세브란스기독병원",
       "route": "R1",
       "route_name": "서부 (부론·문막)",
-      "round": "10:00",
-      "depart_time": "10:00",
-      "arrive_time": "10:25",
+      "round": "10:25",
+      "pooled": true,
+      "depart_time": "10:25",
+      "arrive_time": "10:50",
       "passenger_count": 1,
       "stops": [
         {
           "stop": "S1",
           "stop_name": "문막읍 행정복지센터 앞",
-          "time": "10:25",
+          "time": "10:50",
           "riders": [
             {
               "reservation_id": "r008",
@@ -440,34 +441,38 @@
               "need_companion": false,
               "note": "",
               "done_time": "09:25",
+              "ready_time": "09:55",
               "confirmed": true,
-              "wait_min": 35
+              "wait_min": 60,
+              "idle_wait_min": 30
             }
           ]
         }
       ],
       "vehicle": "V2",
       "vehicle_busy": [
-        "10:00",
-        "10:50"
-      ]
+        "10:25",
+        "11:15"
+      ],
+      "delay_min": 0
     },
     {
-      "trip_id": "2026-11-20_WJSV_R1_ret_1200_1",
+      "trip_id": "2026-11-20_WJSV_R1_ret_1130_2",
       "date": "2026-11-20",
       "direction": "오는편",
       "hospital": "원주세브란스기독병원",
       "route": "R1",
       "route_name": "서부 (부론·문막)",
-      "round": "12:00",
-      "depart_time": "12:00",
-      "arrive_time": "12:52",
+      "round": "11:30",
+      "pooled": true,
+      "depart_time": "11:30",
+      "arrive_time": "12:22",
       "passenger_count": 2,
       "stops": [
         {
           "stop": "S1",
           "stop_name": "문막읍 행정복지센터 앞",
-          "time": "12:25",
+          "time": "11:55",
           "riders": [
             {
               "reservation_id": "r002",
@@ -476,15 +481,17 @@
               "need_companion": false,
               "note": "",
               "done_time": "11:00",
+              "ready_time": "11:30",
               "confirmed": false,
-              "wait_min": 60
+              "wait_min": 30,
+              "idle_wait_min": 0
             }
           ]
         },
         {
           "stop": "S2",
           "stop_name": "부론면 행정복지센터 앞",
-          "time": "12:52",
+          "time": "12:22",
           "riders": [
             {
               "reservation_id": "r016",
@@ -493,51 +500,38 @@
               "need_companion": false,
               "note": "",
               "done_time": "10:30",
+              "ready_time": "11:00",
               "confirmed": false,
-              "wait_min": 90
+              "wait_min": 60,
+              "idle_wait_min": 30
             }
           ]
         }
       ],
-      "vehicle": "V3",
+      "vehicle": "예비1",
       "vehicle_busy": [
-        "12:00",
-        "13:32"
-      ]
+        "11:30",
+        "13:02"
+      ],
+      "delay_min": 0
     },
     {
-      "trip_id": "2026-11-20_WJSV_R2_ret_1200_1",
+      "trip_id": "2026-11-20_WJSV_R2_ret_1130_1",
       "date": "2026-11-20",
       "direction": "오는편",
       "hospital": "원주세브란스기독병원",
       "route": "R2",
       "route_name": "남부 (신림·귀래)",
-      "round": "12:00",
-      "depart_time": "12:00",
-      "arrive_time": "13:13",
-      "passenger_count": 4,
+      "round": "11:30",
+      "pooled": true,
+      "depart_time": "11:30",
+      "arrive_time": "12:05",
+      "passenger_count": 3,
       "stops": [
-        {
-          "stop": "S3",
-          "stop_name": "귀래면 행정복지센터 앞",
-          "time": "12:35",
-          "riders": [
-            {
-              "reservation_id": "r001",
-              "user_id": "u001",
-              "appointment": "09:00",
-              "need_companion": false,
-              "note": "",
-              "done_time": "11:30",
-              "confirmed": false,
-              "wait_min": 30
-            }
-          ]
-        },
         {
           "stop": "S4",
           "stop_name": "신림면 행정복지센터 앞",
-          "time": "13:13",
+          "time": "12:05",
           "riders": [
             {
               "reservation_id": "r005",
@@ -546,8 +540,10 @@
               "need_companion": false,
               "note": "",
               "done_time": "11:00",
+              "ready_time": "11:30",
               "confirmed": false,
-              "wait_min": 60
+              "wait_min": 30,
+              "idle_wait_min": 0
             },
             {
               "reservation_id": "r010",
@@ -556,8 +552,10 @@
               "need_companion": false,
               "note": "",
               "done_time": "10:30",
+              "ready_time": "11:00",
               "confirmed": false,
-              "wait_min": 90
+              "wait_min": 60,
+              "idle_wait_min": 30
             },
             {
               "reservation_id": "r015",
@@ -566,34 +564,38 @@
               "need_companion": false,
               "note": "",
               "done_time": "11:00",
+              "ready_time": "11:30",
               "confirmed": false,
-              "wait_min": 60
+              "wait_min": 30,
+              "idle_wait_min": 0
             }
           ]
         }
       ],
-      "vehicle": null,
+      "vehicle": "V3",
       "vehicle_busy": [
-        "12:00",
-        "13:48"
-      ]
+        "11:30",
+        "12:40"
+      ],
+      "delay_min": 0
     },
     {
-      "trip_id": "2026-11-20_WJSV_R3_ret_1200_1",
+      "trip_id": "2026-11-20_WJSV_R3_ret_1300_1",
       "date": "2026-11-20",
       "direction": "오는편",
       "hospital": "원주세브란스기독병원",
       "route": "R3",
       "route_name": "북부 (소초·호저)",
-      "round": "12:00",
-      "depart_time": "12:00",
-      "arrive_time": "12:43",
-      "passenger_count": 4,
+      "round": "13:00",
+      "pooled": true,
+      "depart_time": "13:00",
+      "arrive_time": "13:43",
+      "passenger_count": 7,
       "stops": [
         {
           "stop": "S6",
           "stop_name": "호저면 행정복지센터 앞",
-          "time": "12:20",
+          "time": "13:20",
           "riders": [
             {
               "reservation_id": "r004",
@@ -602,8 +604,22 @@
               "need_companion": false,
               "note": "",
               "done_time": "11:00",
+              "ready_time": "11:30",
               "confirmed": false,
-              "wait_min": 60
+              "wait_min": 120,
+              "idle_wait_min": 90
+            },
+            {
+              "reservation_id": "r006",
+              "user_id": "u006",
+              "appointment": "09:30",
+              "need_companion": true,
+              "note": "동행 필요",
+              "done_time": "12:30",
+              "ready_time": "13:00",
+              "confirmed": true,
+              "wait_min": 30,
+              "idle_wait_min": 0
             },
             {
               "reservation_id": "r012",
@@ -612,8 +628,10 @@
               "need_companion": false,
               "note": "",
               "done_time": "11:30",
+              "ready_time": "12:00",
               "confirmed": false,
-              "wait_min": 30
+              "wait_min": 90,
+              "idle_wait_min": 60
             },
             {
               "reservation_id": "r014",
@@ -622,178 +640,18 @@
               "need_companion": false,
               "note": "",
               "done_time": "10:30",
+              "ready_time": "11:00",
               "confirmed": false,
-              "wait_min": 90
+              "wait_min": 150,
+              "idle_wait_min": 120
             }
           ]
         },
         {
           "stop": "S5",
           "stop_name": "소초면 행정복지센터 앞",
-          "time": "12:43",
+          "time": "13:43",
           "riders": [
-            {
-              "reservation_id": "r013",
-              "user_id": "u013",
-              "appointment": "09:30",
-              "need_companion": false,
-              "note": "",
-              "done_time": "11:00",
-              "confirmed": false,
-              "wait_min": 60
-            }
-          ]
-        }
-      ],
-      "vehicle": null,
-      "vehicle_busy": [
-        "12:00",
-        "13:08"
-      ]
-    },
-    {
-      "trip_id": "2026-11-20_WJSV_R1_ret_1400_1",
-      "date": "2026-11-20",
-      "direction": "오는편",
-      "hospital": "원주세브란스기독병원",
-      "route": "R1",
-      "route_name": "서부 (부론·문막)",
-      "round": "14:00",
-      "depart_time": "14:00",
-      "arrive_time": "14:52",
-      "passenger_count": 3,
-      "stops": [
-        {
-          "stop": "S1",
-          "stop_name": "문막읍 행정복지센터 앞",
-          "time": "14:25",
-          "riders": [
-            {
-              "reservation_id": "r009",
-              "user_id": "u009",
-              "appointment": "10:30",
-              "need_companion": true,
-              "note": "동행 필요",
-              "done_time": "13:30",
-              "confirmed": false,
-              "wait_min": 30
-            }
-          ]
-        },
-        {
-          "stop": "S2",
-          "stop_name": "부론면 행정복지센터 앞",
-          "time": "14:52",
-          "riders": [
-            {
-              "reservation_id": "r011",
-              "user_id": "u011",
-              "appointment": "09:00",
-              "need_companion": true,
-              "note": "동행 필요",
-              "done_time": "12:00",
-              "confirmed": false,
-              "wait_min": 120
-            },
-            {
-              "reservation_id": "r017",
-              "user_id": "u017",
-              "appointment": "10:30",
-              "need_companion": false,
-              "note": "",
-              "done_time": "12:00",
-              "confirmed": false,
-              "wait_min": 120
-            }
-          ]
-        }
-      ],
-      "vehicle": "V1",
-      "vehicle_busy": [
-        "14:00",
-        "15:32"
-      ]
-    },
-    {
-      "trip_id": "2026-11-20_WJSV_R2_ret_1400_1",
-      "date": "2026-11-20",
-      "direction": "오는편",
-      "hospital": "원주세브란스기독병원",
-      "route": "R2",
-      "route_name": "남부 (신림·귀래)",
-      "round": "14:00",
-      "depart_time": "14:00",
-      "arrive_time": "14:35",
-      "passenger_count": 1,
-      "stops": [
-        {
-          "stop": "S4",
-          "stop_name": "신림면 행정복지센터 앞",
-          "time": "14:35",
-          "riders": [
-            {
-              "reservation_id": "r018",
-              "user_id": "u018",
-              "appointment": "09:30",
-              "need_companion": true,
-              "note": "동행 필요",
-              "done_time": "12:30",
-              "confirmed": false,
-              "wait_min": 90
-            }
-          ]
-        }
-      ],
-      "vehicle": "V2",
-      "vehicle_busy": [
-        "14:00",
-        "15:10"
-      ]
-    },
-    {
-      "trip_id": "2026-11-20_WJSV_R3_ret_1400_1",
-      "date": "2026-11-20",
-      "direction": "오는편",
-      "hospital": "원주세브란스기독병원",
-      "route": "R3",
-      "route_name": "북부 (소초·호저)",
-      "round": "14:00",
-      "depart_time": "14:00",
-      "arrive_time": "14:43",
-      "passenger_count": 4,
-      "stops": [
-        {
-          "stop": "S6",
-          "stop_name": "호저면 행정복지센터 앞",
-          "time": "14:20",
-          "riders": [
-            {
-              "reservation_id": "r006",
-              "user_id": "u006",
-              "appointment": "09:30",
-              "need_companion": true,
-              "note": "동행 필요",
-              "done_time": "13:10",
-              "confirmed": true,
-              "wait_min": 50
-            }
-          ]
-        },
-        {
-          "stop": "S5",
-          "stop_name": "소초면 행정복지센터 앞",
-          "time": "14:43",
-          "riders": [
-            {
-              "reservation_id": "r003",
-              "user_id": "u003",
-              "appointment": "10:00",
-              "need_companion": true,
-              "note": "동행 필요",
-              "done_time": "13:00",
-              "confirmed": false,
-              "wait_min": 60
-            },
             {
               "reservation_id": "r007",
               "user_id": "u007",
@@ -801,8 +659,22 @@
               "need_companion": true,
               "note": "동행 필요",
               "done_time": "12:00",
+              "ready_time": "12:30",
               "confirmed": false,
-              "wait_min": 120
+              "wait_min": 60,
+              "idle_wait_min": 30
+            },
+            {
+              "reservation_id": "r013",
+              "user_id": "u013",
+              "appointment": "09:30",
+              "need_companion": false,
+              "note": "",
+              "done_time": "11:00",
+              "ready_time": "11:30",
+              "confirmed": false,
+              "wait_min": 120,
+              "idle_wait_min": 90
             },
             {
               "reservation_id": "r023",
@@ -811,8 +683,161 @@
               "need_companion": false,
               "note": "",
               "done_time": "12:30",
+              "ready_time": "13:00",
               "confirmed": false,
-              "wait_min": 90
+              "wait_min": 30,
+              "idle_wait_min": 0
+            }
+          ]
+        }
+      ],
+      "vehicle": "V1",
+      "vehicle_busy": [
+        "13:00",
+        "14:08"
+      ],
+      "delay_min": 0
+    },
+    {
+      "trip_id": "2026-11-20_WJSV_R2_ret_1302_2",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "원주세브란스기독병원",
+      "route": "R2",
+      "route_name": "남부 (신림·귀래)",
+      "round": "13:02",
+      "pooled": true,
+      "depart_time": "13:02",
+      "arrive_time": "14:15",
+      "passenger_count": 2,
+      "stops": [
+        {
+          "stop": "S3",
+          "stop_name": "귀래면 행정복지센터 앞",
+          "time": "13:37",
+          "riders": [
+            {
+              "reservation_id": "r001",
+              "user_id": "u001",
+              "appointment": "09:00",
+              "need_companion": false,
+              "note": "",
+              "done_time": "11:30",
+              "ready_time": "12:00",
+              "confirmed": false,
+              "wait_min": 92,
+              "idle_wait_min": 62
+            }
+          ]
+        },
+        {
+          "stop": "S4",
+          "stop_name": "신림면 행정복지센터 앞",
+          "time": "14:15",
+          "riders": [
+            {
+              "reservation_id": "r018",
+              "user_id": "u018",
+              "appointment": "09:30",
+              "need_companion": true,
+              "note": "동행 필요",
+              "done_time": "12:30",
+              "ready_time": "13:00",
+              "confirmed": false,
+              "wait_min": 32,
+              "idle_wait_min": 2
+            }
+          ]
+        }
+      ],
+      "vehicle": "예비1",
+      "vehicle_busy": [
+        "13:02",
+        "14:50"
+      ],
+      "delay_min": 32
+    },
+    {
+      "trip_id": "2026-11-20_WJSV_R1_ret_1330_3",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "원주세브란스기독병원",
+      "route": "R1",
+      "route_name": "서부 (부론·문막)",
+      "round": "13:30",
+      "pooled": true,
+      "depart_time": "13:30",
+      "arrive_time": "14:10",
+      "passenger_count": 2,
+      "stops": [
+        {
+          "stop": "S2",
+          "stop_name": "부론면 행정복지센터 앞",
+          "time": "14:10",
+          "riders": [
+            {
+              "reservation_id": "r011",
+              "user_id": "u011",
+              "appointment": "09:00",
+              "need_companion": true,
+              "note": "동행 필요",
+              "done_time": "12:00",
+              "ready_time": "12:30",
+              "confirmed": false,
+              "wait_min": 90,
+              "idle_wait_min": 60
+            },
+            {
+              "reservation_id": "r017",
+              "user_id": "u017",
+              "appointment": "10:30",
+              "need_companion": false,
+              "note": "",
+              "done_time": "12:00",
+              "ready_time": "12:30",
+              "confirmed": false,
+              "wait_min": 90,
+              "idle_wait_min": 60
+            }
+          ]
+        }
+      ],
+      "vehicle": "V2",
+      "vehicle_busy": [
+        "13:30",
+        "14:50"
+      ],
+      "delay_min": 30
+    },
+    {
+      "trip_id": "2026-11-20_WJSV_R3_ret_1400_2",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "원주세브란스기독병원",
+      "route": "R3",
+      "route_name": "북부 (소초·호저)",
+      "round": "14:00",
+      "pooled": true,
+      "depart_time": "14:00",
+      "arrive_time": "14:25",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S5",
+          "stop_name": "소초면 행정복지센터 앞",
+          "time": "14:25",
+          "riders": [
+            {
+              "reservation_id": "r003",
+              "user_id": "u003",
+              "appointment": "10:00",
+              "need_companion": true,
+              "note": "동행 필요",
+              "done_time": "13:00",
+              "ready_time": "13:30",
+              "confirmed": false,
+              "wait_min": 60,
+              "idle_wait_min": 30
             }
           ]
         }
@@ -820,25 +845,46 @@
       "vehicle": "V3",
       "vehicle_busy": [
         "14:00",
-        "15:08"
-      ]
+        "14:50"
+      ],
+      "delay_min": 0
     },
     {
-      "trip_id": "2026-11-20_WJSV_R1_ret_1600_1",
+      "trip_id": "2026-11-20_WJSV_R1_ret_1430_4",
       "date": "2026-11-20",
       "direction": "오는편",
       "hospital": "원주세브란스기독병원",
       "route": "R1",
       "route_name": "서부 (부론·문막)",
-      "round": "16:00",
-      "depart_time": "16:00",
-      "arrive_time": "16:40",
-      "passenger_count": 1,
+      "round": "14:30",
+      "pooled": true,
+      "depart_time": "14:30",
+      "arrive_time": "15:22",
+      "passenger_count": 2,
       "stops": [
+        {
+          "stop": "S1",
+          "stop_name": "문막읍 행정복지센터 앞",
+          "time": "14:55",
+          "riders": [
+            {
+              "reservation_id": "r009",
+              "user_id": "u009",
+              "appointment": "10:30",
+              "need_companion": true,
+              "note": "동행 필요",
+              "done_time": "13:30",
+              "ready_time": "14:00",
+              "confirmed": false,
+              "wait_min": 60,
+              "idle_wait_min": 30
+            }
+          ]
+        },
         {
           "stop": "S2",
           "stop_name": "부론면 행정복지센터 앞",
-          "time": "16:40",
+          "time": "15:22",
           "riders": [
             {
               "reservation_id": "r022",
@@ -847,34 +893,78 @@
               "need_companion": true,
               "note": "동행 필요",
               "done_time": "14:00",
+              "ready_time": "14:30",
               "confirmed": false,
-              "wait_min": 120
+              "wait_min": 30,
+              "idle_wait_min": 0
             }
           ]
         }
       ],
       "vehicle": "V1",
       "vehicle_busy": [
-        "16:00",
-        "17:20"
-      ]
+        "14:30",
+        "16:02"
+      ],
+      "delay_min": 0
     },
     {
-      "trip_id": "2026-11-20_WJSV_R3_ret_1600_1",
+      "trip_id": "2026-11-20_WJSV_R3_ret_1500_3",
       "date": "2026-11-20",
       "direction": "오는편",
       "hospital": "원주세브란스기독병원",
       "route": "R3",
       "route_name": "북부 (소초·호저)",
-      "round": "16:00",
-      "depart_time": "16:00",
-      "arrive_time": "16:20",
+      "round": "15:00",
+      "pooled": true,
+      "depart_time": "15:00",
+      "arrive_time": "15:20",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S6",
+          "stop_name": "호저면 행정복지센터 앞",
+          "time": "15:20",
+          "riders": [
+            {
+              "reservation_id": "r028",
+              "user_id": "u028",
+              "appointment": "11:30",
+              "need_companion": false,
+              "note": "",
+              "done_time": "14:00",
+              "ready_time": "14:30",
+              "confirmed": false,
+              "wait_min": 60,
+              "idle_wait_min": 30
+            }
+          ]
+        }
+      ],
+      "vehicle": "V2",
+      "vehicle_busy": [
+        "15:00",
+        "15:40"
+      ],
+      "delay_min": 0
+    },
+    {
+      "trip_id": "2026-11-20_WJSV_R3_ret_1630_4",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "원주세브란스기독병원",
+      "route": "R3",
+      "route_name": "북부 (소초·호저)",
+      "round": "16:30",
+      "pooled": true,
+      "depart_time": "16:30",
+      "arrive_time": "17:13",
       "passenger_count": 2,
       "stops": [
         {
           "stop": "S6",
           "stop_name": "호저면 행정복지센터 앞",
-          "time": "16:20",
+          "time": "16:50",
           "riders": [
             {
               "reservation_id": "r021",
@@ -883,44 +973,57 @@
               "need_companion": false,
               "note": "",
               "done_time": "15:30",
+              "ready_time": "16:00",
               "confirmed": false,
-              "wait_min": 30
-            },
+              "wait_min": 60,
+              "idle_wait_min": 30
+            }
+          ]
+        },
+        {
+          "stop": "S5",
+          "stop_name": "소초면 행정복지센터 앞",
+          "time": "17:13",
+          "riders": [
             {
-              "reservation_id": "r028",
-              "user_id": "u028",
-              "appointment": "11:30",
+              "reservation_id": "r026",
+              "user_id": "u026",
+              "appointment": "13:30",
               "need_companion": false,
               "note": "",
-              "done_time": "14:00",
+              "done_time": "16:00",
+              "ready_time": "16:30",
               "confirmed": false,
-              "wait_min": 120
+              "wait_min": 30,
+              "idle_wait_min": 0
             }
           ]
         }
       ],
-      "vehicle": "V2",
+      "vehicle": "V1",
       "vehicle_busy": [
-        "16:00",
-        "16:40"
-      ]
+        "16:30",
+        "17:38"
+      ],
+      "delay_min": 0
     },
     {
-      "trip_id": "2026-11-20_WJSV_R1_ret_1800_1",
+      "trip_id": "2026-11-20_WJSV_R1_ret_1650_5",
       "date": "2026-11-20",
       "direction": "오는편",
       "hospital": "원주세브란스기독병원",
       "route": "R1",
       "route_name": "서부 (부론·문막)",
-      "round": "18:00",
-      "depart_time": "18:00",
-      "arrive_time": "18:52",
-      "passenger_count": 2,
+      "round": "16:50",
+      "pooled": true,
+      "depart_time": "16:50",
+      "arrive_time": "17:15",
+      "passenger_count": 1,
       "stops": [
         {
           "stop": "S1",
           "stop_name": "문막읍 행정복지센터 앞",
-          "time": "18:25",
+          "time": "17:15",
           "riders": [
             {
               "reservation_id": "r027",
@@ -929,51 +1032,38 @@
               "need_companion": false,
               "note": "",
               "done_time": "15:50",
+              "ready_time": "16:20",
               "confirmed": true,
-              "wait_min": 130
-            }
-          ]
-        },
-        {
-          "stop": "S2",
-          "stop_name": "부론면 행정복지센터 앞",
-          "time": "18:52",
-          "riders": [
-            {
-              "reservation_id": "r020",
-              "user_id": "u020",
-              "appointment": "14:30",
-              "need_companion": true,
-              "note": "동행 필요",
-              "done_time": "17:30",
-              "confirmed": false,
-              "wait_min": 30
+              "wait_min": 60,
+              "idle_wait_min": 30
             }
           ]
         }
       ],
-      "vehicle": "V1",
+      "vehicle": "V2",
       "vehicle_busy": [
-        "18:00",
-        "19:32"
-      ]
+        "16:50",
+        "17:40"
+      ],
+      "delay_min": 0
     },
     {
-      "trip_id": "2026-11-20_WJSV_R2_ret_1800_1",
+      "trip_id": "2026-11-20_WJSV_R2_ret_1700_3",
       "date": "2026-11-20",
       "direction": "오는편",
       "hospital": "원주세브란스기독병원",
       "route": "R2",
       "route_name": "남부 (신림·귀래)",
-      "round": "18:00",
-      "depart_time": "18:00",
-      "arrive_time": "19:13",
+      "round": "17:00",
+      "pooled": true,
+      "depart_time": "17:00",
+      "arrive_time": "18:13",
       "passenger_count": 2,
       "stops": [
         {
           "stop": "S3",
           "stop_name": "귀래면 행정복지센터 앞",
-          "time": "18:35",
+          "time": "17:35",
           "riders": [
             {
               "reservation_id": "r025",
@@ -982,15 +1072,17 @@
               "need_companion": false,
               "note": "",
               "done_time": "16:00",
+              "ready_time": "16:30",
               "confirmed": false,
-              "wait_min": 120
+              "wait_min": 60,
+              "idle_wait_min": 30
             }
           ]
         },
         {
           "stop": "S4",
           "stop_name": "신림면 행정복지센터 앞",
-          "time": "19:13",
+          "time": "18:13",
           "riders": [
             {
               "reservation_id": "r024",
@@ -999,34 +1091,38 @@
               "need_companion": false,
               "note": "",
               "done_time": "16:00",
+              "ready_time": "16:30",
               "confirmed": false,
-              "wait_min": 120
+              "wait_min": 60,
+              "idle_wait_min": 30
             }
           ]
         }
       ],
-      "vehicle": "V2",
+      "vehicle": "V3",
       "vehicle_busy": [
-        "18:00",
-        "19:48"
-      ]
+        "17:00",
+        "18:48"
+      ],
+      "delay_min": 0
     },
     {
-      "trip_id": "2026-11-20_WJSV_R3_ret_1800_1",
+      "trip_id": "2026-11-20_WJSV_R3_ret_1730_5",
       "date": "2026-11-20",
       "direction": "오는편",
       "hospital": "원주세브란스기독병원",
       "route": "R3",
       "route_name": "북부 (소초·호저)",
-      "round": "18:00",
-      "depart_time": "18:00",
-      "arrive_time": "18:25",
-      "passenger_count": 2,
+      "round": "17:30",
+      "pooled": true,
+      "depart_time": "17:30",
+      "arrive_time": "17:55",
+      "passenger_count": 1,
       "stops": [
         {
           "stop": "S5",
           "stop_name": "소초면 행정복지센터 앞",
-          "time": "18:25",
+          "time": "17:55",
           "riders": [
             {
               "reservation_id": "r019",
@@ -1035,27 +1131,60 @@
               "need_companion": false,
               "note": "",
               "done_time": "16:30",
+              "ready_time": "17:00",
               "confirmed": false,
-              "wait_min": 90
-            },
-            {
-              "reservation_id": "r026",
-              "user_id": "u026",
-              "appointment": "13:30",
-              "need_companion": false,
-              "note": "",
-              "done_time": "16:00",
-              "confirmed": false,
-              "wait_min": 120
+              "wait_min": 60,
+              "idle_wait_min": 30
             }
           ]
         }
       ],
-      "vehicle": "V3",
+      "vehicle": "예비1",
       "vehicle_busy": [
-        "18:00",
-        "18:50"
-      ]
+        "17:30",
+        "18:20"
+      ],
+      "delay_min": 0
+    },
+    {
+      "trip_id": "2026-11-20_WJSV_R1_ret_1830_6",
+      "date": "2026-11-20",
+      "direction": "오는편",
+      "hospital": "원주세브란스기독병원",
+      "route": "R1",
+      "route_name": "서부 (부론·문막)",
+      "round": "18:30",
+      "pooled": true,
+      "depart_time": "18:30",
+      "arrive_time": "19:10",
+      "passenger_count": 1,
+      "stops": [
+        {
+          "stop": "S2",
+          "stop_name": "부론면 행정복지센터 앞",
+          "time": "19:10",
+          "riders": [
+            {
+              "reservation_id": "r020",
+              "user_id": "u020",
+              "appointment": "14:30",
+              "need_companion": true,
+              "note": "동행 필요",
+              "done_time": "17:30",
+              "ready_time": "18:00",
+              "confirmed": false,
+              "wait_min": 60,
+              "idle_wait_min": 30
+            }
+          ]
+        }
+      ],
+      "vehicle": "V1",
+      "vehicle_busy": [
+        "18:30",
+        "19:50"
+      ],
+      "delay_min": 0
     }
   ],
   "excluded": [
@@ -1070,24 +1199,27 @@
   ],
   "fallback": [],
   "warnings": [
-    "차량 부족: 2026-11-20_WJSV_R2_ret_1200_1 (12:00~13:48)",
-    "차량 부족: 2026-11-20_WJSV_R3_ret_1200_1 (12:00~13:08)",
-    "차량 부족: 2026-11-20_WJSV_R3_out_3 (12:40~13:30)"
+    "차량 대기로 출발 32분 지연: 2026-11-20_WJSV_R2_ret_1302_2",
+    "차량 대기로 출발 30분 지연: 2026-11-20_WJSV_R1_ret_1330_3"
   ],
   "summary": {
     "reservations_in": 30,
     "planned": 28,
     "excluded": 2,
     "fallback": 0,
+    "return_mode": "call",
     "outbound_trips": 7,
-    "return_trips": 12,
-    "vehicles_used": 3,
-    "vehicle_shortage": 3,
-    "vehicles_needed": 6,
-    "drive_min_total": 1504,
-    "riders_per_vehicle": 4.7,
-    "return_wait_avg_min": 79.5,
-    "return_wait_max_min": 130
+    "return_trips": 14,
+    "avg_riders_per_return": 2.0,
+    "vehicles_used": 4,
+    "spare_trips": 3,
+    "vehicle_shortage": 0,
+    "delayed_departures": 2,
+    "vehicles_needed": 4,
+    "return_wait_avg_min": 63.4,
+    "return_wait_max_min": 150,
+    "idle_wait_avg_min": 33.4,
+    "idle_wait_max_min": 120
   },
   "reservations": [
     {
@@ -1105,7 +1237,7 @@
       "stay_hours": 2.5,
       "confidence": 0.86,
       "status": "확정",
-      "return_round": "12:00"
+      "return_round": "13:02"
     },
     {
       "reservation_id": "r002",
@@ -1122,7 +1254,7 @@
       "stay_hours": 2.0,
       "confidence": 0.9,
       "status": "확정",
-      "return_round": "12:00"
+      "return_round": "11:30"
     },
     {
       "reservation_id": "r003",
@@ -1156,7 +1288,7 @@
       "stay_hours": 1.5,
       "confidence": 0.91,
       "status": "확정",
-      "return_round": "12:00"
+      "return_round": "13:00"
     },
     {
       "reservation_id": "r005",
@@ -1171,7 +1303,7 @@
       "stay_hours": 1.5,
       "confidence": 0.86,
       "status": "확정",
-      "return_round": "12:00"
+      "return_round": "11:30"
     },
     {
       "reservation_id": "r006",
@@ -1190,8 +1322,9 @@
       "stay_hours": 3.0,
       "confidence": 0.94,
       "status": "확정",
-      "return_round": "14:00",
-      "done_time": "13:10"
+      "return_round": "13:00",
+      "done_time": "12:30",
+      "promised": "13:00"
     },
     {
       "reservation_id": "r007",
@@ -1210,7 +1343,7 @@
       "stay_hours": 3.0,
       "confidence": 0.88,
       "status": "확정",
-      "return_round": "14:00"
+      "return_round": "13:00"
     },
     {
       "reservation_id": "r008",
@@ -1225,8 +1358,9 @@
       "stay_hours": 1.5,
       "confidence": 0.94,
       "status": "확정",
-      "return_round": "10:00",
-      "done_time": "09:25"
+      "return_round": "10:25",
+      "done_time": "09:25",
+      "promised": "10:25"
     },
     {
       "reservation_id": "r009",
@@ -1245,7 +1379,7 @@
       "stay_hours": 3.0,
       "confidence": 0.97,
       "status": "확정",
-      "return_round": "14:00"
+      "return_round": "14:30"
     },
     {
       "reservation_id": "r010",
@@ -1260,7 +1394,7 @@
       "stay_hours": 1.5,
       "confidence": 0.89,
       "status": "확정",
-      "return_round": "12:00"
+      "return_round": "11:30"
     },
     {
       "reservation_id": "r011",
@@ -1279,7 +1413,7 @@
       "stay_hours": 3.0,
       "confidence": 0.9,
       "status": "확정",
-      "return_round": "14:00"
+      "return_round": "13:30"
     },
     {
       "reservation_id": "r012",
@@ -1296,7 +1430,7 @@
       "stay_hours": 2.5,
       "confidence": 0.89,
       "status": "확정",
-      "return_round": "12:00"
+      "return_round": "13:00"
     },
     {
       "reservation_id": "r013",
@@ -1311,7 +1445,7 @@
       "stay_hours": 1.5,
       "confidence": 0.94,
       "status": "확정",
-      "return_round": "12:00"
+      "return_round": "13:00"
     },
     {
       "reservation_id": "r014",
@@ -1326,7 +1460,7 @@
       "stay_hours": 1.0,
       "confidence": 0.88,
       "status": "확정",
-      "return_round": "12:00"
+      "return_round": "13:00"
     },
     {
       "reservation_id": "r015",
@@ -1343,7 +1477,7 @@
       "stay_hours": 2.0,
       "confidence": 0.89,
       "status": "확정",
-      "return_round": "12:00"
+      "return_round": "11:30"
     },
     {
       "reservation_id": "r016",
@@ -1358,7 +1492,7 @@
       "stay_hours": 1.0,
       "confidence": 0.95,
       "status": "확정",
-      "return_round": "12:00"
+      "return_round": "11:30"
     },
     {
       "reservation_id": "r017",
@@ -1373,7 +1507,7 @@
       "stay_hours": 1.5,
       "confidence": 0.97,
       "status": "확정",
-      "return_round": "14:00"
+      "return_round": "13:30"
     },
     {
       "reservation_id": "r018",
@@ -1392,7 +1526,7 @@
       "stay_hours": 3.0,
       "confidence": 0.89,
       "status": "확정",
-      "return_round": "14:00"
+      "return_round": "13:02"
     },
     {
       "reservation_id": "r019",
@@ -1409,7 +1543,7 @@
       "stay_hours": 2.5,
       "confidence": 0.97,
       "status": "확정",
-      "return_round": "18:00"
+      "return_round": "17:30"
     },
     {
       "reservation_id": "r020",
@@ -1428,7 +1562,7 @@
       "stay_hours": 3.0,
       "confidence": 0.94,
       "status": "확정",
-      "return_round": "18:00"
+      "return_round": "18:30"
     },
     {
       "reservation_id": "r021",
@@ -1445,7 +1579,7 @@
       "stay_hours": 2.0,
       "confidence": 0.91,
       "status": "확정",
-      "return_round": "16:00"
+      "return_round": "16:30"
     },
     {
       "reservation_id": "r022",
@@ -1464,7 +1598,7 @@
       "stay_hours": 3.0,
       "confidence": 0.88,
       "status": "확정",
-      "return_round": "16:00"
+      "return_round": "14:30"
     },
     {
       "reservation_id": "r023",
@@ -1479,7 +1613,7 @@
       "stay_hours": 1.0,
       "confidence": 0.89,
       "status": "확정",
-      "return_round": "14:00"
+      "return_round": "13:00"
     },
     {
       "reservation_id": "r024",
@@ -1494,7 +1628,7 @@
       "stay_hours": 1.0,
       "confidence": 0.98,
       "status": "확정",
-      "return_round": "18:00"
+      "return_round": "17:00"
     },
     {
       "reservation_id": "r025",
@@ -1511,7 +1645,7 @@
       "stay_hours": 2.0,
       "confidence": 0.88,
       "status": "확정",
-      "return_round": "18:00"
+      "return_round": "17:00"
     },
     {
       "reservation_id": "r026",
@@ -1528,7 +1662,7 @@
       "stay_hours": 2.5,
       "confidence": 0.92,
       "status": "확정",
-      "return_round": "18:00"
+      "return_round": "16:30"
     },
     {
       "reservation_id": "r027",
@@ -1543,8 +1677,9 @@
       "stay_hours": 1.5,
       "confidence": 0.87,
       "status": "확정",
-      "return_round": "18:00",
-      "done_time": "15:50"
+      "return_round": "16:50",
+      "done_time": "15:50",
+      "promised": "16:50"
     },
     {
       "reservation_id": "r028",
@@ -1561,7 +1696,7 @@
       "stay_hours": 2.5,
       "confidence": 0.91,
       "status": "확정",
-      "return_round": "16:00"
+      "return_round": "15:00"
     },
     {
       "reservation_id": "r029",
