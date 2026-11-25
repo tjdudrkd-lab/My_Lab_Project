@@ -15,9 +15,18 @@ BACKEND_DIR = Path(__file__).parent
 KEY_PATH = Path(os.environ.get("FIREBASE_KEY", BACKEND_DIR / "serviceAccountKey.json"))
 LOCAL_PATH = BACKEND_DIR / "local_data.json"
 
+COLLECTIONS = ("users", "reservations", "plans", "notifications",
+               # 로그인·가입 (auth.py)
+               "sessions", "signup_requests", "invite_codes", "link_codes", "links")
+
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _clean(doc):
+    """Firestore에 넣을 수 있는 모양으로 (튜플 → 목록 등)."""
+    return json.loads(json.dumps(doc, ensure_ascii=False))
 
 
 # ---------- Firestore ----------
@@ -32,28 +41,24 @@ class FirestoreStore:
             firebase_admin.initialize_app(credentials.Certificate(str(key_path)))
         self.db = firestore.client()
 
-    def save_reservation(self, r):
-        self.db.collection("reservations").document(r["reservation_id"]).set(r)
+    def put(self, col, doc_id, doc):
+        self.db.collection(col).document(doc_id).set(_clean(doc))
 
-    def list_reservations(self, date=None, status=None):
+    def get(self, col, doc_id):
+        d = self.db.collection(col).document(doc_id).get()
+        return d.to_dict() if d.exists else None
+
+    def update(self, col, doc_id, fields):
+        self.db.collection(col).document(doc_id).update(_clean(fields))
+
+    def find(self, col, **where):
         from google.cloud.firestore_v1.base_query import FieldFilter
 
-        q = self.db.collection("reservations")
-        if date:
-            q = q.where(filter=FieldFilter("date", "==", date))
-        if status:
-            q = q.where(filter=FieldFilter("status", "==", status))
+        q = self.db.collection(col)
+        for k, v in where.items():
+            if v is not None:
+                q = q.where(filter=FieldFilter(k, "==", v))
         return [d.to_dict() for d in q.stream()]
-
-    def save_plan(self, date, plan):
-        self.db.collection("plans").document(date).set(plan)
-
-    def get_plan(self, date):
-        doc = self.db.collection("plans").document(date).get()
-        return doc.to_dict() if doc.exists else None
-
-    def update_plan(self, date, fields):
-        self.db.collection("plans").document(date).update(fields)
 
 
 # ---------- 로컬 파일 (연습용) ----------
@@ -64,38 +69,30 @@ class LocalStore:
         self.path = Path(path)
 
     def _load(self):
-        if self.path.exists():
-            return json.loads(self.path.read_text(encoding="utf-8"))
-        return {"reservations": {}, "plans": {}}
+        data = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
+        for c in COLLECTIONS:
+            data.setdefault(c, {})
+        return data
 
     def _save(self, data):
         self.path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def save_reservation(self, r):
+    def put(self, col, doc_id, doc):
         data = self._load()
-        data["reservations"][r["reservation_id"]] = r
+        data[col][doc_id] = _clean(doc)
         self._save(data)
 
-    def list_reservations(self, date=None, status=None):
-        rows = list(self._load()["reservations"].values())
-        if date:
-            rows = [r for r in rows if r.get("date") == date]
-        if status:
-            rows = [r for r in rows if r.get("status") == status]
-        return rows
+    def get(self, col, doc_id):
+        return self._load()[col].get(doc_id)
 
-    def save_plan(self, date, plan):
+    def update(self, col, doc_id, fields):
         data = self._load()
-        data["plans"][date] = plan
+        data[col][doc_id].update(_clean(fields))
         self._save(data)
 
-    def get_plan(self, date):
-        return self._load()["plans"].get(date)
-
-    def update_plan(self, date, fields):
-        data = self._load()
-        data["plans"][date].update(fields)
-        self._save(data)
+    def find(self, col, **where):
+        rows = list(self._load()[col].values())
+        return [r for r in rows if all(v is None or r.get(k) == v for k, v in where.items())]
 
 
 _store = None
@@ -105,8 +102,5 @@ def get_store():
     """처음 부를 때 한 번만 저장소를 정한다."""
     global _store
     if _store is None:
-        if KEY_PATH.exists():
-            _store = FirestoreStore(KEY_PATH)
-        else:
-            _store = LocalStore()
+        _store = FirestoreStore(KEY_PATH) if KEY_PATH.exists() else LocalStore()
     return _store

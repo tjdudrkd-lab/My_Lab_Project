@@ -1,3 +1,5 @@
 fastapi
 uvicorn[standard]
 firebase-admin
+# optional: voice guide files for elders (A make_voice)
+edge-tts

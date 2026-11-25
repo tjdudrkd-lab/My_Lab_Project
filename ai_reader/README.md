@@ -1,11 +1,17 @@
-# A파트: ai_reader (예약 문자 판독 + 안내물 생성)
+# A파트: ai_reader
 
-사진 없이 **글자 → 의미 해석**과 **사람별 안내물 생성**을 맡는 파이썬 패키지예요.
+| 주차 | 기능 | 함수 |
+|---|---|---|
+| 1주차 | 예약 문자 판독, 사람별 안내물 | `read_text`, `read_document`(임시), `make_guide`, `make_ticket_pdf`, `make_voice` |
+| 2주차 | AI 운영 매니저, 영수증 판독, 진료 후 흐름 (B·D 코드와 연결) | `run_manager`, `read_receipt`, `after_visit` |
+
+2주차 설명: **[docs/manager.md](docs/manager.md)** · 1주차 함수 형식: [docs/ai_reader.md](docs/ai_reader.md)
 기본 기능(판독, 안내 문구, 탑승권)은 외부 패키지 없이 Python 3.10 이상에서 돌아가요.
 
 ## 빠른 시작
 ```
-python -m unittest discover tests      # 단위 테스트 15개
+python -m unittest discover tests      # 단위 테스트 36개 (2주차는 B·D 코드 사용)
+python examples/manager_demo.py        # 2주차 데모: 매니저 → 승인 → 영수증 → 다음 예약
 python tests/run_eval.py               # 테스트 문장 20개 판독 → tests/results_*.md
 python examples/make_examples.py       # 안내 문구·탑승권 PDF·음성 예시 → examples/out/
 ```
@@ -50,10 +56,15 @@ ai_reader/
   voice.py         make_voice (TTS)
   llm.py           LLM 호출 (표준 라이브러리만)
   config.py        등록 병원, 외래 시간, 신뢰도 기준, 체류 시간표, 운영센터 번호
+  manager.py       AI 운영 매니저 (함수 호출 → D·B, 승인 대기, approve/reject)
+  receipt.py       read_receipt (영수증·처방전, 수납 시각)
+  flow.py          after_visit (진료 확인 → 귀가 확정 → 다음 예약 자동 등록)
+  backend_bridge.py D backend·B dispatch 연결
   prompts/         판독·안내 문구 프롬프트
   templates/       탑승권 HTML
 tests/
-  sentences.json   테스트 문장 20개 + 정답
+  sentences.json   예약 문자 테스트 21개 + 정답
+  receipts.json    영수증·처방전 테스트 10개 + 정답
   run_eval.py      판독 정확도 평가
   results_rule.md  규칙 기반 결과
   test_ai_reader.py 단위 테스트
@@ -63,10 +74,8 @@ examples/
 docs/ai_reader.md  함수·JSON 형식 설명
 ```
 
-## 팀에서 정해 줄 것
+## 알아야 할 것
 - 병원을 늘릴 때 `config.py`의 `HOSPITALS`에 추가 (현재 원주세브란스기독병원 1곳)
-- 운영센터 전화번호, 병원별·검사별 체류 시간
-- 사용할 LLM API (진흥원 지원 여부 확인)
 
 ## 주의
 - 테스트 문장은 모두 가상이에요. 실제 어르신 문자·개인정보는 저장소에 넣지 마세요.

@@ -79,6 +79,7 @@ def _facts(res: dict, plan: dict, today: date) -> dict:
         "hospital": res.get("hospital"),
         "department": res.get("department"),
         "purpose": res.get("purpose") or "진료",
+        "purpose_known": bool(res.get("purpose")),  # D는 민감정보라 진료 이름을 저장하지 않음
         "return": korean_time(ret_t),
         "stay_hours": res.get("stay_hours"),
         "prep": list(res.get("prep") or []),
@@ -134,10 +135,10 @@ def _template_senior(f: dict) -> str:
 
 def _template_guardian(f: dict) -> str:
     lines = [f"[외래 동행 안내] {f['name']} 님"]
-    lines.append(f"· 진료: {f['date']} {f['visit']} {f['hospital']} "
-                 f"{f['department'] or ''} ({f['purpose']})".replace("  ", " "))
-    pick = f"· 탑승: {f['date'] if f['day'] not in ('오늘', '내일', '모레') else f['day']} " \
-           f"{f['pickup']} {f['place']}"
+    what = f" ({f['purpose']})" if f["purpose_known"] else ""
+    lines.append(f"· 진료: {f['date']} {f['visit']} {f['hospital']} {f['department'] or ''}".rstrip().replace("  ", " ")
+                 + what)
+    pick = f"· 탑승: {f['date']} {f['pickup']} {f['place']}"  # 문자는 언제 읽을지 몰라 날짜로
     if f["driver"]:
         pick += f" (기사 {f['driver']}" + (f", 차량 {f['vehicle']}" if f["vehicle"] else "") + ")"
     lines.append(pick)
@@ -164,7 +165,8 @@ def _template_driver(f: dict) -> str:
     if f["need_fasting"]:
         tags.append("금식 중")
     tags += f["plan_notes"]
-    who = f"{f['name']}" + (f"({f['village']})" if f["village"] else "")
+    show_village = f["village"] and f["village"] not in (f["place"] or "")  # 탑승 장소에 이미 있으면 생략
+    who = f"{f['name']}" + (f"({f['village']})" if show_village else "")
     head = f"{f['pickup_hm']} {f['place']} {who} → {f['hospital']} {f['department'] or ''} {f['visit_hm']}"
     return re.sub(r"\s+", " ", head).strip() + (" · " + ", ".join(tags) if tags else "")
 

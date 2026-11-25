@@ -1,9 +1,13 @@
 /// 가짜 데이터. 일부러 JSON(Map) 모양 그대로 적어 둠.
 /// 다음 주에 Firestore에서 받아오는 데이터도 Map이라 그대로 바꿔 끼우면 됨.
+///
+/// 운행 범위(11/12 변경): 원주 지역, 원주세브란스기독병원 셔틀만 운행.
+
+const String serviceHospital = '원주세브란스기독병원';
 
 // ── 예약 (shared/schema.json 모양) ──────────────────────────
 const Map<String, dynamic> _r1 = {
-  'hospital': '강릉아산병원',
+  'hospital': serviceHospital,
   'date': '2026-11-20',
   'time': '10:30',
   'doc_type': '예약증',
@@ -14,7 +18,7 @@ const Map<String, dynamic> _r1 = {
 };
 
 const Map<String, dynamic> _r2 = {
-  'hospital': '원주세브란스기독병원',
+  'hospital': serviceHospital,
   'date': '2026-11-20',
   'time': '14:00',
   'doc_type': '예약증',
@@ -25,7 +29,7 @@ const Map<String, dynamic> _r2 = {
 };
 
 const Map<String, dynamic> _r3 = {
-  'hospital': '한림대 춘천성심병원',
+  'hospital': serviceHospital,
   'date': '2026-11-23',
   'time': '09:00',
   'doc_type': '검사 안내문',
@@ -36,7 +40,7 @@ const Map<String, dynamic> _r3 = {
 };
 
 const Map<String, dynamic> _r4 = {
-  'hospital': '강원대학교병원',
+  'hospital': serviceHospital,
   'date': '2026-11-24',
   'time': '11:00',
   'doc_type': '예약증',
@@ -47,7 +51,7 @@ const Map<String, dynamic> _r4 = {
 };
 
 const Map<String, dynamic> _r5 = {
-  'hospital': '한림대 춘천성심병원',
+  'hospital': serviceHospital,
   'date': '2026-11-25',
   'time': '15:00',
   'doc_type': '안내문',
@@ -67,24 +71,24 @@ const List<Map<String, dynamic>> fakeGuardianTripJson = [
     'elder_name': '김순자',
     'relation': '어머니',
     'reservation': _r1,
-    'pickup_point': '하장면 마을회관',
-    'pickup_time': '07:40',
+    'pickup_point': '부론면 마을회관',
+    'pickup_time': '09:00',
     'return_time': '13:30',
   },
   {
     'elder_name': '김순자',
     'relation': '어머니',
     'reservation': _r3,
-    'pickup_point': '하장면 마을회관',
-    'pickup_time': '06:50',
-    'return_time': '12:40',
+    'pickup_point': '부론면 마을회관',
+    'pickup_time': '07:30',
+    'return_time': '12:30',
   },
   {
     'elder_name': '박만석',
     'relation': '아버지',
     'reservation': _r4,
-    'pickup_point': '도계읍 버스정류장',
-    'pickup_time': '08:30',
+    'pickup_point': '귀래면 마을회관',
+    'pickup_time': '09:50',
     'return_time': '12:30',
   },
 ];
@@ -95,28 +99,28 @@ const List<Map<String, dynamic>> fakeNotificationJson = [
   {
     'type': 'schedule',
     'title': '내일 병원 일정이 있어요',
-    'body': '어머니: 11월 20일 오전 10시 30분 강릉아산병원. 전날 밤 9시 이후 금식이에요.',
+    'body': '어머니: 11월 20일 오전 10시 30분 원주세브란스기독병원. 전날 밤 9시 이후 금식이에요.',
     'time': '2026-11-19 18:00',
     'read': true,
   },
   {
     'type': 'boarding',
     'title': '어머니가 차에 탔어요',
-    'body': '하장면 마을회관에서 오전 7시 42분에 탔어요.',
-    'time': '2026-11-20 07:42',
+    'body': '부론면 마을회관에서 오전 9시 2분에 탔어요.',
+    'time': '2026-11-20 09:02',
     'read': false,
   },
   {
     'type': 'return',
     'title': '귀가 차가 곧 출발해요',
-    'body': '강릉아산병원 앞에서 오후 1시 30분에 출발해요.',
+    'body': '원주세브란스기독병원 앞에서 오후 1시 30분에 출발해요.',
     'time': '2026-11-20 13:10',
     'read': false,
   },
   {
     'type': 'check',
     'title': '예약 확인이 필요해요',
-    'body': '아버지의 강원대학교병원 예약증 글자가 잘 안 보여서 직원이 확인하고 있어요.',
+    'body': '아버지의 예약증 글자가 잘 안 보여서 직원이 확인하고 있어요.',
     'time': '2026-11-18 15:20',
     'read': true,
   },
@@ -124,20 +128,21 @@ const List<Map<String, dynamic>> fakeNotificationJson = [
 
 // ── 운행 계획 (기사·운영자 화면용) ─────────────────────────────
 // 임시 모양: B의 make_plan() 실제 출력 형식에 맞춰 키 이름 정리할 것.
+// 1호차: 오전 편(부론·문막·지정 방면), 2호차: 오후 편(신림·귀래 방면)
 const Map<String, dynamic> fakePlanJson = {
   'date': '2026-11-20',
   'status': 'pending', // pending(승인 전) / approved(승인됨)
   'vehicles': [
     {
       'id': '1호차',
-      'hospital': '강릉아산병원',
-      'depart_time': '07:40',
+      'hospital': serviceHospital,
+      'depart_time': '09:00',
       'arrive_time': '10:00',
       'stops': [
         {
           'order': 1,
-          'pickup_point': '하장면 마을회관',
-          'pickup_time': '07:40',
+          'pickup_point': '부론면 마을회관',
+          'pickup_time': '09:00',
           'passengers': [
             {
               'name': '김순자',
@@ -155,8 +160,8 @@ const Map<String, dynamic> fakePlanJson = {
         },
         {
           'order': 2,
-          'pickup_point': '도계읍 버스정류장',
-          'pickup_time': '08:05',
+          'pickup_point': '문막읍 버스터미널',
+          'pickup_time': '09:20',
           'passengers': [
             {
               'name': '최영수',
@@ -166,7 +171,7 @@ const Map<String, dynamic> fakePlanJson = {
             },
             {
               'name': '정옥희',
-              'appointment_time': '13:00',
+              'appointment_time': '11:30',
               'need_companion': false,
               'note': '',
             },
@@ -174,8 +179,8 @@ const Map<String, dynamic> fakePlanJson = {
         },
         {
           'order': 3,
-          'pickup_point': '신기면 보건지소',
-          'pickup_time': '08:30',
+          'pickup_point': '지정면 행정복지센터',
+          'pickup_time': '09:35',
           'passengers': [
             {
               'name': '한상철',
@@ -194,21 +199,21 @@ const Map<String, dynamic> fakePlanJson = {
         },
         {
           'round': 2,
-          'depart_time': '15:30',
-          'passengers': ['한상철', '정옥희'],
+          'depart_time': '14:30',
+          'passengers': ['정옥희', '한상철'],
         },
       ],
     },
     {
       'id': '2호차',
-      'hospital': '원주세브란스기독병원',
-      'depart_time': '12:40',
+      'hospital': serviceHospital,
+      'depart_time': '12:50',
       'arrive_time': '13:30',
       'stops': [
         {
           'order': 1,
           'pickup_point': '신림면 행정복지센터',
-          'pickup_time': '12:40',
+          'pickup_time': '12:50',
           'passengers': [
             {
               'name': '오복례',
@@ -221,7 +226,7 @@ const Map<String, dynamic> fakePlanJson = {
         {
           'order': 2,
           'pickup_point': '귀래면 마을회관',
-          'pickup_time': '13:00',
+          'pickup_time': '13:05',
           'passengers': [
             {
               'name': '윤기남',

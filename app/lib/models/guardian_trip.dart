@@ -6,7 +6,7 @@ class GuardianTrip {
   final String elderName; // "김순자"
   final String relation; // "어머니"
   final Reservation reservation;
-  final String pickupPoint; // "하장면 마을회관"
+  final String pickupPoint; // "부론면 마을회관"
   final String pickupTime; // "07:40"
   final String returnTime; // "13:30" (병원에서 귀가 차 출발)
 

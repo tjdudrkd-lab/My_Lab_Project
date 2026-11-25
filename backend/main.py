@@ -1,6 +1,6 @@
 """한걸음 백엔드 서버 (FastAPI).
 
-실행 (backend 폴더에서):  uvicorn main:app --reload
+실행 (backend 폴더에서):  py -m uvicorn main:app --reload
 테스트 화면:               http://127.0.0.1:8000/docs
 """
 import sys
@@ -8,31 +8,61 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import service
+from auth_routes import router as auth_router
 from store import get_store
 
-app = FastAPI(title="한걸음 백엔드", description="글자 입력 → AI 판독 → 저장 → 운행 계획")
+app = FastAPI(title="한걸음 백엔드", description="글자 입력 → AI 판독 → 저장 → 운행 계획 → 안내물")
+app.include_router(auth_router)  # 회원가입·로그인 (/auth/...)
 
 # C의 Flutter 웹 앱이 이 서버를 부를 수 있게 허용 (개발용)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
+# 탑승권 PDF·음성 파일 내려받기 (Firebase Storage 대신)
+service.FILES_DIR.mkdir(exist_ok=True)
+app.mount("/files", StaticFiles(directory=service.FILES_DIR), name="files")
 
+
+def _not_found(e):
+    raise HTTPException(404, str(e))
+
+
+# ---------- 입력 모양 ----------
 class TextIn(BaseModel):
     text: str
     user_id: str = "u_test"
     pickup_stop: str = "S1"
 
-    model_config = {
-        "json_schema_extra": {
-            "examples": [{
-                "text": "11월 20일 10시 30분 강릉아산병원 수면내시경. 보호자 동반 필수. 전날 밤 9시 이후 금식",
-                "user_id": "u_test",
-                "pickup_stop": "S1",
-            }]
-        }
-    }
+    model_config = {"json_schema_extra": {"examples": [{
+        "text": "11월 20일 10시 30분 원주세브란스기독병원 소화기내과 수면내시경. 보호자 동반 필수. 전날 밤 9시 이후 금식",
+        "user_id": "u_test",
+        "pickup_stop": "S1",
+    }]}}
+
+
+class StatusIn(BaseModel):
+    status: str = "확정"
+    operator_id: str = "operator"
+
+
+class ReceiptIn(BaseModel):
+    reservation_id: str
+    done_time: str
+
+    model_config = {"json_schema_extra": {"examples": [{"reservation_id": "r001", "done_time": "13:10"}]}}
+
+
+class EventIn(BaseModel):
+    event: dict
+
+    model_config = {"json_schema_extra": {"examples": [
+        {"event": {"type": "진료지연", "minutes": 40}},
+        {"event": {"type": "추가검사", "reservation_id": "r004", "test": "CT"}},
+        {"event": {"type": "결행", "date": "2026-11-20", "round": "16:00", "route": "R1"}},
+    ]}}
 
 
 @app.get("/", summary="서버 상태 확인")
@@ -40,15 +70,23 @@ def home():
     return {"ok": True, "store": get_store().kind}
 
 
-# ---------- 예약 ----------
-@app.post("/reservations/text", summary="① 글자로 예약 등록 (판독 → 저장)")
+# ---------- ① 예약 ----------
+@app.post("/reservations/text", summary="① 글자로 예약 등록 (A 판독 → 저장)")
 def add_by_text(body: TextIn):
     return service.add_reservation_from_text(body.text, body.user_id, body.pickup_stop)
 
 
-@app.get("/reservations", summary="예약 목록 보기 (날짜·상태로 거르기)")
+@app.get("/reservations", summary="예약 목록 (날짜·상태로 거르기)")
 def list_reservations(date: str | None = None, status: str | None = None):
     return service.list_reservations(date=date, status=status)
+
+
+@app.post("/reservations/{reservation_id}/status", summary="운영자: '확인 필요' 예약을 확정/취소")
+def set_status(reservation_id: str, body: StatusIn):
+    r = service.set_reservation_status(reservation_id, body.status, body.operator_id)
+    if r is None:
+        raise HTTPException(404, "없는 예약이에요.")
+    return r
 
 
 @app.post("/reservations/fake", summary="테스트용: B의 가짜 예약 30명 넣기")
@@ -56,11 +94,13 @@ def add_fake(n: int = 30):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "dispatch"))
     from fake_data import make_fake_reservations
 
-    return {"added": service.add_reservations(make_fake_reservations(n))}
+    rows = make_fake_reservations(n)
+    service.add_fake_users([r["user_id"] for r in rows] + ["u_test"])
+    return {"added": service.add_reservations(rows)}
 
 
-# ---------- 운행 계획 ----------
-@app.post("/plans/{date}", summary="② 그날 운행 계획 만들기 (B의 make_plan)")
+# ---------- ② 운행 계획 ----------
+@app.post("/plans/{date}", summary="② 그날 운행 계획 만들기 (B make_plan)")
 def create_plan(date: str):
     return service.create_plan(date)
 
@@ -79,3 +119,43 @@ def approve_plan(date: str, operator_id: str = "operator"):
     if plan is None:
         raise HTTPException(404, "그 날짜의 운행 계획이 없어요.")
     return plan
+
+
+# ---------- ③ 영수증 / ④ 재계획 ----------
+@app.post("/plans/{date}/receipt", summary="③ 영수증: 진료 끝난 시각 → 귀가 회차 확정 (B confirm_return)")
+def receipt(date: str, body: ReceiptIn):
+    try:
+        return service.receipt(date, body.reservation_id, body.done_time)
+    except (LookupError, ValueError) as e:
+        _not_found(e)
+
+
+@app.post("/plans/{date}/events", summary="④ 추가검사·진료지연·결행 → 계획 다시 (B replan)")
+def event(date: str, body: EventIn):
+    try:
+        return service.apply_event(date, body.event)
+    except (LookupError, ValueError, KeyError) as e:
+        _not_found(e)
+
+
+# ---------- ⑤ 안내물 ----------
+@app.post("/plans/{date}/guides", summary="⑤ 안내 문구 만들기: 어르신·보호자·기사 (A make_guide)")
+def guides(date: str):
+    try:
+        made = service.make_guides(date)
+    except LookupError as e:
+        _not_found(e)
+    return {"made": len(made), "example": made[:3]}
+
+
+@app.get("/notifications", summary="안내 문구 목록")
+def notifications(date: str | None = None, reservation_id: str | None = None, target: str | None = None):
+    return service.list_notifications(date=date, reservation_id=reservation_id, target=target)
+
+
+@app.post("/plans/{date}/tickets/{reservation_id}", summary="탑승권 PDF·음성 만들기 (A)")
+def ticket(date: str, reservation_id: str):
+    try:
+        return service.make_ticket(date, reservation_id)
+    except LookupError as e:
+        _not_found(e)

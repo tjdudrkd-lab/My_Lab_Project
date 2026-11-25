@@ -224,3 +224,4 @@ backend/serviceAccountKey.json
 *firebase-adminsdk*.json
 backend/local_data.json
 backend/test_data.json
+backend/files/

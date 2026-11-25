@@ -1,7 +1,7 @@
 /// shared/schema.json 모양 그대로의 예약 데이터.
 /// 스키마가 바뀌면 이 파일의 필드와 fromJson/toJson 키 이름을 같이 고치면 됨.
 class Reservation {
-  final String hospital; // "강릉아산병원"
+  final String hospital; // "원주세브란스기독병원" (현재 운행 병원은 이곳 하나)
   final String date; // "2026-11-20"
   final String time; // "10:30"
   final String docType; // "예약증"

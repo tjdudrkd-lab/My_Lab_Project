@@ -31,6 +31,12 @@ CENTER_PHONE = "033-000-0000"
 LLM_API_KEY = os.environ.get("ANTHROPIC_API_KEY")
 LLM_MODEL = os.environ.get("AI_READER_MODEL", "claude-haiku-5-5")
 LLM_TIMEOUT = 60
+# 운영 매니저는 여러 도구를 순서대로 부르는 판단이 필요해서 더 큰 모델을 기본값으로
+MANAGER_MODEL = os.environ.get("AI_MANAGER_MODEL", "claude-sonnet-5-5")
+MANAGER_MAX_STEPS = 30  # 도구 호출 반복 상한 (무한 반복 방지)
+# 운영 매니저가 안내 문구를 LLM으로 쓸지. 한 사람당 3번씩 호출돼서 30명이면 90번 → 기본은 템플릿.
+# 켜려면: AI_GUIDE_LLM=1
+GUIDE_USE_LLM = os.environ.get("AI_GUIDE_LLM", "0") == "1"
 
 # 검사·진료 종류별 예상 병원 체류 시간 (시간). 규칙 기반 판독과 LLM 결과 보정에 씀.
 # 접수·대기·회복 포함 대략값. 팀에서 병원에 물어보고 고치세요.
