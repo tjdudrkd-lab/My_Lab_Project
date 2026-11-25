@@ -1,212 +1,263 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import '../data/reservation_repository.dart';
 import '../models/reservation.dart';
 import '../utils/format.dart';
+import '../widgets/common.dart';
+import 'ticket_screen.dart';
 
-/// 판독 결과를 어르신이 큰 글씨로 확인하는 화면
+/// 3 판독 결과: 어르신이 큰 글씨로 확인
 class ElderResultScreen extends StatelessWidget {
   final Reservation reservation;
 
   const ElderResultScreen({super.key, required this.reservation});
 
-  void _notReady(BuildContext context, String what) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$what 기능은 준비 중이에요',
-            style: const TextStyle(fontSize: 18)),
-      ),
+  Future<void> _confirm(BuildContext context) async {
+    final repo = ReservationRepository();
+    await repo.confirmReading(reservation);
+    final trip = await repo.getTicketFor(reservation);
+    if (!context.mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => TicketScreen(trip: trip)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final r = reservation;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('이렇게 읽었어요', style: TextStyle(fontSize: 24)),
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: ListView(
-            padding: const EdgeInsets.all(24),
+    return AppPage(
+      top: const AppTopBar(title: '이렇게 읽었어요'),
+      children: [
+        _ReadNotice(reservation: r),
+        const SizedBox(height: 14),
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (r.needsCheck) ...[
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.noticeBg,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.busAmber),
-                  ),
-                  child: const Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.info_outline,
-                          color: AppColors.busAmber, size: 30),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          '잘 안 보이는 글자가 있어요. 직원이 한 번 더 확인할게요.',
-                          style: TextStyle(fontSize: 20, height: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-              ],
-
-              // 병원·날짜·시간: 가장 중요한 정보라 제일 크게
+              _InfoRow(
+                icon: Icons.local_hospital_outlined,
+                label: '병원',
+                value: r.hospital,
+              ),
+              // 날짜·시간: 가장 중요한 정보라 노란 칸에 제일 크게
               Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.pine, width: 2),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                color: AppColors.yellow,
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                child: Row(
                   children: [
-                    Text(
-                      r.hospital,
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.ink,
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: const BoxDecoration(
+                        color: AppColors.navy,
+                        shape: BoxShape.circle,
                       ),
+                      child: const Icon(Icons.schedule,
+                          color: Colors.white, size: 26),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      formatDate(r.date),
-                      style:
-                          const TextStyle(fontSize: 26, color: AppColors.ink),
-                    ),
-                    Text(
-                      formatTime(r.time),
-                      style: const TextStyle(
-                        fontSize: 40,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.pine,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            formatShortDate(r.date),
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          Text(
+                            formatClock(r.time),
+                            style: const TextStyle(
+                              fontSize: 34,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.ink,
+                              height: 1.15,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      r.docType,
-                      style:
-                          const TextStyle(fontSize: 18, color: AppColors.slate),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
-
               if (r.needCompanion)
-                const _InfoRow(icon: Icons.people, text: '보호자와 함께 가야 해요'),
-              if (r.stayHours > 0)
+                const _InfoRow(
+                  icon: Icons.people_outline,
+                  value: '보호자와 함께 가요',
+                ),
+              if (r.needCompanion && r.prep.isNotEmpty)
+                const Divider(
+                    height: 1, indent: 20, endIndent: 20, color: AppColors.line),
+              if (r.prep.isNotEmpty)
                 _InfoRow(
-                  icon: Icons.schedule,
-                  text: '병원에 ${formatHours(r.stayHours)}쯤 있어요',
+                  icon: Icons.restaurant,
+                  label: '준비할 것',
+                  value: r.prep.join('\n'),
+                  iconColor: AppColors.red,
+                  iconBackground: AppColors.redTint,
+                  valueColor: AppColors.red,
                 ),
-              if (r.prep.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                const Text(
-                  '준비할 것',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                for (final p in r.prep)
-                  _InfoRow(icon: Icons.check_circle_outline, text: p),
-              ],
-              const SizedBox(height: 24),
-
-              // A가 만드는 탑승권 PDF·음성 안내가 들어갈 자리
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(60),
-                        textStyle: const TextStyle(fontSize: 18),
-                      ),
-                      icon: const Icon(Icons.confirmation_number),
-                      label: const Text('탑승권 보기'),
-                      onPressed: () => _notReady(context, '탑승권'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(60),
-                        textStyle: const TextStyle(fontSize: 18),
-                      ),
-                      icon: const Icon(Icons.volume_up),
-                      label: const Text('소리로 듣기'),
-                      onPressed: () => _notReady(context, '소리 안내'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 32),
-
-              SizedBox(
-                height: 72,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.pine,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                  ),
-                  onPressed: () {
-                    // 나중에: 여기서 D 백엔드로 예약 확정 보내기
-                    final messenger = ScaffoldMessenger.of(context);
-                    Navigator.pop(context);
-                    messenger.showSnackBar(
-                      const SnackBar(
-                        content: Text('예약을 보냈어요',
-                            style: TextStyle(fontSize: 18)),
-                      ),
-                    );
-                  },
-                  child: const Text('네, 맞아요', style: TextStyle(fontSize: 26)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 60,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('아니에요, 다시 할게요',
-                      style: TextStyle(fontSize: 20)),
-                ),
-              ),
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        Center(
+          child: TextButton.icon(
+            onPressed: () => showNote(context, '소리 안내는 준비 중이에요.'),
+            icon: const Icon(Icons.volume_up_outlined, color: AppColors.ink),
+            label: const Text(
+              '소리로 들어보기',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ink,
+              ),
+            ),
+          ),
+        ),
+      ],
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PillButton(
+            label: '네, 맞아요',
+            height: 66,
+            fontSize: 23,
+            onPressed: () => _confirm(context),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text(
+              '아니에요, 다시 찍을게요',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ink,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// 맨 위 한 줄: 잘 읽었는지 / 확인이 필요한지
+class _ReadNotice extends StatelessWidget {
+  final Reservation reservation;
+
+  const _ReadNotice({required this.reservation});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = reservation;
+    if (r.needsCheck) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.yellowTint,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info, color: AppColors.amber, size: 24),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '잘 안 보이는 글자가 있어요.\n직원이 한 번 더 확인할게요.',
+                style: TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w800, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Row(
+      children: [
+        const Icon(Icons.check_circle, color: AppColors.navy, size: 24),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            '${r.docType}${josa(r.docType, '을', '를')} 잘 읽었어요. 맞나요?',
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          ),
+        ),
+      ],
     );
   }
 }
 
 class _InfoRow extends StatelessWidget {
   final IconData icon;
-  final String text;
+  final String? label;
+  final String value;
+  final Color iconColor;
+  final Color iconBackground;
+  final Color valueColor;
 
-  const _InfoRow({required this.icon, required this.text});
+  const _InfoRow({
+    required this.icon,
+    this.label,
+    required this.value,
+    this.iconColor = AppColors.navy,
+    this.iconBackground = AppColors.navyTint,
+    this.valueColor = AppColors.ink,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 30, color: AppColors.pine),
-          const SizedBox(width: 12),
+          Container(
+            width: 42,
+            height: 42,
+            decoration:
+                BoxDecoration(color: iconBackground, shape: BoxShape.circle),
+            child: Icon(icon, color: iconColor, size: 22),
+          ),
+          const SizedBox(width: 14),
           Expanded(
-            child: Text(text, style: const TextStyle(fontSize: 22, height: 1.4)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (label != null)
+                  Text(
+                    label!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.sub,
+                    ),
+                  ),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: valueColor,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

@@ -16,8 +16,13 @@ class HangeoleumApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: AppColors.pine),
+        colorScheme: ColorScheme.fromSeed(seedColor: AppColors.navy),
         scaffoldBackgroundColor: AppColors.background,
+        snackBarTheme: const SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.night,
+          contentTextStyle: TextStyle(fontSize: 16, color: Colors.white),
+        ),
       ),
       // 첫 화면: 로그인 (로그인 없이 보려면 로그인 화면 아래 '개발용: 로그인 없이 둘러보기')
       home: const LoginScreen(),
