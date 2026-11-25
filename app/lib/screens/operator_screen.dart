@@ -6,6 +6,7 @@ import '../models/reservation.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/stat_box.dart';
+import 'reservation_edit_screen.dart';
 
 /// 운영자: 운행 계획 승인 + 확인 필요 예약 (시안 색과 모양에 맞춤)
 class OperatorScreen extends StatefulWidget {
@@ -81,6 +82,19 @@ class _OperatorScreenState extends State<OperatorScreen> {
     if (!mounted) return;
     setState(() => _checks?.remove(r));
     showNote(context, '${formatShortDate(r.date)} 예약을 확정했어요.');
+  }
+
+  /// 수정 화면에서 고친 뒤 저장하면 확정 처리
+  Future<void> _edit(Reservation r) async {
+    final edited = await Navigator.push<Reservation>(
+      context,
+      MaterialPageRoute(builder: (_) => ReservationEditScreen(reservation: r)),
+    );
+    if (edited == null || !mounted) return;
+    await _repo.updateReservation(edited);
+    if (!mounted) return;
+    setState(() => _checks?.remove(r));
+    showNote(context, '고친 내용으로 확정했어요.');
   }
 
   @override
@@ -191,7 +205,7 @@ class _OperatorScreenState extends State<OperatorScreen> {
         _CheckCard(
           reservation: r,
           onConfirm: () => _confirm(r),
-          onEdit: () => showNote(context, '수정 기능은 준비 중이에요.'),
+          onEdit: () => _edit(r),
         ),
         const SizedBox(height: 12),
       ],
@@ -298,8 +312,13 @@ class _CheckCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Text('${r.hospital} · ${r.docType}',
-              style: const TextStyle(fontSize: 15)),
+          Text(
+            [
+              if (r.patientName.isNotEmpty) r.patientName,
+              r.department.isNotEmpty ? r.department : r.docType,
+            ].join(' · '),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
           if (r.needCompanion)
             const Text('보호자 동행 필요', style: TextStyle(fontSize: 15)),
           if (r.prep.isNotEmpty)

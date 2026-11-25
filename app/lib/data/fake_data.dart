@@ -7,7 +7,9 @@ const String serviceHospital = '원주세브란스기독병원';
 
 // ── 예약 (shared/schema.json 모양) ──────────────────────────
 const Map<String, dynamic> _r1 = {
+  'patient_name': '김순자',
   'hospital': serviceHospital,
+  'department': '소화기내과 수면내시경',
   'date': '2026-11-20',
   'time': '10:30',
   'doc_type': '예약증',
@@ -18,7 +20,9 @@ const Map<String, dynamic> _r1 = {
 };
 
 const Map<String, dynamic> _r2 = {
+  'patient_name': '이말순',
   'hospital': serviceHospital,
+  'department': '내과 정기 진료',
   'date': '2026-11-20',
   'time': '14:00',
   'doc_type': '예약증',
@@ -29,7 +33,9 @@ const Map<String, dynamic> _r2 = {
 };
 
 const Map<String, dynamic> _r3 = {
+  'patient_name': '김순자',
   'hospital': serviceHospital,
+  'department': '심장 초음파 검사',
   'date': '2026-11-23',
   'time': '09:00',
   'doc_type': '검사 안내문',
@@ -40,7 +46,9 @@ const Map<String, dynamic> _r3 = {
 };
 
 const Map<String, dynamic> _r4 = {
+  'patient_name': '박만석',
   'hospital': serviceHospital,
+  'department': '',
   'date': '2026-11-24',
   'time': '11:00',
   'doc_type': '예약증',
@@ -51,7 +59,9 @@ const Map<String, dynamic> _r4 = {
 };
 
 const Map<String, dynamic> _r5 = {
+  'patient_name': '오복례',
   'hospital': serviceHospital,
+  'department': '',
   'date': '2026-11-25',
   'time': '15:00',
   'doc_type': '안내문',

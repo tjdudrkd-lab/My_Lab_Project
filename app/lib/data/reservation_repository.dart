@@ -84,6 +84,11 @@ class ReservationRepository {
     await Future.delayed(const Duration(milliseconds: 600));
   }
 
+  /// 사람이 고친 예약 저장. 나중에: D 백엔드로 고친 내용 보내기 (reservations 문서 갱신)
+  Future<void> updateReservation(Reservation reservation) async {
+    await Future.delayed(const Duration(milliseconds: 400));
+  }
+
   /// 확인 필요 예약을 확정. 나중에: reservations 문서 status 변경
   Future<void> confirmReservation(Reservation reservation) async {
     await Future.delayed(const Duration(milliseconds: 400));

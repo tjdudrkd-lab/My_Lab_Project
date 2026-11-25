@@ -41,10 +41,20 @@ class ElderResultScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (r.patientName.isNotEmpty) ...[
+                _InfoRow(
+                  icon: Icons.person_outline,
+                  label: '타는 분',
+                  value: '${r.patientName} 님',
+                ),
+                const Divider(
+                    height: 1, indent: 20, endIndent: 20, color: AppColors.line),
+              ],
               _InfoRow(
                 icon: Icons.local_hospital_outlined,
                 label: '병원',
                 value: r.hospital,
+                sub: r.department,
               ),
               // 날짜·시간: 가장 중요한 정보라 노란 칸에 제일 크게
               Container(
@@ -210,11 +220,13 @@ class _InfoRow extends StatelessWidget {
   final Color iconColor;
   final Color iconBackground;
   final Color valueColor;
+  final String sub; // 값 아래 작은 줄 (진료과 등)
 
   const _InfoRow({
     required this.icon,
     this.label,
     required this.value,
+    this.sub = '',
     this.iconColor = AppColors.navy,
     this.iconBackground = AppColors.navyTint,
     this.valueColor = AppColors.ink,
@@ -256,6 +268,15 @@ class _InfoRow extends StatelessWidget {
                     height: 1.35,
                   ),
                 ),
+                if (sub.isNotEmpty)
+                  Text(
+                    sub,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
+                    ),
+                  ),
               ],
             ),
           ),
