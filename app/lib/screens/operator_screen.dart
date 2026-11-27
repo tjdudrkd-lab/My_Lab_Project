@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../data/reservation_repository.dart';
+import '../data/stops.dart';
 import '../models/plan.dart';
 import '../models/reservation.dart';
 import '../utils/format.dart';
@@ -170,7 +171,9 @@ class _OperatorScreenState extends State<OperatorScreen> {
       Row(
         children: [
           Expanded(
-              child: StatBox(label: '차량', value: '${plan.vehicles.length}대')),
+              child: StatBox(
+                  label: '차량',
+                  value: '${plan.vehicles.length}대 + 예비 ${spareVehicles.length}')),
           const SizedBox(width: 8),
           Expanded(child: StatBox(label: '승객', value: '$passengers명')),
           const SizedBox(width: 8),
@@ -235,7 +238,7 @@ class _VehicleCard extends StatelessWidget {
           Row(
             children: [
               Tag(
-                text: v.id,
+                text: vehicleLabel(v.id),
                 background: AppColors.navy,
                 foreground: Colors.white,
               ),

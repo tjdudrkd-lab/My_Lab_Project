@@ -16,4 +16,12 @@ class AppColors {
   static const faint = Color(0xFFB8C0CC); // 아직 안 된 단계
   static const line = Color(0xFFE3E7EF);
   static const background = Color(0xFFF3F5FA);
+
+  // ── 옛 색 이름 (D가 만든 로그인·가입 화면이 씀). 새 색으로 연결해 둠 ──
+  static const pine = navy;
+  static const pineLight = navySoft;
+  static const guardianBlue = navy;
+  static const busAmber = amber;
+  static const slate = sub;
+  static const noticeBg = yellowTint;
 }

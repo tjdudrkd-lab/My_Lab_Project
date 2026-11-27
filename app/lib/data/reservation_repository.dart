@@ -4,10 +4,23 @@ import '../models/plan.dart';
 import '../models/reservation.dart';
 import '../models/trip.dart';
 import 'fake_data.dart';
+import 'session.dart';
+
+/// 화면에 그대로 보여줄 안내 (서버 주소가 아직 없을 때 등)
+class UserMessage implements Exception {
+  final String message;
+  const UserMessage(this.message);
+
+  @override
+  String toString() => message;
+}
 
 /// 화면은 데이터를 항상 여기서만 받아감.
-/// 지금은 가짜 데이터, 다음 주에 함수 안쪽만 D 백엔드 호출 / Firestore 읽기로 바꾸면 됨.
+/// 로그인했으면 D 백엔드(api.dart)로, 안 했으면 체험용 가짜 데이터로 동작.
 class ReservationRepository {
+  /// 로그인한 상태면 서버 데이터를 씀
+  bool get isServer => Session.loggedIn;
+
   // 판독할 때마다 가짜 예약을 하나씩 돌려가며 보여줌 (여러 경우 확인용)
   static int _next = 0;
 

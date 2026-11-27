@@ -76,10 +76,11 @@ class _LoginScreenState extends State<LoginScreen> {
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupTypeScreen())),
         ),
         const SizedBox(height: 24),
-        // 개발·시연용: 로그인 없이 기존 역할 선택 화면으로 (나중에 지우기)
+        // 시연용: 로그인 없이 가짜 데이터로 둘러보기
         TextButton(
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RoleSelectScreen())),
-          child: const Text('개발용: 로그인 없이 둘러보기', style: TextStyle(fontSize: 15, color: AppColors.slate)),
+          onPressed: () => Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => const RoleSelectScreen()), (_) => false),
+          child: const Text('로그인 없이 체험하기 (가짜 데이터)', style: TextStyle(fontSize: 15, color: AppColors.slate)),
         ),
       ],
     );

@@ -121,6 +121,11 @@ class _ReservationEditScreenState extends State<ReservationEditScreen> {
       return;
     }
     final edited = Reservation(
+      id: widget.reservation.id,
+      userId: widget.reservation.userId,
+      pickupStop: widget.reservation.pickupStop,
+      sedation: widget.reservation.sedation,
+      status: '확정',
       patientName: _name.text.trim(),
       hospital: widget.reservation.hospital,
       department: _department.text.trim(),
@@ -130,7 +135,8 @@ class _ReservationEditScreenState extends State<ReservationEditScreen> {
       prep: List<String>.from(_prep),
       needCompanion: _companion,
       stayHours: _stayHours,
-      confidence: 1.0, // 사람이 확인했으니 "확인 필요"에서 빠짐
+      // AI 판독 신뢰도는 원래 값 그대로 두고, 사람이 확인한 건 status '확정'으로 표시 (D 방식)
+      confidence: widget.reservation.confidence,
     );
     Navigator.pop(context, edited);
   }

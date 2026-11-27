@@ -22,7 +22,7 @@ class Plan {
 
 /// 차량 한 대의 하루 운행
 class Vehicle {
-  final String id; // "1호차"
+  final String id; // "V1", "예비1" (화면에는 vehicleLabel)
   final String hospital;
   final String departTime; // 첫 거점 출발
   final String arriveTime; // 병원 도착 예정

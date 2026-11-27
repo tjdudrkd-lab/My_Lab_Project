@@ -272,7 +272,7 @@ class _ElderScreenState extends State<ElderScreen> {
         dotColor: AppColors.navy,
         lineBelow: AppColors.navy,
         child: _NowCard(
-          title: '${shortPlace(trip.pickupPoint)} 앞에서\n차를 타세요',
+          title: '${trip.pickupPoint}에서\n차를 타세요',
           sub: trip.pickupHint,
         ),
       ),

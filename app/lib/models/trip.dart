@@ -6,10 +6,10 @@ import 'reservation.dart';
 class Trip {
   final String elderName; // "김순자"
   final String relation; // 보호자 기준 관계 "어머니"
-  final String vehicleId; // "1호차"
+  final String vehicleId; // "V1" (화면에는 vehicleLabel로 "1호차")
   final String driverPhone;
   final Reservation reservation;
-  final String pickupPoint; // "부론면 마을회관"
+  final String pickupPoint; // "부론면 행정복지센터 앞"
   final String pickupTime; // "09:00"
   final String pickupHint; // "차가 10분 뒤에 와요"
   final String hospitalArriveTime; // "10:00"
@@ -86,7 +86,7 @@ class Trip {
 /// 다녀오는 길의 한 단계 (보호자 화면 타임라인)
 class TripEvent {
   final String title; // "차에 탔어요"
-  final String place; // "부론면 마을회관"
+  final String place; // "부론면 행정복지센터 앞"
   final String time; // "09:02", "10:30~"
   final String state; // done(지남) / now(지금) / next(아직)
 

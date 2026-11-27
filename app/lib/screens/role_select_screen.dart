@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import 'auth/login_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/logo.dart';
 import 'driver_screen.dart';
@@ -29,7 +30,30 @@ class RoleSelectScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const HangeoleumLogo(),
+                      Row(
+                        children: [
+                          const HangeoleumLogo(),
+                          const Spacer(),
+                          // 로그인하면 실제 서버 데이터, 안 하면 체험용 가짜 데이터
+                          TextButton.icon(
+                            onPressed: () => Navigator.of(context).pushAndRemoveUntil(
+                              MaterialPageRoute(
+                                  builder: (_) => const LoginScreen()),
+                              (_) => false,
+                            ),
+                            icon: const Icon(Icons.login,
+                                color: AppColors.navy, size: 20),
+                            label: const Text(
+                              '로그인',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 36),
                       const Text.rich(
                         TextSpan(
@@ -85,6 +109,14 @@ class RoleSelectScreen extends StatelessWidget {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 14),
+                      const Center(
+                        child: Text(
+                          '지금은 체험용 가짜 데이터예요. 실제 이용은 로그인해 주세요.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13, color: AppColors.sub),
+                        ),
                       ),
                     ],
                   ),
