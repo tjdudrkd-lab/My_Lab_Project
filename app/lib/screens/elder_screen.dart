@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../app_colors.dart';
+import '../data/api.dart';
 import '../data/reservation_repository.dart';
+import '../models/receipt_result.dart';
 import '../models/reservation.dart';
 import '../models/trip.dart';
 import '../utils/format.dart';
@@ -22,8 +24,11 @@ class _ElderScreenState extends State<ElderScreen> {
   final _repo = ReservationRepository();
   final _picker = ImagePicker();
   final _textController = TextEditingController();
-  late final Future<Trip?> _trip;
+  final _receiptController = TextEditingController();
+  late Future<Trip?> _trip;
+  Trip? _current; // 지금 보고 있는 일정 (진료 끝 보낼 때 예약 번호용)
   bool _busy = false;
+  String _busyText = '읽고 있어요';
 
   @override
   void initState() {
@@ -34,7 +39,22 @@ class _ElderScreenState extends State<ElderScreen> {
   @override
   void dispose() {
     _textController.dispose();
+    _receiptController.dispose();
     super.dispose();
+  }
+
+  /// 일정 다시 불러오기 (예약 등록·진료 끝 이후)
+  void _reload() {
+    setState(() {
+      _trip = _repo.getElderToday();
+    });
+  }
+
+  /// 서버 오류는 서버가 준 문구 그대로, 연결 실패는 따로 안내
+  String _errorText(Object e, String fallback) {
+    if (e is UserMessage) return e.message;
+    if (e is ApiException) return e.message;
+    return _repo.isServer ? '서버에 연결할 수 없어요. 백엔드가 켜져 있는지 확인해 주세요.' : fallback;
   }
 
   // ── 서류 넣기 ───────────────────────────────────────
@@ -77,6 +97,11 @@ class _ElderScreenState extends State<ElderScreen> {
                 onTap: () => Navigator.pop(ctx, 'receipt'),
               ),
               _SheetItem(
+                icon: Icons.task_alt,
+                label: '진료 끝났어요 (영수증 글자로)',
+                onTap: () => Navigator.pop(ctx, 'done'),
+              ),
+              _SheetItem(
                 icon: Icons.keyboard_outlined,
                 label: '글자로 입력 (테스트용)',
                 onTap: () => Navigator.pop(ctx, 'text'),
@@ -96,6 +121,8 @@ class _ElderScreenState extends State<ElderScreen> {
         await _pickReceipt();
       case 'text':
         await _typeText();
+      case 'done':
+        await _finishVisit();
     }
   }
 
@@ -110,7 +137,105 @@ class _ElderScreenState extends State<ElderScreen> {
     final file =
         await _picker.pickImage(source: ImageSource.camera, maxWidth: 2000);
     if (file == null || !mounted) return;
-    showNote(context, '영수증 사진을 받았어요. 처리 기능은 준비 중이에요.');
+    showNote(
+        context,
+        _repo.isServer
+            ? '영수증 사진 판독은 준비 중이에요. "진료 끝났어요"에서 글자로 넣어 주세요.'
+            : '영수증 사진을 받았어요. 처리 기능은 준비 중이에요.');
+  }
+
+  /// 진료 끝: 영수증 글자 → 귀가 차 시각 확정 + 다음 예약 자동 등록
+  Future<void> _finishVisit() async {
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('진료 끝났어요'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('영수증 글자를 넣어 주세요 (테스트용)',
+                style: TextStyle(fontSize: 14, color: AppColors.sub)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _receiptController,
+              maxLines: 5,
+              autofocus: true,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                hintText:
+                    '예: 원주세브란스기독병원 진료비 영수증\n수납일시 2026-11-20 13:42\n다음 진료 예약: 2026-12-03 오전 10:30',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, _receiptController.text.trim()),
+            child: const Text('보내기'),
+          ),
+        ],
+      ),
+    );
+    if (text == null || !mounted) return;
+    if (text.isEmpty) {
+      showNote(context, '영수증 내용을 넣어 주세요.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _busyText = '돌아오는 차를 찾고 있어요';
+    });
+    try {
+      final result =
+          await _repo.sendReceipt(text, reservation: _current?.reservation);
+      if (!mounted) return;
+      _receiptController.clear();
+      await _showReceiptResult(result);
+      _reload();
+    } catch (e) {
+      if (mounted) showNote(context, _errorText(e, '보내지 못했어요. 다시 해 주세요.'));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyText = '읽고 있어요';
+        });
+      }
+    }
+  }
+
+  Future<void> _showReceiptResult(ReceiptResult r) {
+    final lines = <String>[];
+    if (!r.ok) {
+      lines.add('진료 기록을 찾지 못했어요. 운영센터에서 확인할게요.');
+    } else if (r.returnStatus == '대체 수단 필요') {
+      lines.add('오늘 셔틀 운행이 끝났어요. 운영센터에서 바로 연락드릴게요.');
+    } else if (r.returnDepart.isNotEmpty) {
+      lines.add('돌아오는 차는 ${formatTime(r.returnDepart)}에 병원 정문 앞에서 출발해요.');
+    }
+    if (r.nextDate.isNotEmpty) {
+      lines.add('다음 병원 예약 ${formatShortDate(r.nextDate)} ${formatTime(r.nextTime)}도 넣어 두었어요.');
+    }
+    if (lines.isEmpty) lines.add('받았어요.');
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('수고하셨어요'),
+        content: Text(lines.join('\n\n'),
+            style: const TextStyle(fontSize: 18, height: 1.5)),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('확인'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _typeText() async {
@@ -154,14 +279,16 @@ class _ElderScreenState extends State<ElderScreen> {
     try {
       final reservation = await job();
       if (!mounted) return;
+      setState(() => _busy = false);
       await Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => ElderResultScreen(reservation: reservation),
         ),
       );
+      if (mounted) _reload();
     } catch (e) {
-      if (mounted) showNote(context, '서류를 읽지 못했어요. 다시 찍어 주세요.');
+      if (mounted) showNote(context, _errorText(e, '서류를 읽지 못했어요. 다시 찍어 주세요.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -179,9 +306,19 @@ class _ElderScreenState extends State<ElderScreen> {
             final List<Widget> body;
             if (snap.connectionState != ConnectionState.done) {
               body = const [CenterMessage()];
+            } else if (snap.hasError) {
+              _current = null;
+              body = [
+                CenterMessage(
+                    text: _errorText(snap.error!, '일정을 불러오지 못했어요')),
+              ];
             } else if (snap.data == null) {
-              body = const [CenterMessage(text: '오늘은 병원 가는 날이 아니에요')];
+              _current = null;
+              body = const [
+                CenterMessage(text: '다가오는 병원 예약이 없어요\n아래 "서류 찍기"로 넣어 주세요'),
+              ];
             } else {
+              _current = snap.data;
               body = _today(snap.data!);
             }
             return AppPage(
@@ -225,12 +362,12 @@ class _ElderScreenState extends State<ElderScreen> {
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    CircularProgressIndicator(color: AppColors.yellow),
-                    SizedBox(height: 16),
+                  children: [
+                    const CircularProgressIndicator(color: AppColors.yellow),
+                    const SizedBox(height: 16),
                     Text(
-                      '읽고 있어요',
-                      style: TextStyle(
+                      _busyText,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
@@ -249,7 +386,7 @@ class _ElderScreenState extends State<ElderScreen> {
     final r = trip.reservation;
     return [
       Text(
-        '${trip.givenName} 님, 오늘은',
+        '${trip.givenName} 님, ${trip.dayWord}',
         style: const TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w700,
@@ -266,16 +403,31 @@ class _ElderScreenState extends State<ElderScreen> {
           letterSpacing: -0.5,
         ),
       ),
+      if (trip.note.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        _NoticeLine(text: trip.note),
+      ],
       const SizedBox(height: 24),
-      TimelineRow(
-        timeLabel: formatHm(trip.pickupTime),
-        dotColor: AppColors.navy,
-        lineBelow: AppColors.navy,
-        child: _NowCard(
-          title: '${shortPlace(trip.pickupPoint)} 앞에서\n차를 타세요',
-          sub: trip.pickupHint,
+      if (trip.hasPickup)
+        TimelineRow(
+          timeLabel: formatHm(trip.pickupTime),
+          dotColor: AppColors.navy,
+          lineBelow: AppColors.navy,
+          child: _NowCard(
+            title: '${trip.pickupPoint}에서\n차를 타세요',
+            sub: trip.pickupHint,
+          ),
+        )
+      else
+        TimelineRow(
+          timeLabel: '',
+          dotColor: AppColors.navy,
+          lineBelow: AppColors.navy,
+          child: _NowCard(
+            title: '차 타는 시간은\n곧 알려 드려요',
+            sub: '운행 계획이 나오면 ${trip.pickupPoint}에서 타는 시간을 알려 드려요',
+          ),
         ),
-      ),
       TimelineRow(
         timeLabel: formatHm(r.time),
         dotColor: AppColors.yellow,
@@ -288,12 +440,34 @@ class _ElderScreenState extends State<ElderScreen> {
         ),
       ),
       TimelineRow(
-        timeLabel: formatHm(trip.returnTime),
+        timeLabel: trip.hasReturn ? formatHm(trip.returnTime) : '진료 후',
         dotColor: AppColors.navy,
         dotStyle: DotStyle.ring,
         lineAbove: AppColors.yellow,
         lineBelow: AppColors.navy,
-        child: _StepText(title: '돌아오는 차 타기', sub: trip.returnPoint),
+        child: trip.hasReturn
+            ? _StepText(title: '돌아오는 차 타기', sub: trip.returnPoint)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _StepText(
+                    title: '진료 끝나면 알려 주세요',
+                    sub: '영수증을 보내면 돌아오는 차 시간을 알려 드려요',
+                  ),
+                  if (trip.hasPickup) ...[
+                    const SizedBox(height: 10),
+                    PillButton(
+                      label: '진료 끝났어요',
+                      icon: Icons.task_alt,
+                      background: AppColors.yellow,
+                      foreground: AppColors.ink,
+                      height: 52,
+                      fontSize: 17,
+                      onPressed: _busy ? null : _finishVisit,
+                    ),
+                  ],
+                ],
+              ),
       ),
       TimelineRow(
         timeLabel: formatHm(trip.homeTime),
@@ -302,21 +476,55 @@ class _ElderScreenState extends State<ElderScreen> {
         bottomGap: 0,
         child: _StepText(title: '집에 도착', sub: trip.pickupPoint),
       ),
-      const SizedBox(height: 28),
-      PillButton(
-        label: '내 탑승권 보기',
-        icon: Icons.confirmation_number_outlined,
-        background: Colors.white,
-        foreground: AppColors.navy,
-        borderColor: AppColors.navy,
-        height: 62,
-        fontSize: 19,
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => TicketScreen(trip: trip)),
+      if (trip.hasPickup) ...[
+        const SizedBox(height: 28),
+        PillButton(
+          label: '내 탑승권 보기',
+          icon: Icons.confirmation_number_outlined,
+          background: Colors.white,
+          foreground: AppColors.navy,
+          borderColor: AppColors.navy,
+          height: 62,
+          fontSize: 19,
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => TicketScreen(trip: trip)),
+          ),
         ),
-      ),
+      ],
     ];
+  }
+}
+
+/// 노란 한 줄 안내 (확인 중, 대체 수단 등)
+class _NoticeLine extends StatelessWidget {
+  final String text;
+
+  const _NoticeLine({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.yellowTint,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info, color: AppColors.amber),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                  fontSize: 15, fontWeight: FontWeight.w700, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

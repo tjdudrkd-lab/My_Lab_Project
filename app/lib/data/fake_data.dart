@@ -80,10 +80,10 @@ const List<Map<String, dynamic>> fakeTripJson = [
   {
     'elder_name': '김순자',
     'relation': '어머니',
-    'vehicle_id': '1호차',
+    'vehicle_id': 'V1',
     'driver_phone': '010-1234-5678',
     'reservation': _r1,
-    'pickup_point': '부론면 마을회관',
+    'pickup_point': '부론면 행정복지센터 앞',
     'pickup_time': '09:00',
     'pickup_hint': '차가 10분 뒤에 와요',
     'hospital_arrive_time': '10:00',
@@ -92,7 +92,7 @@ const List<Map<String, dynamic>> fakeTripJson = [
     'home_time': '14:30',
     'now_status': '진료 받는 중',
     'events': [
-      {'title': '차에 탔어요', 'place': '부론면 마을회관', 'time': '09:02', 'state': 'done'},
+      {'title': '차에 탔어요', 'place': '부론면 행정복지센터 앞', 'time': '09:02', 'state': 'done'},
       {'title': '병원 도착', 'place': '', 'time': '10:01', 'state': 'done'},
       {'title': '진료 중', 'place': '', 'time': '10:30~', 'state': 'now'},
       {'title': '귀가 차 출발', 'place': '병원 정문 앞', 'time': '13:30', 'state': 'next'},
@@ -101,10 +101,10 @@ const List<Map<String, dynamic>> fakeTripJson = [
   {
     'elder_name': '박만석',
     'relation': '아버지',
-    'vehicle_id': '2호차',
+    'vehicle_id': 'V2',
     'driver_phone': '010-2345-6789',
     'reservation': _r4,
-    'pickup_point': '귀래면 마을회관',
+    'pickup_point': '귀래면 행정복지센터 앞',
     'pickup_time': '09:50',
     'pickup_hint': '아침 9시 40분까지 나와 계세요',
     'hospital_arrive_time': '10:40',
@@ -113,7 +113,7 @@ const List<Map<String, dynamic>> fakeTripJson = [
     'home_time': '13:20',
     'now_status': '출발 기다리는 중',
     'events': [
-      {'title': '차 타기', 'place': '귀래면 마을회관', 'time': '09:50', 'state': 'next'},
+      {'title': '차 타기', 'place': '귀래면 행정복지센터 앞', 'time': '09:50', 'state': 'next'},
       {'title': '병원 도착', 'place': '', 'time': '10:40', 'state': 'next'},
       {'title': '진료', 'place': '', 'time': '11:00~', 'state': 'next'},
       {'title': '귀가 차 출발', 'place': '병원 정문 앞', 'time': '12:30', 'state': 'next'},
@@ -134,7 +134,7 @@ const List<Map<String, dynamic>> fakeNotificationJson = [
   {
     'type': 'boarding',
     'title': '어머니가 차에 탔어요',
-    'body': '부론면 마을회관에서 오전 9시 2분에 탔어요.',
+    'body': '부론면 행정복지센터 앞에서 오전 9시 2분에 1호차를 탔어요.',
     'time': '2026-11-20 09:02',
     'read': false,
   },
@@ -155,21 +155,21 @@ const List<Map<String, dynamic>> fakeNotificationJson = [
 ];
 
 // ── 운행 계획 (기사·운영자 화면용) ─────────────────────────────
-// 임시 모양: B의 make_plan() 실제 출력 형식에 맞춰 키 이름 정리할 것.
-// 1호차: 오전 편(부론·문막·지정 방면), 2호차: 오후 편(신림·귀래 방면)
+// 임시 모양: B의 make_plan() 실제 출력(trips)에 맞춰 바꿀 예정. 거점·차량 이름은 B 기준.
+// V1: 서부(부론·문막·흥업) 오전, V2: 남부(신림·귀래) 오후, V3: 북부(소초·호저) 오전
 const Map<String, dynamic> fakePlanJson = {
   'date': '2026-11-20',
   'status': 'pending', // pending(승인 전) / approved(승인됨)
   'vehicles': [
     {
-      'id': '1호차',
+      'id': 'V1',
       'hospital': serviceHospital,
       'depart_time': '09:00',
       'arrive_time': '10:00',
       'stops': [
         {
           'order': 1,
-          'pickup_point': '부론면 마을회관',
+          'pickup_point': '부론면 행정복지센터 앞',
           'pickup_time': '09:00',
           'passengers': [
             {'name': '김순자', 'appointment_time': '10:30', 'need_companion': true, 'note': '동행 필요 · 귀가 시 보호자 대기'},
@@ -178,7 +178,7 @@ const Map<String, dynamic> fakePlanJson = {
         },
         {
           'order': 2,
-          'pickup_point': '문막읍 버스터미널',
+          'pickup_point': '문막읍 행정복지센터 앞',
           'pickup_time': '09:20',
           'passengers': [
             {'name': '최영수', 'appointment_time': '10:30', 'need_companion': false, 'note': '지팡이 사용 · 승하차 도움'},
@@ -187,8 +187,8 @@ const Map<String, dynamic> fakePlanJson = {
         },
         {
           'order': 3,
-          'pickup_point': '지정면 행정복지센터',
-          'pickup_time': '09:35',
+          'pickup_point': '흥업면 행정복지센터 앞',
+          'pickup_time': '09:40',
           'passengers': [
             {'name': '한상철', 'appointment_time': '11:30', 'need_companion': false, 'note': ''},
           ],
@@ -200,23 +200,23 @@ const Map<String, dynamic> fakePlanJson = {
       ],
     },
     {
-      'id': '2호차',
+      'id': 'V2',
       'hospital': serviceHospital,
-      'depart_time': '12:50',
+      'depart_time': '12:40',
       'arrive_time': '13:30',
       'stops': [
         {
           'order': 1,
-          'pickup_point': '신림면 행정복지센터',
-          'pickup_time': '12:50',
+          'pickup_point': '신림면 행정복지센터 앞',
+          'pickup_time': '12:40',
           'passengers': [
             {'name': '오복례', 'appointment_time': '14:00', 'need_companion': false, 'note': ''},
           ],
         },
         {
           'order': 2,
-          'pickup_point': '귀래면 마을회관',
-          'pickup_time': '13:05',
+          'pickup_point': '귀래면 행정복지센터 앞',
+          'pickup_time': '13:00',
           'passengers': [
             {'name': '윤기남', 'appointment_time': '14:00', 'need_companion': true, 'note': '동행 필요'},
           ],
@@ -224,6 +224,33 @@ const Map<String, dynamic> fakePlanJson = {
       ],
       'return_trips': [
         {'round': 1, 'depart_time': '15:40', 'passengers': ['오복례', '윤기남']},
+      ],
+    },
+    {
+      'id': 'V3',
+      'hospital': serviceHospital,
+      'depart_time': '08:40',
+      'arrive_time': '09:30',
+      'stops': [
+        {
+          'order': 1,
+          'pickup_point': '소초면 행정복지센터 앞',
+          'pickup_time': '08:40',
+          'passengers': [
+            {'name': '박영자', 'appointment_time': '10:00', 'need_companion': false, 'note': ''},
+          ],
+        },
+        {
+          'order': 2,
+          'pickup_point': '호저면 행정복지센터 앞',
+          'pickup_time': '09:00',
+          'passengers': [
+            {'name': '정만수', 'appointment_time': '10:00', 'need_companion': true, 'note': '수면내시경 · 귀가 시 거동 주의'},
+          ],
+        },
+      ],
+      'return_trips': [
+        {'round': 1, 'depart_time': '12:20', 'passengers': ['박영자', '정만수']},
       ],
     },
   ],

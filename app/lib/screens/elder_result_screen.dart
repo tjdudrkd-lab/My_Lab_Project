@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import '../data/api.dart';
 import '../data/reservation_repository.dart';
 import '../models/reservation.dart';
 import '../utils/format.dart';
@@ -12,15 +13,42 @@ class ElderResultScreen extends StatelessWidget {
 
   const ElderResultScreen({super.key, required this.reservation});
 
+  /// "네, 맞아요": 탑승권이 있으면 보여주고, 운행 계획 전이면 접수 안내 후 홈으로
   Future<void> _confirm(BuildContext context) async {
     final repo = ReservationRepository();
-    await repo.confirmReading(reservation);
-    final trip = await repo.getTicketFor(reservation);
-    if (!context.mounted) return;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => TicketScreen(trip: trip)),
-    );
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await repo.confirmReading(reservation);
+      final trip = await repo.getTicketFor(reservation);
+      if (!context.mounted) return;
+      if (trip == null) {
+        Navigator.pop(context);
+        messenger.showSnackBar(SnackBar(
+          content: Text(reservation.needsCheck
+              ? '예약을 접수했어요. 직원이 확인한 뒤 차 시간을 알려 드려요.'
+              : '예약을 접수했어요. 운행 계획이 나오면 차 시간을 알려 드려요.'),
+        ));
+        return;
+      }
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => TicketScreen(trip: trip)),
+      );
+    } catch (e) {
+      if (context.mounted) {
+        showNote(context, e is ApiException ? e.message : '서버에 연결할 수 없어요.');
+      }
+    }
+  }
+
+  /// "아니에요, 다시 찍을게요": 서버에 이미 저장된 예약은 취소로 바꾸고 돌아감
+  Future<void> _retry(BuildContext context) async {
+    try {
+      await ReservationRepository().cancelReading(reservation);
+    } catch (_) {
+      // 취소가 안 돼도 다시 찍는 건 막지 않음 (운영자가 확인 필요 목록에서 정리)
+    }
+    if (context.mounted) Navigator.pop(context);
   }
 
   @override
@@ -149,7 +177,7 @@ class ElderResultScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => _retry(context),
             child: const Text(
               '아니에요, 다시 찍을게요',
               style: TextStyle(

@@ -74,3 +74,41 @@ String shortPlace(String place) {
   final parts = place.trim().split(' ');
   return parts.isEmpty ? place : parts.last;
 }
+
+/// 차량 id → 화면 이름. "V1" → "1호차", "예비1" → "예비 1호차"
+String vehicleLabel(String id) {
+  if (id.startsWith('V')) return '${id.substring(1)}호차';
+  if (id.startsWith('예비')) return '예비 ${id.substring(2)}호차';
+  return id;
+}
+
+/// "부론면 행정복지센터 앞" → "부론면" (짧게 부를 때)
+String placeArea(String place) {
+  final parts = place.trim().split(' ');
+  return parts.isEmpty ? place : parts.first;
+}
+
+/// DateTime → "2026-11-20"
+String ymd(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// "2026-11-20" + "10:30" → DateTime (형식이 다르면 null)
+DateTime? dateTimeOf(String date, String hm) {
+  final d = DateTime.tryParse(date);
+  final p = _parseHm(hm);
+  if (d == null || p == null) return null;
+  final (h, m) = p;
+  return DateTime(d.year, d.month, d.day, h, m);
+}
+
+/// 예약 날짜를 부르는 말: "오늘은" / "내일은" / "11월 20일 (금)은"
+String dayLabel(String date) {
+  final d = DateTime.tryParse(date);
+  if (d == null) return '';
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final diff = DateTime(d.year, d.month, d.day).difference(today).inDays;
+  if (diff == 0) return '오늘은';
+  if (diff == 1) return '내일은';
+  return '${formatShortDate(date)}은';
+}

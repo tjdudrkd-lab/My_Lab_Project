@@ -6,10 +6,10 @@ import 'reservation.dart';
 class Trip {
   final String elderName; // "김순자"
   final String relation; // 보호자 기준 관계 "어머니"
-  final String vehicleId; // "1호차"
+  final String vehicleId; // "V1" (화면에는 vehicleLabel로 "1호차")
   final String driverPhone;
   final Reservation reservation;
-  final String pickupPoint; // "부론면 마을회관"
+  final String pickupPoint; // "부론면 행정복지센터 앞"
   final String pickupTime; // "09:00"
   final String pickupHint; // "차가 10분 뒤에 와요"
   final String hospitalArriveTime; // "10:00"
@@ -18,6 +18,8 @@ class Trip {
   final String homeTime; // 집 도착 예상 "14:30"
   final String nowStatus; // "진료 받는 중"
   final List<TripEvent> events;
+  final String dayWord; // "오늘은" / "내일은" / "11월 20일 (금)은"
+  final String note; // 대체 수단 필요 등 운영 안내 (없으면 빈 칸)
 
   const Trip({
     required this.elderName,
@@ -34,6 +36,8 @@ class Trip {
     required this.homeTime,
     required this.nowStatus,
     required this.events,
+    this.dayWord = '오늘은',
+    this.note = '',
   });
 
   factory Trip.fromJson(Map<String, dynamic> json) {
@@ -52,11 +56,19 @@ class Trip {
       returnPoint: json['return_point'] as String? ?? '',
       homeTime: json['home_time'] as String? ?? '',
       nowStatus: json['now_status'] as String? ?? '',
+      dayWord: json['day_word'] as String? ?? '오늘은',
+      note: json['note'] as String? ?? '',
       events: (json['events'] as List? ?? const [])
           .map((e) => TripEvent.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
     );
   }
+
+  /// 운행 계획에 탑승 시각이 잡혔는지 (계획 전이면 false)
+  bool get hasPickup => pickupTime.isNotEmpty;
+
+  /// 영수증("진료 끝")을 보내서 귀가 차 시각이 약속됐는지
+  bool get hasReturn => returnTime.isNotEmpty;
 
   /// "김순자" → "순자"
   String get givenName =>
@@ -79,6 +91,8 @@ class Trip {
       homeTime: homeTime,
       nowStatus: nowStatus,
       events: events,
+      dayWord: dayWord,
+      note: note,
     );
   }
 }
@@ -86,7 +100,7 @@ class Trip {
 /// 다녀오는 길의 한 단계 (보호자 화면 타임라인)
 class TripEvent {
   final String title; // "차에 탔어요"
-  final String place; // "부론면 마을회관"
+  final String place; // "부론면 행정복지센터 앞"
   final String time; // "09:02", "10:30~"
   final String state; // done(지남) / now(지금) / next(아직)
 

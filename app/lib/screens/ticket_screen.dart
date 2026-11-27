@@ -119,7 +119,7 @@ class _Ticket extends StatelessWidget {
                   children: [
                     const Text('한걸음 셔틀', style: small),
                     Text(
-                      trip.vehicleId,
+                      trip.vehicleId.isEmpty ? '배정 중' : vehicleLabel(trip.vehicleId),
                       style: const TextStyle(
                           fontSize: 24, fontWeight: FontWeight.w900),
                     ),
@@ -165,7 +165,7 @@ class _Ticket extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${trip.pickupPoint} 앞',
+                  trip.pickupPoint,
                   style: const TextStyle(
                       fontSize: 19, fontWeight: FontWeight.w900),
                 ),
@@ -187,7 +187,9 @@ class _Ticket extends StatelessWidget {
                 Expanded(
                   child: _Fact(
                     label: '돌아오는 차',
-                    value: '${formatHm(trip.returnTime)}쯤',
+                    value: trip.hasReturn
+                        ? '${formatHm(trip.returnTime)}쯤'
+                        : '진료 후',
                   ),
                 ),
               ],
