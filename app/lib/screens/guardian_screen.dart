@@ -71,7 +71,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
                   fontSize: 16,
                   // 나중에: url_launcher로 전화 걸기
                   onPressed: () => showNote(context,
-                      '${trip.vehicleId} 기사님 ${trip.driverPhone} · 전화 연결은 준비 중이에요'),
+                      '${vehicleLabel(trip.vehicleId)} 기사님 ${trip.driverPhone} · 전화 연결은 준비 중이에요'),
                 ),
               ),
               const SizedBox(width: 10),

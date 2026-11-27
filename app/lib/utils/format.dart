@@ -74,3 +74,16 @@ String shortPlace(String place) {
   final parts = place.trim().split(' ');
   return parts.isEmpty ? place : parts.last;
 }
+
+/// 차량 id → 화면 이름. "V1" → "1호차", "예비1" → "예비 1호차"
+String vehicleLabel(String id) {
+  if (id.startsWith('V')) return '${id.substring(1)}호차';
+  if (id.startsWith('예비')) return '예비 ${id.substring(2)}호차';
+  return id;
+}
+
+/// "부론면 행정복지센터 앞" → "부론면" (짧게 부를 때)
+String placeArea(String place) {
+  final parts = place.trim().split(' ');
+  return parts.isEmpty ? place : parts.first;
+}

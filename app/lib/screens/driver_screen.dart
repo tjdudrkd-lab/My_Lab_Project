@@ -14,8 +14,8 @@ class DriverScreen extends StatefulWidget {
 }
 
 class _DriverScreenState extends State<DriverScreen> {
-  // 아직 로그인 기능이 없어서 1호차 기사로 고정 (나중에 로그인한 기사의 차량으로)
-  static const _myVehicleId = '1호차';
+  // 아직 로그인 연결 전이라 V1(1호차) 기사로 고정 (나중에 Session.user['vehicle'])
+  static const _myVehicleId = 'V1';
   static const _today = '2026-11-20';
 
   final _repo = ReservationRepository();
@@ -76,7 +76,9 @@ class _DriverScreenState extends State<DriverScreen> {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChipButton(
-                  label: v.id == _myVehicleId ? '${v.id} · 내 차' : v.id,
+                  label: v.id == _myVehicleId
+                      ? '${vehicleLabel(v.id)} · 내 차'
+                      : vehicleLabel(v.id),
                   selected: v.id == _selectedId,
                   onTap: () => setState(() => _selectedId = v.id),
                 ),
@@ -126,7 +128,7 @@ class _DriverScreenState extends State<DriverScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              vehicle.id,
+              vehicleLabel(vehicle.id),
               style: const TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.w900,

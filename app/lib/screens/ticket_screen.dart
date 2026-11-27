@@ -119,7 +119,7 @@ class _Ticket extends StatelessWidget {
                   children: [
                     const Text('한걸음 셔틀', style: small),
                     Text(
-                      trip.vehicleId,
+                      vehicleLabel(trip.vehicleId),
                       style: const TextStyle(
                           fontSize: 24, fontWeight: FontWeight.w900),
                     ),
@@ -165,7 +165,7 @@ class _Ticket extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${trip.pickupPoint} 앞',
+                  trip.pickupPoint,
                   style: const TextStyle(
                       fontSize: 19, fontWeight: FontWeight.w900),
                 ),
