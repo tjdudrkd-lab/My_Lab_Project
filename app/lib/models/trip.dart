@@ -18,6 +18,8 @@ class Trip {
   final String homeTime; // 집 도착 예상 "14:30"
   final String nowStatus; // "진료 받는 중"
   final List<TripEvent> events;
+  final String dayWord; // "오늘은" / "내일은" / "11월 20일 (금)은"
+  final String note; // 대체 수단 필요 등 운영 안내 (없으면 빈 칸)
 
   const Trip({
     required this.elderName,
@@ -34,6 +36,8 @@ class Trip {
     required this.homeTime,
     required this.nowStatus,
     required this.events,
+    this.dayWord = '오늘은',
+    this.note = '',
   });
 
   factory Trip.fromJson(Map<String, dynamic> json) {
@@ -52,11 +56,19 @@ class Trip {
       returnPoint: json['return_point'] as String? ?? '',
       homeTime: json['home_time'] as String? ?? '',
       nowStatus: json['now_status'] as String? ?? '',
+      dayWord: json['day_word'] as String? ?? '오늘은',
+      note: json['note'] as String? ?? '',
       events: (json['events'] as List? ?? const [])
           .map((e) => TripEvent.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
     );
   }
+
+  /// 운행 계획에 탑승 시각이 잡혔는지 (계획 전이면 false)
+  bool get hasPickup => pickupTime.isNotEmpty;
+
+  /// 영수증("진료 끝")을 보내서 귀가 차 시각이 약속됐는지
+  bool get hasReturn => returnTime.isNotEmpty;
 
   /// "김순자" → "순자"
   String get givenName =>
@@ -79,6 +91,8 @@ class Trip {
       homeTime: homeTime,
       nowStatus: nowStatus,
       events: events,
+      dayWord: dayWord,
+      note: note,
     );
   }
 }
