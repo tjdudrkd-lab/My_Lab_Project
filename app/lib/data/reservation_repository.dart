@@ -154,16 +154,77 @@ class ReservationRepository {
 
   // ── 보호자 ─────────────────────────────────────────
 
-  /// 가족별 가장 가까운 일정. 나중에: Firestore에서 내 가족의 reservations + plans
+  /// 연결된 가족별 다가오는 일정. 서버: /auth/links 의 어르신 → 예약 + 운행 계획
   Future<List<Trip>> getFamilyTrips() async {
-    return fakeTripJson.map(Trip.fromJson).toList();
+    if (!isServer) return fakeTripJson.map(Trip.fromJson).toList();
+    final links = await Api.get('/auth/links') as Map;
+    final elders = [
+      for (final e in (links['elders'] as List? ?? const []))
+        Map<String, dynamic>.from(e as Map),
+    ];
+    if (elders.isEmpty) {
+      throw const UserMessage('연결된 어르신이 없어요.\n"어르신 연결하기"에서 어르신 번호 6자리를 넣어 주세요.');
+    }
+    final trips = <Trip>[];
+    for (final e in elders) {
+      final name = e['elder_name'] as String? ?? '';
+      final trip = await _serverTripOf(e['elder_id'] as String? ?? '', name,
+          relation: '$name 님');
+      if (trip != null) trips.add(trip);
+    }
+    return trips;
   }
 
-  /// 알림 목록 (최신순). 나중에: Firestore notifications 컬렉션
+  /// 보호자 알림 (최신순). 서버: 가족 예약마다 보호자용 안내문 (notifications, target=guardian)
   Future<List<AppNotification>> getNotifications() async {
-    final list = fakeNotificationJson.map(AppNotification.fromJson).toList();
+    if (!isServer) {
+      final list = fakeNotificationJson.map(AppNotification.fromJson).toList();
+      list.sort((a, b) => b.time.compareTo(a.time));
+      return list;
+    }
+    final list = <AppNotification>[];
+    for (final trip in await getFamilyTrips()) {
+      final rid = trip.reservation.id;
+      if (rid.isEmpty) continue;
+      final notes = await Api.get('/notifications',
+          query: {'reservation_id': rid, 'target': 'guardian'}) as List;
+      for (final e in notes) {
+        final n = Map<String, dynamic>.from(e as Map);
+        final changed = n['type'] == '변경안내';
+        list.add(AppNotification(
+          type: changed ? 'return' : 'schedule',
+          title: changed ? '${trip.relation} 일정이 바뀌었어요' : '${trip.relation} 병원 일정 안내',
+          body: n['message'] as String? ?? '',
+          time: _localTime(n['created_at'] as String? ?? ''),
+          read: !changed,
+        ));
+      }
+    }
     list.sort((a, b) => b.time.compareTo(a.time));
     return list;
+  }
+
+  /// "2026-11-27T12:08:10+00:00" → 내 시간대 "2026-11-27 21:08"
+  String _localTime(String iso) {
+    final t = DateTime.tryParse(iso)?.toLocal();
+    if (t == null) return iso;
+    final hm = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    return '${ymd(t)} $hm';
+  }
+
+  // ── 탑승권 파일 (A: PDF·음성) ───────────────────────────
+
+  /// 탑승권 PDF·음성 파일 만들기 → 열 수 있는 전체 주소. 음성은 서버에 edge-tts가 없으면 null
+  Future<({String? ticketUrl, String? voiceUrl})> makeTicketFiles(Trip trip) async {
+    final r = trip.reservation;
+    if (!isServer || r.id.isEmpty) {
+      throw const UserMessage('탑승권 파일은 로그인해서 서버에 연결하면 볼 수 있어요.');
+    }
+    final res = Map<String, dynamic>.from(
+        await Api.post('/plans/${r.date}/tickets/${r.id}') as Map);
+    String? full(dynamic path) =>
+        path is String && path.isNotEmpty ? '${Api.baseUrl}$path' : null;
+    return (ticketUrl: full(res['ticket_url']), voiceUrl: full(res['voice_url']));
   }
 
   // ── 기사·운영자 ──────────────────────────────────────
