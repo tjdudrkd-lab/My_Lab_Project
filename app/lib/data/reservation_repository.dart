@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import '../models/app_notification.dart';
+import '../models/guide.dart';
 import '../models/plan.dart';
 import '../models/receipt_result.dart';
 import '../models/reservation.dart';
@@ -144,9 +145,13 @@ class ReservationRepository {
         nextTime: '10:30',
       );
     }
+    // 영수증에서 수납 시각을 못 읽으면 서버가 이 시각(= "진료 끝났어요" 누른 때)을 씀
+    final now = DateTime.now();
     final res = await Api.post('/receipts/text', {
       'text': text,
       'user_id': Session.uid,
+      'done_time':
+          '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
       if (reservation != null && reservation.id.isNotEmpty) 'reservation_id': reservation.id,
     });
     return ReceiptResult.fromServer(Map<String, dynamic>.from(res as Map));
@@ -215,13 +220,17 @@ class ReservationRepository {
   // ── 탑승권 파일 (A: PDF·음성) ───────────────────────────
 
   /// 탑승권 PDF·음성 파일 만들기 → 열 수 있는 전체 주소. 음성은 서버에 edge-tts가 없으면 null
-  Future<({String? ticketUrl, String? voiceUrl})> makeTicketFiles(Trip trip) async {
-    final r = trip.reservation;
-    if (!isServer || r.id.isEmpty) {
+  Future<({String? ticketUrl, String? voiceUrl})> makeTicketFiles(Trip trip) =>
+      ticketFilesFor(trip.reservation.date, trip.reservation.id);
+
+  /// 날짜·예약 번호로 탑승권 파일 만들기 (운영자 안내문 화면에서도 씀)
+  Future<({String? ticketUrl, String? voiceUrl})> ticketFilesFor(
+      String date, String reservationId) async {
+    if (!isServer || reservationId.isEmpty) {
       throw const UserMessage('탑승권 파일은 로그인해서 서버에 연결하면 볼 수 있어요.');
     }
     final res = Map<String, dynamic>.from(
-        await Api.post('/plans/${r.date}/tickets/${r.id}') as Map);
+        await Api.post('/plans/$date/tickets/$reservationId') as Map);
     String? full(dynamic path) =>
         path is String && path.isNotEmpty ? '${Api.baseUrl}$path' : null;
     return (ticketUrl: full(res['ticket_url']), voiceUrl: full(res['voice_url']));
@@ -305,8 +314,70 @@ class ReservationRepository {
       await Api.post('/manager/${plan.date}/approve?operator_id=$op');
     } else {
       await Api.post('/plans/${plan.date}/approve?operator_id=$op');
-      await Api.post('/plans/${plan.date}/guides');
+      // 안내문은 부를 때마다 새로 쌓이니까, 아직 없을 때만 만들기
+      final existing =
+          await Api.get('/notifications', query: {'date': plan.date}) as List;
+      if (existing.isEmpty) await Api.post('/plans/${plan.date}/guides');
     }
+  }
+
+  /// 운영자: 그날 안내문 전체 (어르신·보호자·기사). 같은 사람·대상은 가장 최근 것만
+  Future<List<Guide>> getGuides(String date) async {
+    final List<Guide> all;
+    if (isServer) {
+      final list = await Api.get('/notifications', query: {'date': date}) as List;
+      all = [
+        for (final e in list) Guide.fromJson(Map<String, dynamic>.from(e as Map)),
+      ];
+    } else {
+      all = _fakeGuides(Plan.fromJson(fakePlanJson, names: fakeUserNames));
+    }
+    final latest = <String, Guide>{};
+    for (final g in all) {
+      final key = '${g.reservationId}|${g.target}';
+      final old = latest[key];
+      if (old == null || g.createdAt.compareTo(old.createdAt) >= 0) latest[key] = g;
+    }
+    return latest.values.toList();
+  }
+
+  /// 운영자: 안내문 만들기 (A make_guide → notifications 저장)
+  Future<void> makeGuides(String date) async {
+    if (!isServer) {
+      await Future.delayed(const Duration(milliseconds: 600));
+      return;
+    }
+    await Api.post('/plans/$date/guides');
+  }
+
+  /// 가짜 데이터용 안내문 (A의 정해진 틀과 비슷하게)
+  List<Guide> _fakeGuides(Plan plan) {
+    final out = <Guide>[];
+    for (final leg in plan.legs.where((l) => l.isOutbound)) {
+      for (final stop in leg.stops) {
+        for (final p in stop.passengers) {
+          Guide g(String target, String message) => Guide(
+                reservationId: p.reservationId,
+                date: plan.date,
+                targetUserId: p.userId,
+                target: target,
+                type: '전날안내',
+                message: message,
+                writtenBy: 'template',
+                sent: plan.isApproved,
+                createdAt: '${plan.date}T00:00:00',
+              );
+          final name = p.displayName;
+          out.add(g('senior',
+              '$name 어르신, 내일 병원 가는 날이에요.\n내일 ${formatTime(stop.time)}에 ${stop.name}에서 차를 타세요.\n원주세브란스기독병원에 진료 받으러 가요.${p.needCompanion ? '\n이번에는 보호자와 함께 가셔야 해요.' : ''}\n궁금하면 033-000-0000번으로 전화하세요.'));
+          out.add(g('guardian',
+              '[외래 동행 안내] $name 님\n· 진료: ${formatShortDate(plan.date)} ${formatTime(p.appointmentTime)} 원주세브란스기독병원\n· 탑승: ${formatTime(stop.time)} ${stop.name}\n· 동행: ${p.needCompanion ? '필요합니다. 병원 동행 또는 귀가 시 마중이 가능한지 알려 주세요.' : '필요 없어요.'}\n· 문의: 033-000-0000'));
+          out.add(g('driver',
+              '${stop.time} ${stop.name} $name → 원주세브란스기독병원 ${p.appointmentTime}${p.note.isNotEmpty ? ' · ${p.note}' : ''}'));
+        }
+      }
+    }
+    return out;
   }
 
   /// 운영자: AI 매니저 계획 반려

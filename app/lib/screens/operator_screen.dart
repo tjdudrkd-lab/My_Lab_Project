@@ -9,6 +9,7 @@ import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/stat_box.dart';
 import 'auth/operator_review_screen.dart';
+import 'operator_guides_screen.dart';
 import 'reservation_edit_screen.dart';
 
 /// 운영자: 운행 계획(만들기·AI 매니저·승인) + 확인 필요 예약 (+ 로그인했으면 가입 심사)
@@ -442,6 +443,23 @@ class _OperatorScreenState extends State<OperatorScreen> {
               '(${plan.excluded.map((e) => e.reason).toSet().join(', ')}) → 확인 필요 탭에서 정리해 주세요',
         ),
       ],
+      const SizedBox(height: 12),
+      PillButton(
+        label: '안내문 확인하기',
+        icon: Icons.mark_chat_read_outlined,
+        background: Colors.white,
+        foreground: AppColors.navy,
+        borderColor: AppColors.navy,
+        height: 52,
+        fontSize: 16,
+        onPressed: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => OperatorGuidesScreen(plan: plan)),
+          );
+          if (mounted && _repo.isServer) await _load();
+        },
+      ),
       const SizedBox(height: 16),
       for (final v in vehicles) ...[
         _VehicleCard(vehicle: v),
