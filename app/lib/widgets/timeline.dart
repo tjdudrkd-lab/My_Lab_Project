@@ -13,6 +13,10 @@ class TimelineRow extends StatelessWidget {
   final Color? lineBelow;
   final double dotTop;
   final double bottomGap;
+  final double dotSize; // 점 지름 (어르신 화면은 22)
+  final double lineWidth; // 세로선 굵기 (어르신 화면은 5)
+  final double timeFontSize; // 왼쪽 시각 글자 (어르신 화면은 19)
+  final double timeWidth; // 왼쪽 시각 칸 폭
   final Widget child;
 
   const TimelineRow({
@@ -24,11 +28,15 @@ class TimelineRow extends StatelessWidget {
     this.lineBelow,
     this.dotTop = 4,
     this.bottomGap = 22,
+    this.dotSize = 16,
+    this.lineWidth = 3,
+    this.timeFontSize = 16,
+    this.timeWidth = 54,
     required this.child,
   });
 
   Widget _dot() {
-    const size = 16.0;
+    final size = dotSize;
     return switch (dotStyle) {
       DotStyle.filled => Container(
           width: size,
@@ -47,7 +55,7 @@ class TimelineRow extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             shape: BoxShape.circle,
-            border: Border.all(color: dotColor, width: 4),
+            border: Border.all(color: dotColor, width: dotSize >= 20 ? 5 : 4),
           ),
         ),
       DotStyle.hollow => Container(
@@ -70,33 +78,33 @@ class TimelineRow extends StatelessWidget {
         children: [
           if (timeLabel != null)
             SizedBox(
-              width: 54,
+              width: timeWidth,
               child: Padding(
                 padding: EdgeInsets.only(top: dotTop > 3 ? dotTop - 3 : 0),
                 child: Text(
                   timeLabel!,
-                  style: const TextStyle(
-                    fontSize: 16,
+                  style: TextStyle(
+                    fontSize: timeFontSize,
                     fontWeight: FontWeight.w800,
                     color: AppColors.navy,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
             ),
           SizedBox(
-            width: 26,
+            width: dotSize + 10,
             child: Column(
               children: [
                 Container(
-                  width: 3,
+                  width: lineWidth,
                   height: dotTop,
                   color: lineAbove ?? Colors.transparent,
                 ),
                 _dot(),
                 Expanded(
                   child: Container(
-                    width: 3,
+                    width: lineWidth,
                     color: lineBelow ?? Colors.transparent,
                   ),
                 ),

@@ -63,7 +63,7 @@ class ElderResultScreen extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(28),
             border: Border.all(color: AppColors.line),
           ),
           child: Column(
@@ -91,8 +91,8 @@ class ElderResultScreen extends StatelessWidget {
                 child: Row(
                   children: [
                     Container(
-                      width: 44,
-                      height: 44,
+                      width: 48,
+                      height: 48,
                       decoration: const BoxDecoration(
                         color: AppColors.navy,
                         shape: BoxShape.circle,
@@ -100,7 +100,7 @@ class ElderResultScreen extends StatelessWidget {
                       child: const Icon(Icons.schedule,
                           color: Colors.white, size: 26),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 16),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,19 +108,19 @@ class ElderResultScreen extends StatelessWidget {
                           Text(
                             formatShortDate(r.date),
                             style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.ink,
                             ),
                           ),
                           Text(
                             formatClock(r.time),
                             style: const TextStyle(
-                              fontSize: 34,
+                              fontSize: 40,
                               fontWeight: FontWeight.w900,
                               color: AppColors.ink,
                               height: 1.15,
-                              letterSpacing: -0.5,
+                              letterSpacing: -1,
                             ),
                           ),
                         ],
@@ -153,12 +153,13 @@ class ElderResultScreen extends StatelessWidget {
         Center(
           child: TextButton.icon(
             onPressed: () => showNote(context, '소리 안내는 준비 중이에요.'),
-            icon: const Icon(Icons.volume_up_outlined, color: AppColors.ink),
+            icon: const Icon(Icons.volume_up_outlined,
+                color: AppColors.navy, size: 26),
             label: const Text(
               '소리로 들어보기',
               style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
                 color: AppColors.ink,
               ),
             ),
@@ -171,8 +172,8 @@ class ElderResultScreen extends StatelessWidget {
         children: [
           PillButton(
             label: '네, 맞아요',
-            height: 66,
-            fontSize: 23,
+            height: 80,
+            fontSize: 26,
             onPressed: () => _confirm(context),
           ),
           const SizedBox(height: 4),
@@ -181,8 +182,8 @@ class ElderResultScreen extends StatelessWidget {
             child: const Text(
               '아니에요, 다시 찍을게요',
               style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
                 color: AppColors.ink,
                 decoration: TextDecoration.underline,
               ),
@@ -219,7 +220,7 @@ class _ReadNotice extends StatelessWidget {
               child: Text(
                 '잘 안 보이는 글자가 있어요.\n직원이 한 번 더 확인할게요.',
                 style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w800, height: 1.4),
+                    fontSize: 17, fontWeight: FontWeight.w800, height: 1.4),
               ),
             ),
           ],
@@ -228,12 +229,12 @@ class _ReadNotice extends StatelessWidget {
     }
     return Row(
       children: [
-        const Icon(Icons.check_circle, color: AppColors.navy, size: 24),
-        const SizedBox(width: 6),
+        const Icon(Icons.check_circle, color: AppColors.navy, size: 28),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
             '${r.docType}${josa(r.docType, '을', '를')} 잘 읽었어요. 맞나요?',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
         ),
       ],
@@ -267,13 +268,13 @@ class _InfoRow extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 48,
+            height: 48,
             decoration:
                 BoxDecoration(color: iconBackground, shape: BoxShape.circle),
-            child: Icon(icon, color: iconColor, size: 22),
+            child: Icon(icon, color: iconColor, size: 26),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,15 +283,15 @@ class _InfoRow extends StatelessWidget {
                   Text(
                     label!,
                     style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
                       color: AppColors.sub,
                     ),
                   ),
                 Text(
                   value,
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 21,
                     fontWeight: FontWeight.w800,
                     color: valueColor,
                     height: 1.35,
@@ -300,7 +301,7 @@ class _InfoRow extends StatelessWidget {
                   Text(
                     sub,
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 17,
                       fontWeight: FontWeight.w700,
                       color: AppColors.navy,
                     ),
