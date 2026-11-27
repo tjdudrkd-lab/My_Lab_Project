@@ -213,6 +213,8 @@ class _ElderScreenState extends State<ElderScreen> {
     final lines = <String>[];
     if (!r.ok) {
       lines.add('진료 기록을 찾지 못했어요. 운영센터에서 확인할게요.');
+      // 테스트할 때 원인을 알 수 있게 서버가 준 이유를 같이 보여줌
+      if (r.issues.isNotEmpty) lines.add('(확인할 점: ${r.issues.join(', ')})');
     } else if (r.returnStatus == '대체 수단 필요') {
       lines.add('오늘 셔틀 운행이 끝났어요. 운영센터에서 바로 연락드릴게요.');
     } else if (r.returnDepart.isNotEmpty) {
