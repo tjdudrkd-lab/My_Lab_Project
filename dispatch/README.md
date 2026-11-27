@@ -94,9 +94,10 @@ python test_planner.py  # 자동 테스트 29개, 호출·재계획은 데이터
 | `data/hospitals.json` | 원주세브란스기독병원 주소·좌표(37.348462, 127.945172)·외래시간·귀가 셔틀 타는 곳(임시: 병원 정문 앞) |
 | `data/stops.json` | 마을 거점 7곳 + 노선 3개 (서부·남부·북부) + 마을별 인구 |
 | `data/population_202610.csv` | 마을별 연령대 인구 (주민등록 인구통계 2026년 10월) |
-| `data/travel_time.csv` | 거점→병원 이동시간(분, 대략값) |
+| `data/travel_time.csv` | 이동시간(분). 지금은 거점→병원 대략값, `make_travel_table.py` 실행하면 카카오 실제 도로 시간(56개 경로) |
 | `data/config.json` | 조정값 (아래) |
-| `travel.py` | `get_travel_time()` — 경로 API로 바꿀 때 이 함수만 수정 |
+| `travel.py` | `get_travel_time()` — 표에서 찾고, 없으면 직선거리로 추정 |
+| `make_travel_table.py` | 카카오 길찾기로 이동시간 표 새로 만들기 (키는 `dispatch/.env`의 `KAKAO_REST_API_KEY`, 깃허브에 안 올라감) |
 | `fake_data.py` | 가짜 예약 생성 (마을은 65세 이상 인구 비율대로) + 시연용 승객 고르기 `pick_cases()` |
 | `planner.py` | 배차 로직 + 입구 함수 |
 | `views.py` | 화면용 데이터 (`rider_view`, `driver_view`) |
