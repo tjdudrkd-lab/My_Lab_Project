@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import '../data/api.dart';
 import '../data/reservation_repository.dart';
 import '../models/app_notification.dart';
 import '../models/trip.dart';
@@ -30,6 +31,12 @@ class _GuardianScreenState extends State<GuardianScreen> {
     _notifications = _repo.getNotifications();
   }
 
+  String _errorText(Object e) {
+    if (e is UserMessage) return e.message;
+    if (e is ApiException) return e.message;
+    return '서버에 연결할 수 없어요. 백엔드가 켜져 있는지 확인해 주세요.';
+  }
+
   void _openNotifications() {
     Navigator.push(
       context,
@@ -46,6 +53,12 @@ class _GuardianScreenState extends State<GuardianScreen> {
           return const AppPage(
             top: AppTopBar(title: '보호자'),
             children: [CenterMessage()],
+          );
+        }
+        if (snap.hasError) {
+          return AppPage(
+            top: const AppTopBar(title: '보호자'),
+            children: [CenterMessage(text: _errorText(snap.error!))],
           );
         }
         final trips = snap.data ?? const <Trip>[];
@@ -70,8 +83,11 @@ class _GuardianScreenState extends State<GuardianScreen> {
                   height: 58,
                   fontSize: 16,
                   // 나중에: url_launcher로 전화 걸기
-                  onPressed: () => showNote(context,
-                      '${vehicleLabel(trip.vehicleId)} 기사님 ${trip.driverPhone} · 전화 연결은 준비 중이에요'),
+                  onPressed: () => showNote(
+                      context,
+                      trip.driverPhone.isEmpty
+                          ? '기사님 연락처는 아직 연결 전이에요. 운영센터 033-000-0000'
+                          : '${vehicleLabel(trip.vehicleId)} 기사님 ${trip.driverPhone} · 전화 연결은 준비 중이에요'),
                 ),
               ),
               const SizedBox(width: 10),
@@ -310,7 +326,7 @@ class _HomeTile extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              formatHm(trip.homeTime),
+              trip.hasReturn ? formatHm(trip.homeTime) : '진료 후',
               style: const TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.w900,
@@ -320,9 +336,9 @@ class _HomeTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          const Text(
-            '쯤 예정',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+          Text(
+            trip.hasReturn ? '쯤 예정' : '알려 드려요',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
           ),
         ],
       ),

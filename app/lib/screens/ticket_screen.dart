@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import '../data/api.dart';
+import '../data/reservation_repository.dart';
 import '../models/trip.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/open_link.dart';
 
 /// 4 내 탑승권 (파란 배경)
 /// A의 make_ticket_pdf()가 완성되면 "PDF로 저장" 버튼을 붙일 자리
@@ -10,6 +13,36 @@ class TicketScreen extends StatelessWidget {
   final Trip trip;
 
   const TicketScreen({super.key, required this.trip});
+
+  /// A가 만든 탑승권 PDF·음성 파일 열기 (서버 /plans/{날짜}/tickets/{예약번호})
+  Future<void> _openFile(BuildContext context, {required bool voice}) async {
+    final repo = ReservationRepository();
+    if (!repo.isServer) {
+      showNote(context, voice ? '소리 안내는 로그인하면 들을 수 있어요.' : '탑승권 PDF는 로그인하면 볼 수 있어요.');
+      return;
+    }
+    showNote(context, voice ? '음성 안내를 만들고 있어요…' : '탑승권을 만들고 있어요…');
+    try {
+      final files = await repo.makeTicketFiles(trip);
+      if (!context.mounted) return;
+      final url = voice ? files.voiceUrl : files.ticketUrl;
+      if (url == null) {
+        showNote(context,
+            voice ? '음성 파일을 만들지 못했어요 (서버에 edge-tts 설치 필요)' : '탑승권 파일을 만들지 못했어요');
+        return;
+      }
+      await openLink(context, url);
+    } catch (e) {
+      if (!context.mounted) return;
+      showNote(
+          context,
+          e is UserMessage
+              ? e.message
+              : e is ApiException
+                  ? e.message
+                  : '서버에 연결할 수 없어요.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,14 +106,30 @@ class TicketScreen extends StatelessWidget {
           ),
         ],
       ],
-      bottom: PillButton(
-        label: '소리로 들려주세요',
-        icon: Icons.volume_up_outlined,
-        background: AppColors.night,
-        foreground: AppColors.yellow,
-        height: 64,
-        fontSize: 20,
-        onPressed: () => showNote(context, '소리 안내는 준비 중이에요.'),
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PillButton(
+            label: '탑승권 PDF 열기',
+            icon: Icons.picture_as_pdf_outlined,
+            background: Colors.white,
+            foreground: AppColors.navy,
+            height: 54,
+            fontSize: 17,
+            onPressed: () => _openFile(context, voice: false),
+          ),
+          const SizedBox(height: 10),
+          PillButton(
+            label: '소리로 들려주세요',
+            icon: Icons.volume_up_outlined,
+            background: AppColors.night,
+            foreground: AppColors.yellow,
+            height: 64,
+            fontSize: 20,
+            onPressed: () => _openFile(context, voice: true),
+          ),
+        ],
       ),
     );
   }

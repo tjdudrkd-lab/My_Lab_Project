@@ -30,6 +30,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         final List<Widget> body;
         if (snap.connectionState != ConnectionState.done) {
           body = const [CenterMessage()];
+        } else if (snap.hasError) {
+          body = [CenterMessage(text: snap.error.toString())];
         } else if ((snap.data ?? const []).isEmpty) {
           body = const [CenterMessage(text: '받은 알림이 없어요')];
         } else {
