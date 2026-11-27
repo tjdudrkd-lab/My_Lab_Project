@@ -333,21 +333,21 @@ class _ElderScreenState extends State<ElderScreen> {
                       label: '서류 찍기',
                       icon: Icons.photo_camera_outlined,
                       background: AppColors.night,
-                      height: 68,
-                      fontSize: 20,
+                      height: 84,
+                      fontSize: 23,
                       onPressed: _busy ? null : _openReadSheet,
                     ),
                   ),
                   const SizedBox(width: 10),
                   SizedBox(
-                    width: 92,
+                    width: 110,
                     child: PillButton(
-                      label: '소리 듣기',
+                      label: '소리로 듣기',
                       icon: Icons.volume_up_outlined,
                       background: AppColors.yellow,
                       foreground: AppColors.ink,
-                      height: 68,
-                      fontSize: 13,
+                      height: 84,
+                      fontSize: 16,
                       stacked: true,
                       onPressed: () => showNote(context, '소리 안내는 준비 중이에요.'),
                     ),
@@ -390,8 +390,8 @@ class _ElderScreenState extends State<ElderScreen> {
       Text(
         '${trip.givenName} 님, ${trip.dayWord}',
         style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
+          fontSize: 18,
+          fontWeight: FontWeight.w500,
           color: AppColors.sub,
         ),
       ),
@@ -399,10 +399,10 @@ class _ElderScreenState extends State<ElderScreen> {
       const Text(
         '병원 가는 날이에요',
         style: TextStyle(
-          fontSize: 28,
+          fontSize: 30,
           fontWeight: FontWeight.w900,
           color: AppColors.ink,
-          letterSpacing: -0.5,
+          letterSpacing: -1,
         ),
       ),
       if (trip.note.isNotEmpty) ...[
@@ -412,6 +412,10 @@ class _ElderScreenState extends State<ElderScreen> {
       const SizedBox(height: 24),
       if (trip.hasPickup)
         TimelineRow(
+        dotSize: 22,
+        lineWidth: 5,
+        timeFontSize: 19,
+        timeWidth: 60,
           timeLabel: formatHm(trip.pickupTime),
           dotColor: AppColors.navy,
           lineBelow: AppColors.navy,
@@ -422,6 +426,10 @@ class _ElderScreenState extends State<ElderScreen> {
         )
       else
         TimelineRow(
+        dotSize: 22,
+        lineWidth: 5,
+        timeFontSize: 19,
+        timeWidth: 60,
           timeLabel: '',
           dotColor: AppColors.navy,
           lineBelow: AppColors.navy,
@@ -431,6 +439,10 @@ class _ElderScreenState extends State<ElderScreen> {
           ),
         ),
       TimelineRow(
+        dotSize: 22,
+        lineWidth: 5,
+        timeFontSize: 19,
+        timeWidth: 60,
         timeLabel: formatHm(r.time),
         dotColor: AppColors.yellow,
         dotStyle: DotStyle.ring,
@@ -442,6 +454,10 @@ class _ElderScreenState extends State<ElderScreen> {
         ),
       ),
       TimelineRow(
+        dotSize: 22,
+        lineWidth: 5,
+        timeFontSize: 19,
+        timeWidth: 60,
         timeLabel: trip.hasReturn ? formatHm(trip.returnTime) : '진료 후',
         dotColor: AppColors.navy,
         dotStyle: DotStyle.ring,
@@ -472,6 +488,10 @@ class _ElderScreenState extends State<ElderScreen> {
               ),
       ),
       TimelineRow(
+        dotSize: 22,
+        lineWidth: 5,
+        timeFontSize: 19,
+        timeWidth: 60,
         timeLabel: formatHm(trip.homeTime),
         dotColor: AppColors.night,
         lineAbove: AppColors.navy,
@@ -486,7 +506,7 @@ class _ElderScreenState extends State<ElderScreen> {
           background: Colors.white,
           foreground: AppColors.navy,
           borderColor: AppColors.navy,
-          height: 62,
+          height: 64,
           fontSize: 19,
           onPressed: () => Navigator.push(
             context,
@@ -521,7 +541,7 @@ class _NoticeLine extends StatelessWidget {
             child: Text(
               text,
               style: const TextStyle(
-                  fontSize: 15, fontWeight: FontWeight.w700, height: 1.4),
+                  fontSize: 17, fontWeight: FontWeight.w700, height: 1.4),
             ),
           ),
         ],
@@ -540,10 +560,10 @@ class _NowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       decoration: BoxDecoration(
         color: AppColors.navy,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(26),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -557,7 +577,7 @@ class _NowCard extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              fontSize: 21,
+              fontSize: 26,
               fontWeight: FontWeight.w900,
               color: Colors.white,
               height: 1.3,
@@ -568,7 +588,7 @@ class _NowCard extends StatelessWidget {
             Text(
               sub,
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
               ),
@@ -594,13 +614,13 @@ class _StepText extends StatelessWidget {
         Text(
           title,
           style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
             color: AppColors.ink,
           ),
         ),
         const SizedBox(height: 2),
-        Text(sub, style: const TextStyle(fontSize: 14, color: AppColors.sub)),
+        Text(sub, style: const TextStyle(fontSize: 17, color: AppColors.sub)),
       ],
     );
   }

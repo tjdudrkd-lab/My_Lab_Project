@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>4 탑승권</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0B3D91; font-family: 'Noto Sans KR', sans-serif; color: #0B1F3A; display: flex; flex-direction: column; padding: 20px 20px 24px; gap: 18px; position: relative; overflow: hidden">
+  <span style="position: absolute; left: -80px; bottom: -80px; width: 300px; height: 300px; border-radius: 999px; background: #1E4FA8"></span>
+  <div style="position: relative; display: flex; align-items: center; justify-content: space-between">
+    <button aria-label="뒤로" style="cursor: pointer; border: none; background: #FFFFFF; width: 48px; height: 48px; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: #0B1F3A">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+    </button>
+    <span style="font-size: 21px; font-weight: 900; color: #FFFFFF">내 탑승권</span>
+    <span style="width: 48px"></span>
+  </div>
+
+  <div style="position: relative; background: #FFFFFF; border-radius: 28px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(0,10,40,0.25)">
+    <div style="background: #FFC800; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center">
+      <span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700">한걸음 셔틀</span><span style="font-size: 26px; font-weight: 900">1호차</span></span>
+      <span style="display: flex; flex-direction: column; align-items: flex-end"><span style="font-size: 14px; font-weight: 700">타는 분</span><span style="font-size: 22px; font-weight: 900">김순자 님</span></span>
+    </div>
+    <div style="padding: 22px; display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 16px; font-weight: 700; color: #4A5568">11월 20일 (금) 타는 시간</span>
+      <span style="font-size: 80px; font-weight: 900; letter-spacing: -4px; line-height: 1; color: #0B3D91">9:00</span>
+      <span style="font-size: 23px; font-weight: 800; padding-top: 8px">부론면 마을회관 앞</span>
+    </div>
+    <div style="position: relative; height: 24px; display: flex; align-items: center">
+      <span style="position: absolute; left: -12px; width: 24px; height: 24px; border-radius: 999px; background: #0B3D91"></span>
+      <span style="flex: 1; margin: 0 22px; border-top: 3px dotted #D5DDE8"></span>
+      <span style="position: absolute; right: -12px; width: 24px; height: 24px; border-radius: 999px; background: #0B3D91"></span>
+    </div>
+    <div style="padding: 12px 22px 22px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <span style="display: flex; flex-direction: column"><span style="font-size: 14px; color: #4A5568">병원 도착</span><span style="font-size: 20px; font-weight: 800">10:00</span></span>
+      <span style="display: flex; flex-direction: column"><span style="font-size: 14px; color: #4A5568">진료</span><span style="font-size: 20px; font-weight: 800">10:30</span></span>
+      <span style="display: flex; flex-direction: column"><span style="font-size: 14px; color: #4A5568">돌아오는 차</span><span style="font-size: 20px; font-weight: 800">13:30쯤</span></span>
+    </div>
+  </div>
+
+  <div style="position: relative; background: #FFFFFF; border-radius: 22px; padding: 16px 18px; display: flex; gap: 12px; align-items: center">
+    <span style="width: 40px; height: 40px; border-radius: 999px; background: #FFC800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 20px; font-weight: 900">!</span>
+    <span style="font-size: 18px; line-height: 1.5; font-weight: 500">전날 밤 9시부터 <b>금식</b>,<br><b>보호자</b>와 함께 오세요</span>
+  </div>
+
+  <div style="flex: 1"></div>
+
+  <button style="position: relative; cursor: pointer; border: none; background: #0B1F3A; color: #FFC800; border-radius: 28px; height: 80px; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 23px; font-weight: 900">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>
+    소리로 들려주세요
+  </button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -55,13 +55,13 @@ class TicketScreen extends StatelessWidget {
       background: AppColors.navy,
       backdrop: [
         Positioned(
-          left: -140,
+          left: -80,
           bottom: -80,
           child: Container(
-            width: 400,
-            height: 400,
+            width: 300,
+            height: 300,
             decoration: BoxDecoration(
-              color: AppColors.navySoft.withAlpha(90),
+              color: AppColors.navySoft,
               shape: BoxShape.circle,
             ),
           ),
@@ -74,12 +74,12 @@ class TicketScreen extends StatelessWidget {
           const SizedBox(height: 14),
           SoftCard(
             borderColor: null,
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
             child: Row(
               children: [
                 Container(
-                  width: 36,
-                  height: 36,
+                  width: 40,
+                  height: 40,
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(
                     color: AppColors.yellow,
@@ -87,7 +87,10 @@ class TicketScreen extends StatelessWidget {
                   ),
                   child: const Text(
                     '!',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                    style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.ink),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -95,9 +98,9 @@ class TicketScreen extends StatelessWidget {
                   child: Text(
                     notices.join(',\n'),
                     style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      height: 1.4,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      height: 1.5,
                     ),
                   ),
                 ),
@@ -125,8 +128,8 @@ class TicketScreen extends StatelessWidget {
             icon: Icons.volume_up_outlined,
             background: AppColors.night,
             foreground: AppColors.yellow,
-            height: 64,
-            fontSize: 20,
+            height: 80,
+            fontSize: 23,
             onPressed: () => _openFile(context, voice: true),
           ),
         ],
@@ -144,7 +147,7 @@ class _Ticket extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = trip.reservation;
     const small = TextStyle(
-      fontSize: 12,
+      fontSize: 14,
       fontWeight: FontWeight.w700,
       color: AppColors.ink,
     );
@@ -152,14 +155,21 @@ class _Ticket extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x40000A28),
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             color: AppColors.yellow,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -170,7 +180,7 @@ class _Ticket extends StatelessWidget {
                     Text(
                       trip.vehicleId.isEmpty ? '배정 중' : vehicleLabel(trip.vehicleId),
                       style: const TextStyle(
-                          fontSize: 24, fontWeight: FontWeight.w900),
+                          fontSize: 26, fontWeight: FontWeight.w900),
                     ),
                   ],
                 ),
@@ -182,7 +192,7 @@ class _Ticket extends StatelessWidget {
                     Text(
                       '${trip.elderName} 님',
                       style: const TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.w900),
+                          fontSize: 22, fontWeight: FontWeight.w900),
                     ),
                   ],
                 ),
@@ -190,40 +200,40 @@ class _Ticket extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   '${formatShortDate(r.date)} 타는 시간',
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.sub,
                   ),
                 ),
                 Text(
                   formatHm(trip.pickupTime),
                   style: const TextStyle(
-                    fontSize: 76,
+                    fontSize: 80,
                     fontWeight: FontWeight.w900,
                     color: AppColors.navy,
                     height: 1.1,
-                    letterSpacing: -2,
+                    letterSpacing: -4,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
                 Text(
                   trip.pickupPoint,
                   style: const TextStyle(
-                      fontSize: 19, fontWeight: FontWeight.w900),
+                      fontSize: 23, fontWeight: FontWeight.w800),
                 ),
               ],
             ),
           ),
           const _Perforation(),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            padding: const EdgeInsets.fromLTRB(22, 6, 22, 22),
             child: Row(
               children: [
                 Expanded(
@@ -308,8 +318,8 @@ class _Fact extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
             color: AppColors.sub,
           ),
         ),
@@ -317,8 +327,8 @@ class _Fact extends StatelessWidget {
         Text(
           value,
           style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w900,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
             fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
