@@ -32,6 +32,19 @@
    진료 종료 = 호출이 들어왔으면 그 시각(done_time), 아니면 예상 + 추가 검사·지연(extra_min)
    운행 종료(return_rounds 마지막) 이후에 탑승 가능하면 fallback(대체 귀가 수단 필요)
 5. 차량: 정규 vehicles대 + 예비 spare_vehicles대. 정규를 먼저 쓰고 모자랄 때만 예비
+   route_vehicles를 정하면 노선 전용 차량 (예: {"R1": 2, "R2": 1, "R3": 1} -> V1·V2는 서부만, V3는 남부만 ...).
+   이때 vehicles는 무시하고, 예비 차량(spare_vehicles)은 어느 노선이나 탈 수 있다
+7. 오는 편 묶는 방식 (return_grouping, 호출형 합승에서)
+   route  (기본) : 같은 노선 어르신끼리만 합승
+   detour        : 노선이 달라도 함께 태우되, 어르신마다 차 안 시간이 혼자 곧장 갈 때보다
+                   max_detour_min분 넘게 늘어나면 안 된다 (우회 시간 제한 합승).
+                   내려 주는 순서는 이 조건을 지키면서 가장 덜 돌아가는 순서
+6. 순환 운행 (circular = true)
+   귀가 차가 마지막 마을에 내려 준 뒤 병원으로 빈 차로 돌아가지 않고, 같은 노선의 가는 편 첫 정류장으로
+   바로 가서 오후 진료자를 태운다. 그 가는 편을 맡은 차가 귀가 운행을 먼저 하는 방식.
+   - 조건: 같은 노선, 마지막 하차 후 이동해 첫 승차 시각 전에 도착, 마을에서 기다리는 시간 <= chain_max_idle_min
+   - 가능하면 순환을 먼저 쓰고(빈 차 이동이 줄어듦), 안 되면 정규 -> 예비 순서
+   - 가는 편 승객의 탑승 시각·차량은 바뀌지 않는다
 """
 from copy import deepcopy
 
@@ -109,13 +122,16 @@ def _chunk(rows, key, window, cap):
 
 
 def _rider(r):
-    return {
+    info = {
         "reservation_id": r["reservation_id"],
         "user_id": r["user_id"],
         "appointment": r["time"],
         "need_companion": r["need_companion"],
         "note": "동행 필요" if r["need_companion"] else "",
     }
+    if r.get("name"):  # 예약에 이름이 있으면 기사 화면용으로 그대로 전달
+        info["name"] = r["name"]
+    return info
 
 
 def _by_stop(group, order_ids):
@@ -127,6 +143,32 @@ def _by_stop(group, order_ids):
 
 def _route(r):
     return STOPS[r["pickup_stop"]]["route"]
+
+
+_ORDER_CACHE = {}
+
+
+def _drop_order(hid, stops):
+    """우회 제한 합승: 모든 마을이 '혼자 곧장 갈 때 + max_detour_min분' 안에 도착하는 하차 순서 중
+    차 안 시간 합이 가장 짧은 순서. 그런 순서가 없으면 None."""
+    from itertools import permutations
+    limit = CONFIG.get("max_detour_min", 15)
+    key = (hid, frozenset(stops), limit)
+    if key not in _ORDER_CACHE:
+        best = None
+        for perm in permutations(sorted(stops)):
+            t, prev, total, ok = 0, hid, 0, True
+            for sid in perm:
+                t += get_travel_time(prev, sid) + (CONFIG["boarding_min"] if prev != hid else 0)
+                if t > get_travel_time(hid, sid) + limit:
+                    ok = False
+                    break
+                total += t
+                prev = sid
+            if ok and (best is None or (total, perm) < best):
+                best = (total, perm)
+        _ORDER_CACHE[key] = list(best[1]) if best else None
+    return _ORDER_CACHE[key]
 
 
 # ---------- 가는 편 / 오는 편 운행 만들기 ----------
@@ -160,12 +202,20 @@ def _outbound(date, hosp, route, group, seq):
     }
 
 
-def _return(date, hosp, route, group, depart, seq, pooled=False):
-    """병원에서 depart(분)에 출발해 가까운 마을부터 내려 주는 귀가 운행."""
+def _return(date, hosp, route, group, depart, seq, pooled=False, order=None):
+    """병원에서 depart(분)에 출발해 가까운 마을부터 내려 주는 귀가 운행.
+    order를 주면 그 순서로 내려 준다 (우회 제한 합승). 여러 노선이 섞이면 route는 마지막 마을의 노선."""
     hid = hosp["id"]
     depart_str = to_hhmm(depart)
-    stop_ids = sorted({r["pickup_stop"] for r in group},
-                      key=lambda s: (get_travel_time(hid, s), s))  # 가까운 곳부터 (같으면 거점 번호 순)
+    if order:
+        stop_ids = list(order)
+    else:
+        stop_ids = sorted({r["pickup_stop"] for r in group},
+                          key=lambda s: (get_travel_time(hid, s), s))  # 가까운 곳부터 (같으면 거점 번호 순)
+    routes_in = list(dict.fromkeys(STOPS[s]["route"] for s in stop_ids))
+    if len(routes_in) > 1 or route not in ROUTES:
+        route = STOPS[stop_ids[-1]]["route"]
+    route_name = ROUTES[route] if len(routes_in) == 1 else "+".join(ROUTES[r].split()[0] for r in routes_in)
 
     t, prev, times = depart, hid, []
     for sid in stop_ids:
@@ -192,7 +242,8 @@ def _return(date, hosp, route, group, depart, seq, pooled=False):
         "direction": "오는편",
         "hospital": hosp["name"],
         "route": route,
-        "route_name": ROUTES[route],
+        "route_name": route_name,
+        "mixed": len(routes_in) > 1,      # 여러 노선 마을을 함께 태운 운행 (우회 제한 합승)
         "round": depart_str,
         "pooled": pooled,                 # True = 호출형 합승, False = 고정 회차
         "depart_time": depart_str,
@@ -209,15 +260,30 @@ class _Fleet:
     """하루 동안 차량별 운행 시간표. 정규 차량을 먼저, 모자랄 때 예비 차량을 쓴다."""
 
     def __init__(self):
-        self.regular = [f"V{i}" for i in range(1, CONFIG["vehicles"] + 1)]
+        per_route = CONFIG.get("route_vehicles")        # 예: {"R1": 2, "R2": 1, "R3": 1} -> 노선 전용 차량
+        self.home = {}                                  # 차량 -> 맡은 노선 (None = 아무 노선이나)
+        if per_route:
+            self.regular, i = [], 0
+            for route, count in per_route.items():
+                for _ in range(count):
+                    i += 1
+                    self.regular.append(f"V{i}")
+                    self.home[f"V{i}"] = route
+        else:
+            self.regular = [f"V{i}" for i in range(1, CONFIG["vehicles"] + 1)]
         self.spare = [f"예비{i}" for i in range(1, CONFIG.get("spare_vehicles", 0) + 1)]
         self.busy = {v: [] for v in self.regular + self.spare}
 
     def _free(self, v, start, end):
         return all(end <= a or start >= b for a, b in self.busy[v])
 
-    def find(self, start, end):
+    def can_serve(self, v, route):
+        return self.home.get(v) in (None, route)
+
+    def find(self, start, end, route=None):
         for v in self.regular + self.spare:
+            if route is not None and not self.can_serve(v, route):
+                continue
             if self._free(v, start, end):
                 return v
         return None
@@ -229,10 +295,60 @@ class _Fleet:
         """after 이후에 어떤 차가 돌아오는 시각들 (출발을 미룰 후보)."""
         return sorted({b for v in self.busy for _, b in self.busy[v] if b > after})
 
+    # ---- 순환 운행 ----
+    outs = ()            # 이 날의 가는 편 운행 (차량 배정이 끝난 것)
+
+    def chain_option(self, trip):
+        """귀가 운행 trip을 같은 노선 가는 편 앞에 이어 붙일 수 있으면 (가는편, 차량, 마을 도착 시각, 원래 구간)."""
+        if not CONFIG.get("circular"):
+            return None
+        hid = HOSPITAL_BY_NAME[trip["hospital"]]["id"]
+        depart = trip["_busy"][0]
+        last = trip["stops"][-1]
+        drop_done = to_min(last["time"]) + CONFIG["boarding_min"]          # 마지막 하차 끝
+        for o in sorted(self.outs, key=lambda o: o["stops"][0]["time"]):
+            if o["route"] != trip["route"] or o.get("chained_from") or not o["vehicle"]:
+                continue
+            first = o["stops"][0]
+            link_arrive = drop_done + get_travel_time(last["stop"], first["stop"])
+            idle = to_min(first["time"]) - link_arrive                     # 마을에서 기다리는 시간
+            if idle < 0 or idle > CONFIG["chain_max_idle_min"]:
+                continue
+            v = o["vehicle"]
+            old = tuple(to_min(x) for x in o["vehicle_busy"])
+            others = [iv for iv in self.busy[v] if iv != old]
+            if all(link_arrive <= a or depart >= b for a, b in others):
+                saved = (get_travel_time(last["stop"], hid) + get_travel_time(hid, first["stop"])
+                         - get_travel_time(last["stop"], first["stop"]))
+                return {"out": o, "vehicle": v, "link_arrive": link_arrive, "old": old,
+                        "idle": idle, "saved": saved}
+        return None
+
+    def chain(self, trip, opt):
+        """순환 연결 확정: 귀가 운행 -> (빈 차 이동 없이) -> 가는 편."""
+        o, v = opt["out"], opt["vehicle"]
+        self.busy[v].remove(opt["old"])
+        trip["_busy"] = (trip["_busy"][0], opt["link_arrive"])
+        self.take(v, *trip["_busy"])
+        self.take(v, opt["link_arrive"], opt["old"][1])
+        o["vehicle_busy"] = [to_hhmm(opt["link_arrive"]), to_hhmm(opt["old"][1])]
+        o["chained_from"] = trip["trip_id"]
+        trip["chained_to"] = o["trip_id"]
+        trip["chain_idle_min"] = opt["idle"]          # 마을에서 다음 승객을 기다리는 시간
+        trip["chain_saved_min"] = opt["saved"]        # 줄어든 빈 차 이동 시간
+        return v
+
 
 def _assign(fleet, trip, warnings):
+    if trip["direction"] == "오는편":
+        opt = fleet.chain_option(trip)
+        if opt:
+            v = fleet.chain(trip, opt)
+            trip["vehicle"] = v
+            trip["vehicle_busy"] = [to_hhmm(x) for x in trip["_busy"]]
+            return
     start, end = trip["_busy"]
-    v = fleet.find(start, end)
+    v = fleet.find(start, end, trip["route"])
     if v:
         fleet.take(v, start, end)
     else:
@@ -272,28 +388,86 @@ def _pool_returns(date, hosp, riders, fleet, trips, warnings):
        - 아니면 새 차를 보낸다. 차가 없으면 차가 돌아올 때까지 미루고, 그 사이 준비된 사람도 함께 탄다
     """
     cap, wait = CONFIG["vehicle_capacity"], CONFIG["max_wait_min"]
+    detour = CONFIG.get("return_grouping", "route") == "detour"
+    hid = hosp["id"]
+    qkey = (lambda r: "ALL") if detour else _route         # 우회 제한 합승은 노선 구분 없이 한 줄로 대기
     queues = {}
     for r in sorted(riders, key=lambda r: (ready_min(r), r["reservation_id"])):
-        queues.setdefault(_route(r), []).append(r)
+        queues.setdefault(qkey(r), []).append(r)
     seq = {}
+
+    def compatible(cands, start=()):
+        """우회 제한을 지키며 함께 탈 수 있는 사람만 앞에서부터 골라 담는다."""
+        group = list(start)
+        for r in cands:
+            if len(group) >= cap:
+                break
+            if r in group:
+                continue
+            if _drop_order(hid, {g["pickup_stop"] for g in group} | {r["pickup_stop"]}) is not None:
+                group.append(r)
+        return group
+
+    def order_of(group):
+        return _drop_order(hid, {r["pickup_stop"] for r in group}) if detour else None
 
     def build(route, group, depart):
         seq[route] = seq.get(route, 0) + 1
-        return _return(date, hosp, route, group, depart, seq[route], pooled=True)
+        return _return(date, hosp, route, group, depart, seq[route], pooled=True, order=order_of(group))
 
     def book(trip, v, group, planned):
-        fleet.take(v, *trip["_busy"])
+        if isinstance(v, dict):                    # 순환 연결
+            v = fleet.chain(trip, v)
+        else:
+            fleet.take(v, *trip["_busy"])
         trip["vehicle"] = v
         trip["vehicle_busy"] = [to_hhmm(x) for x in trip["_busy"]]
-        trip["delay_min"] = to_min(trip["depart_time"]) - planned     # 차가 없어서 늦어진 시간
+        trip["delay_min"] = to_min(trip["depart_time"]) - planned     # +: 차가 없어 늦어짐, -: 순환 연결로 일찍 출발
         trip["_riders"] = list(group)
 
+    def members(route, depart):
+        ready = [r for r in queues[route] if ready_min(r) <= depart]
+        return compatible(ready) if detour else ready[:cap]
+
+    def chain_times(route, group, ref):
+        """순환 연결이 되는 출발 시각 후보. 같은 노선 가는 편마다
+        가장 늦게(마을 대기 0분) / 가장 일찍(마을 대기 최대) 출발할 수 있는 시각 두 개."""
+        if not CONFIG.get("circular"):
+            return []
+        g = group if group is not None else members(route, ref)
+        if not g:
+            return []
+        probe = _return(date, hosp, route, g, ref, 0, pooled=True)
+        dur = to_min(probe["stops"][-1]["time"]) + CONFIG["boarding_min"] - ref
+        out = []
+        for o in fleet.outs:
+            if o["route"] == route and not o.get("chained_from"):
+                first = o["stops"][0]
+                latest = to_min(first["time"]) - dur - get_travel_time(probe["stops"][-1]["stop"], first["stop"])
+                out += [latest, latest - CONFIG["chain_max_idle_min"]]
+        return out
+
     def place(route, group, planned):
-        """planned 이후 가장 이른, 차가 있는 시각에 출발. 기다리는 동안 준비된 사람도 태운다."""
-        for depart in [planned] + fleet.next_free_times(planned):
-            g = group if group is not None else [r for r in queues[route] if ready_min(r) <= depart][:cap]
+        """출발 시각과 차량 정하기.
+        1) (자연 그룹만) 최대 대기 전이라도 순환 연결되는 차가 있으면 일찍 출발
+        2) 계획 시각에 순환 연결 -> 빈 차
+        3) 차가 없으면 차가 돌아오거나 순환 연결이 되는 시각까지 미룸 (그 사이 준비된 사람도 함께)"""
+        if group is None:
+            head = ready_min(queues[route][0])
+            # 순환이 되는 범위에서 가장 늦게 출발해야 더 많이 합승 -> 늦은 시각부터 확인
+            for depart in sorted({t for t in chain_times(route, None, planned) if head <= t < planned},
+                                 reverse=True):
+                trip = build(route, members(route, depart), depart)
+                opt = fleet.chain_option(trip)
+                if opt:
+                    return trip, opt, members(route, depart)
+                seq[route] -= 1
+        later = sorted({t for t in fleet.next_free_times(planned) + chain_times(route, group, planned)
+                        if t > planned})
+        for depart in [planned] + later:
+            g = group if group is not None else members(route, depart)
             trip = build(route, g, depart)
-            v = fleet.find(*trip["_busy"])
+            v = fleet.chain_option(trip) or fleet.find(*trip["_busy"], trip["route"])   # 순환 먼저, 안 되면 빈 차
             if v:
                 return trip, v, g
             seq[route] -= 1
@@ -304,16 +478,19 @@ def _pool_returns(date, hosp, riders, fleet, trips, warnings):
     groups = {}
     for r in riders:
         if r.get("promised"):
-            groups.setdefault((to_min(r["promised"]), _route(r)), []).append(r)
+            groups.setdefault((to_min(r["promised"]), qkey(r)), []).append(r)
     for (p, route), fixed in sorted(groups.items()):
         fixed = sorted(fixed, key=lambda r: r["reservation_id"])
-        trip, v, g = place(route, fixed, p)
-        if to_min(trip["depart_time"]) != p:
-            warnings.append(f"약속한 출발 {to_hhmm(p)}을 지킬 차량이 없어 {trip['depart_time']}에 출발: {trip['trip_id']}")
-        book(trip, v, g, p)
-        promised_trips.setdefault(route, []).append(trip)
-        for r in g:
-            queues[route].remove(r)
+        while fixed:
+            part = compatible(fixed) if detour else fixed        # 우회 조건이 안 맞으면 차를 나눔
+            trip, v, g = place(route, part, p)
+            if to_min(trip["depart_time"]) != p:
+                warnings.append(f"약속한 출발 {to_hhmm(p)}을 지킬 차량이 없어 {trip['depart_time']}에 출발: {trip['trip_id']}")
+            book(trip, v, g, p)
+            promised_trips.setdefault(route, []).append(trip)
+            for r in g:
+                queues[route].remove(r)
+                fixed.remove(r)
 
     def planned_depart(q):
         """대기열 첫 사람 기준: 최대 대기가 끝나는 시각, 또는 정원이 차는 시각 중 빠른 쪽."""
@@ -328,14 +505,17 @@ def _pool_returns(date, hosp, riders, fleet, trips, warnings):
         for t in sorted(promised_trips.get(route, []), key=lambda t: t["depart_time"]):
             p = to_min(t["depart_time"])
             room = cap - len(t["_riders"])
-            if not (head <= p <= limit) or room <= 0:
+            if not (head <= p <= limit) or room <= 0 or t.get("chained_to"):   # 순환 연결된 차는 그대로
                 continue
-            extra = [r for r in q if ready_min(r) <= p][:room]
+            cands = [r for r in q if ready_min(r) <= p]
+            extra = compatible(cands, t["_riders"])[len(t["_riders"]):] if detour else cands[:room]
+            if not extra:
+                continue
             v = t["vehicle"]
             old = (to_min(t["vehicle_busy"][0]), to_min(t["vehicle_busy"][1]))
             fleet.busy[v].remove(old)
-            merged = _return(date, hosp, route, t["_riders"] + extra, p,
-                             int(t["trip_id"].rsplit("_", 1)[1]), pooled=True)
+            merged = _return(date, hosp, t["route"], t["_riders"] + extra, p,
+                             int(t["trip_id"].rsplit("_", 1)[1]), pooled=True, order=order_of(t["_riders"] + extra))
             if fleet._free(v, *merged["_busy"]):
                 fleet.take(v, *merged["_busy"])
                 merged.update(vehicle=v, vehicle_busy=[to_hhmm(x) for x in merged["_busy"]],
@@ -426,6 +606,7 @@ def _build(reservations, cancelled):
                 outs.append(_outbound(date, hosp, route, g, i))
         for t in sorted(outs, key=lambda t: t["_busy"][0]):
             _assign(fleet, t, warnings)
+        fleet.outs = outs
         trips += outs
 
         # 2) 오는 편 (동적)
@@ -477,8 +658,10 @@ def _build(reservations, cancelled):
         "avg_riders_per_return": round(len(riders_out) / len(rets), 1) if rets else 0,   # 합승 인원
         "vehicles_used": len({t["vehicle"] for t in trips if t["vehicle"]}),
         "spare_trips": sum(1 for t in trips if t["vehicle"] and t["vehicle"].startswith("예비")),
+        "circular_links": sum(1 for t in rets if t.get("chained_to")),                    # 순환 연결 횟수
+        "deadhead_saved_min": sum(t.get("chain_saved_min", 0) for t in rets),             # 줄어든 빈 차 이동(분)
         "vehicle_shortage": sum(t["vehicle"] is None for t in trips),
-        "delayed_departures": sum(1 for t in rets if t.get("delay_min")),
+        "delayed_departures": sum(1 for t in rets if t.get("delay_min", 0) > 0),
         "vehicles_needed": _vehicles_needed([t for t in trips if t["vehicle"]]),
         "return_wait_avg_min": round(sum(waits) / len(waits), 1) if waits else 0,   # 진료 끝 ~ 출발
         "return_wait_max_min": max(waits) if waits else 0,
@@ -519,15 +702,22 @@ def diff_plans(old_plan: dict, new_plan: dict) -> list[dict]:
     """두 계획을 비교해 어르신·보호자에게 다시 안내해야 할 승객 목록을 돌려준다.
 
     - 차량 번호만 바뀐 경우는 넣지 않는다 (어르신이 할 일이 같음, 기사 운행표에서만 갱신)
+    - 귀가편은 병원 출발 시각이 바뀔 때만 (집 도착은 '쯤'으로 안내하는 예상값)
     - 호출형 합승의 귀가편은 '진료 끝' 호출 전에는 안내하지 않은 내부 예상값이므로 넣지 않는다
       (이미 호출해서 출발 시각을 안내받은 사람만 넣음)
     """
     a, b = _rider_index(old_plan), _rider_index(new_plan)
-    when = lambda x: (x["round"], x["stop_time"]) if x else None
+
+    def when(x, direction):
+        """어르신이 지켜야 할 시각: 가는 편은 마을에서 타는 시각, 귀가편은 병원 출발 시각.
+        (귀가편 집 도착 시각은 '쯤'으로 안내하는 예상값이라 바뀌어도 다시 안내하지 않음)"""
+        if not x:
+            return None
+        return x["stop_time"] if direction == "가는편" else x["round"]
     notified = lambda x: bool(x and x["notified"])
     changes = []
     for key in sorted(set(a) | set(b)):
-        if when(a.get(key)) != when(b.get(key)) and (notified(a.get(key)) or notified(b.get(key))):
+        if when(a.get(key), key[1]) != when(b.get(key), key[1]) and (notified(a.get(key)) or notified(b.get(key))):
             changes.append({"reservation_id": key[0], "direction": key[1],
                             "before": a.get(key), "after": b.get(key)})
     return changes

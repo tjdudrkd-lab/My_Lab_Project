@@ -1,6 +1,6 @@
 """운행 효율 시뮬레이션: 귀가 방식 비교 (고정 회차 vs 호출형 합승).
 
-같은 가짜 예약(30명)을 여러 방식으로 돌려 비교한다. 데이터 한 세트로는 우연일 수 있으니
+같은 가짜 예약(하루 36명)을 여러 방식으로 돌려 비교한다. 데이터 한 세트로는 우연일 수 있으니
 seed를 바꿔 가며 20세트를 만들어 평균을 낸다.
 
 실제 진료는 예상대로 끝나지 않으므로, 실제 종료 시각 = 예상 + 오차(-20분 ~ +60분, 5분 단위)로 두고
@@ -9,6 +9,7 @@ seed를 바꿔 가며 20세트를 만들어 평균을 낸다.
 
   고정 회차   : 병원에서 2시간 간격(10·12·14·16·18·20시) 정해진 시각에 출발
   호출형 N분  : 같은 노선 첫 호출(약 받은 뒤) 후 최대 N분 안에 모인 사람끼리 출발, 정원이 차면 즉시
+  + 순환      : 귀가 차가 마을에 내려 준 뒤 빈 차로 병원에 가지 않고 같은 노선 오후 진료자를 태워 옴
 
 차량: 정규 3대 + 예비 1대 (config.json). 차가 없으면 출발이 늦어짐.
 
@@ -26,16 +27,18 @@ import csv
 import random
 from pathlib import Path
 
-from fake_data import make_fake_reservations
+from fake_data import DAILY_RESERVATIONS, make_fake_reservations
 from planner import expected_done, make_plan, to_hhmm
 from travel import CONFIG
 
 SCENARIOS = [
-    ("고정 회차(2시간)", {"return_mode": "fixed"}),
-    ("호출형 15분", {"return_mode": "call", "max_wait_min": 15}),
-    ("호출형 30분", {"return_mode": "call", "max_wait_min": 30}),
-    ("호출형 45분", {"return_mode": "call", "max_wait_min": 45}),
-    ("호출형 60분", {"return_mode": "call", "max_wait_min": 60}),
+    ("고정 회차(2시간)", {"return_mode": "fixed", "circular": False}),
+    ("호출형 30분", {"return_mode": "call", "max_wait_min": 30, "circular": False}),
+    ("호출형 30분 + 순환", {"return_mode": "call", "max_wait_min": 30, "circular": True}),
+    ("호출형 45분", {"return_mode": "call", "max_wait_min": 45, "circular": False}),
+    ("호출형 45분 + 순환", {"return_mode": "call", "max_wait_min": 45, "circular": True}),
+    ("호출형 30분 + 순환, 예비 없음", {"return_mode": "call", "max_wait_min": 30, "circular": True,
+                                    "spare_vehicles": 0}),
 ]
 SEEDS = range(1, 21)
 NOISE = (-20, 60)   # 실제 종료 = 예상 + 이 범위의 오차(분)
@@ -54,10 +57,11 @@ def run_once(name, overrides, seed):
     old = {k: CONFIG.get(k) for k in overrides}
     CONFIG.update(overrides)
     try:
-        s = make_plan(with_actual_times(make_fake_reservations(30, seed=seed), seed))["summary"]
+        s = make_plan(with_actual_times(make_fake_reservations(seed=seed), seed))["summary"]
     finally:
         CONFIG.update(old)
     vehicles = CONFIG["vehicles"] + (1 if s["spare_trips"] else 0)
+    links, saved = s["circular_links"], s["deadhead_saved_min"]
     return {
         "scenario": name, "seed": seed,
         "idle_avg": s["idle_wait_avg_min"], "idle_max": s["idle_wait_max_min"],
@@ -66,6 +70,7 @@ def run_once(name, overrides, seed):
         "spare": s["spare_trips"], "delayed": s["delayed_departures"],
         "shortage": s["vehicle_shortage"],
         "per_vehicle": round(s["planned"] / vehicles, 1),
+        "links": links, "saved": saved,
     }
 
 
@@ -90,10 +95,12 @@ if __name__ == "__main__":
             "예비 차량 사용(회)": mean([r["spare"] for r in rows]),
             "차 없어 늦은 출발(회)": mean([r["delayed"] for r in rows]),
             "차량 부족(회)": mean([r["shortage"] for r in rows]),
+            "순환 연결(회)": mean([r["links"] for r in rows]),
+            "줄어든 빈 차 이동(분)": mean([r["saved"] for r in rows]),
             "1대당 이송(명)": mean([r["per_vehicle"] for r in rows]),
         })
 
-    print(f"\n가짜 예약 30명 x 데이터 {len(SEEDS)}세트, 원주세브란스 1곳, 노선 3개,"
+    print(f"\n가짜 예약 {DAILY_RESERVATIONS}명 x 데이터 {len(SEEDS)}세트, 원주세브란스 1곳, 노선 3개,"
           f" 차량 {CONFIG['vehicles']}+예비 {CONFIG.get('spare_vehicles', 0)}대,"
           f" 실제 종료 = 예상 {NOISE[0]}~+{NOISE[1]}분\n")
     for row in table:
