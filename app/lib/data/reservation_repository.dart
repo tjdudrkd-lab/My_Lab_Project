@@ -168,35 +168,129 @@ class ReservationRepository {
 
   // ── 기사·운영자 ──────────────────────────────────────
 
-  /// 예약 목록. 나중에: Firestore reservations 컬렉션 읽기
+  /// 화면에 처음 띄울 운행 날짜: 다가오는 예약 날짜 (없으면 가장 최근)
+  Future<String> pickServiceDate() async {
+    if (!isServer) return fakePlanJson['date'] as String;
+    final r = _pickUpcoming(await _serverReservations());
+    return r?.date ?? ymd(DateTime.now());
+  }
+
+  /// 기사 본인 차량 (가입 때 고른 차. 없으면 V1)
+  String get myVehicleId =>
+      isServer ? (Session.user?['vehicle'] as String? ?? 'V1') : 'V1';
+
+  /// 운행 계획에 없는 이름 채우기: 기사용 안내문("07:38 부론면 … 김말순 → …")에서 이름을 읽음.
+  /// D가 운행 계획에 이름을 넣어 주면 이 함수는 지워도 됨.
+  Future<Map<String, String>> _riderNames(String date) async {
+    final names = <String, String>{};
+    final uid = Session.uid;
+    if (uid != null && Session.name.isNotEmpty) names[uid] = Session.name;
+    try {
+      final list = await Api.get('/notifications',
+          query: {'date': date, 'target': 'driver'}) as List;
+      for (final e in list) {
+        final n = Map<String, dynamic>.from(e as Map);
+        final who = n['target_user_id'] as String? ?? '';
+        final name = _nameFromDriverGuide(n['message'] as String? ?? '');
+        if (who.isNotEmpty && name != null) names[who] = name;
+      }
+    } catch (_) {
+      // 안내문이 아직 없어도 운행표는 보여줌 (이름 대신 "승객 ○○○○")
+    }
+    return names;
+  }
+
+  String? _nameFromDriverGuide(String message) {
+    final head = message.split('→').first.trim().split(RegExp(r'\s+'));
+    if (head.length < 2) return null;
+    final name = head.last.replaceAll(RegExp(r'\(.*\)'), '');
+    return RegExp(r'^[가-힣]{2,4}$').hasMatch(name) ? name : null;
+  }
+
+  /// 날짜별 운행 계획. 서버에 아직 없으면 null
+  Future<Plan?> getPlan(String date) async {
+    if (!isServer) return Plan.fromJson(fakePlanJson, names: fakeUserNames);
+    final json = await _serverPlanJson(date);
+    if (json == null) return null;
+    return Plan.fromJson(json, names: await _riderNames(date));
+  }
+
+  /// 운영자: 그날 예약으로 운행 계획 만들기 (B make_plan) → 승인 대기
+  Future<Plan> createPlan(String date) async {
+    if (!isServer) return Plan.fromJson(fakePlanJson, names: fakeUserNames);
+    final json = Map<String, dynamic>.from(await Api.post('/plans/$date') as Map);
+    return Plan.fromJson(json, names: await _riderNames(date));
+  }
+
+  /// 운영자: AI 운영 매니저에게 한 줄로 부탁 ("내일 운행 계획 만들어줘") → 승인 대기
+  /// 돌려주는 값: {date, status, summary, warnings, agent_message ...}
+  Future<Map<String, dynamic>> askManager(String request) async {
+    if (!isServer) {
+      throw const UserMessage('AI 운영 매니저는 로그인해서 서버에 연결하면 쓸 수 있어요.');
+    }
+    return Map<String, dynamic>.from(
+        await Api.post('/manager', {'request': request}) as Map);
+  }
+
+  /// 운영자: 승인. AI 매니저 계획은 매니저 승인(안내문 발송까지),
+  /// 직접 만든 계획은 승인 후 안내 문구 만들기
+  Future<void> approvePlan(Plan plan) async {
+    if (!isServer) {
+      await Future.delayed(const Duration(milliseconds: 600));
+      return;
+    }
+    final op = Uri.encodeQueryComponent(Session.uid ?? 'operator');
+    if (plan.byManager) {
+      await Api.post('/manager/${plan.date}/approve?operator_id=$op');
+    } else {
+      await Api.post('/plans/${plan.date}/approve?operator_id=$op');
+      await Api.post('/plans/${plan.date}/guides');
+    }
+  }
+
+  /// 운영자: AI 매니저 계획 반려
+  Future<void> rejectPlan(Plan plan, String reason) async {
+    if (!isServer) return;
+    final op = Uri.encodeQueryComponent(Session.uid ?? 'operator');
+    final why = Uri.encodeQueryComponent(reason);
+    await Api.post('/manager/${plan.date}/reject?reason=$why&operator_id=$op');
+  }
+
+  /// 예약 목록
   Future<List<Reservation>> getReservations() async {
+    if (isServer) return _serverReservations();
     return fakeReservationJson.map(Reservation.fromJson).toList();
   }
 
-  /// 날짜별 운행 계획. 나중에: Firestore plans 컬렉션에서 해당 날짜 문서 읽기
-  Future<Plan> getPlan(String date) async {
-    return Plan.fromJson(fakePlanJson);
-  }
-
-  /// 신뢰도가 낮아 "확인 필요"인 예약들
-  /// 나중에: Firestore reservations에서 status == "확인 필요"인 것만 읽기
+  /// 운영자: '확인 필요' 예약들
   Future<List<Reservation>> getCheckReservations() async {
+    if (isServer) return _serverReservations(status: '확인 필요');
     final all = await getReservations();
     return all.where((r) => r.needsCheck).toList();
   }
 
-  /// 운행 계획 승인. 나중에: plans 문서의 status를 approved로 바꾸고 알림 발송
-  Future<void> approvePlan(String date) async {
-    await Future.delayed(const Duration(milliseconds: 600));
+  /// 운영자: 확인 필요 예약을 확정
+  Future<void> confirmReservation(Reservation reservation) =>
+      _setStatus(reservation, '확정');
+
+  /// 운영자: 확인 필요 예약을 취소
+  Future<void> cancelReservation(Reservation reservation) =>
+      _setStatus(reservation, '취소');
+
+  Future<void> _setStatus(Reservation r, String status) async {
+    if (!isServer || r.id.isEmpty) {
+      await Future.delayed(const Duration(milliseconds: 400));
+      return;
+    }
+    await Api.post('/reservations/${r.id}/status',
+        {'status': status, 'operator_id': Session.uid ?? 'operator'});
   }
 
-  /// 사람이 고친 예약 저장. 나중에: D 백엔드로 고친 내용 보내기 (reservations 문서 갱신)
+  /// 운영자: 고친 예약 저장. 서버에 수정 주소가 아직 없음 (D에 요청)
   Future<void> updateReservation(Reservation reservation) async {
-    await Future.delayed(const Duration(milliseconds: 400));
-  }
-
-  /// 확인 필요 예약을 확정. 나중에: reservations 문서 status 변경
-  Future<void> confirmReservation(Reservation reservation) async {
+    if (isServer) {
+      throw const UserMessage('예약 내용 수정은 서버 주소가 생기면 연결돼요. 지금은 확정·취소만 할 수 있어요.');
+    }
     await Future.delayed(const Duration(milliseconds: 400));
   }
 }
