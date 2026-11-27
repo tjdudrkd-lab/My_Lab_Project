@@ -155,103 +155,156 @@ const List<Map<String, dynamic>> fakeNotificationJson = [
 ];
 
 // ── 운행 계획 (기사·운영자 화면용) ─────────────────────────────
-// 임시 모양: B의 make_plan() 실제 출력(trips)에 맞춰 바꿀 예정. 거점·차량 이름은 B 기준.
-// V1: 서부(부론·문막·흥업) 오전, V2: 남부(신림·귀래) 오후, V3: 북부(소초·호저) 오전
-const Map<String, dynamic> fakePlanJson = {
+// B의 make_plan() 결과와 같은 모양 (trips: 가는편/오는편 운행 목록). 서버 데이터도 같은 코드로 읽음.
+// 운행 계획에는 이름이 없어서 user_id → 이름을 따로 둠.
+const Map<String, String> fakeUserNames = {
+  'u101': '김순자',
+  'u102': '이말순',
+  'u103': '최영수',
+  'u104': '정옥희',
+  'u105': '박영자',
+  'u106': '정만수',
+  'u107': '한상철',
+  'u108': '오복례',
+  'u109': '윤기남',
+};
+
+Map<String, dynamic> _rider(String rid, String uid, String appt,
+        {bool companion = false, String note = '', bool? confirmed}) =>
+    {
+      'reservation_id': rid,
+      'user_id': uid,
+      'appointment': appt,
+      'need_companion': companion,
+      'note': note,
+      if (confirmed != null) 'confirmed': confirmed,
+    };
+
+final Map<String, dynamic> fakePlanJson = {
   'date': '2026-11-20',
-  'status': 'pending', // pending(승인 전) / approved(승인됨)
-  'vehicles': [
+  'status': '승인 대기',
+  'trips': [
     {
-      'id': 'V1',
-      'hospital': serviceHospital,
-      'depart_time': '09:00',
-      'arrive_time': '10:00',
-      'stops': [
-        {
-          'order': 1,
-          'pickup_point': '부론면 행정복지센터 앞',
-          'pickup_time': '09:00',
-          'passengers': [
-            {'name': '김순자', 'appointment_time': '10:30', 'need_companion': true, 'note': '동행 필요 · 귀가 시 보호자 대기'},
-            {'name': '이말순', 'appointment_time': '11:00', 'need_companion': false, 'note': ''},
-          ],
-        },
-        {
-          'order': 2,
-          'pickup_point': '문막읍 행정복지센터 앞',
-          'pickup_time': '09:20',
-          'passengers': [
-            {'name': '최영수', 'appointment_time': '10:30', 'need_companion': false, 'note': '지팡이 사용 · 승하차 도움'},
-            {'name': '정옥희', 'appointment_time': '11:30', 'need_companion': false, 'note': ''},
-          ],
-        },
-        {
-          'order': 3,
-          'pickup_point': '흥업면 행정복지센터 앞',
-          'pickup_time': '09:40',
-          'passengers': [
-            {'name': '한상철', 'appointment_time': '11:30', 'need_companion': false, 'note': ''},
-          ],
-        },
-      ],
-      'return_trips': [
-        {'round': 1, 'depart_time': '13:30', 'passengers': ['김순자', '최영수', '이말순']},
-        {'round': 2, 'depart_time': '14:30', 'passengers': ['정옥희', '한상철']},
-      ],
-    },
-    {
-      'id': 'V2',
-      'hospital': serviceHospital,
-      'depart_time': '12:40',
-      'arrive_time': '13:30',
-      'stops': [
-        {
-          'order': 1,
-          'pickup_point': '신림면 행정복지센터 앞',
-          'pickup_time': '12:40',
-          'passengers': [
-            {'name': '오복례', 'appointment_time': '14:00', 'need_companion': false, 'note': ''},
-          ],
-        },
-        {
-          'order': 2,
-          'pickup_point': '귀래면 행정복지센터 앞',
-          'pickup_time': '13:00',
-          'passengers': [
-            {'name': '윤기남', 'appointment_time': '14:00', 'need_companion': true, 'note': '동행 필요'},
-          ],
-        },
-      ],
-      'return_trips': [
-        {'round': 1, 'depart_time': '15:40', 'passengers': ['오복례', '윤기남']},
-      ],
-    },
-    {
-      'id': 'V3',
-      'hospital': serviceHospital,
+      'trip_id': '2026-11-20_R3_out_1',
+      'direction': '가는편',
+      'route_name': '북부 (소초·호저)',
+      'vehicle': 'V3',
       'depart_time': '08:40',
       'arrive_time': '09:30',
       'stops': [
-        {
-          'order': 1,
-          'pickup_point': '소초면 행정복지센터 앞',
-          'pickup_time': '08:40',
-          'passengers': [
-            {'name': '박영자', 'appointment_time': '10:00', 'need_companion': false, 'note': ''},
-          ],
-        },
-        {
-          'order': 2,
-          'pickup_point': '호저면 행정복지센터 앞',
-          'pickup_time': '09:00',
-          'passengers': [
-            {'name': '정만수', 'appointment_time': '10:00', 'need_companion': true, 'note': '수면내시경 · 귀가 시 거동 주의'},
-          ],
-        },
+        {'stop': 'S5', 'stop_name': '소초면 행정복지센터 앞', 'time': '08:40', 'riders': [
+          _rider('f105', 'u105', '10:00'),
+        ]},
+        {'stop': 'S6', 'stop_name': '호저면 행정복지센터 앞', 'time': '09:00', 'riders': [
+          _rider('f106', 'u106', '10:00', companion: true, note: '동행 필요, 수면·마취 후 귀가(거동 주의)'),
+        ]},
       ],
-      'return_trips': [
-        {'round': 1, 'depart_time': '12:20', 'passengers': ['박영자', '정만수']},
+    },
+    {
+      'trip_id': '2026-11-20_R1_out_1',
+      'direction': '가는편',
+      'route_name': '서부 (부론·문막·흥업)',
+      'vehicle': 'V1',
+      'depart_time': '09:00',
+      'arrive_time': '10:00',
+      'stops': [
+        {'stop': 'S2', 'stop_name': '부론면 행정복지센터 앞', 'time': '09:00', 'riders': [
+          _rider('f101', 'u101', '10:30', companion: true, note: '동행 필요, 귀가 시 보호자 대기'),
+          _rider('f102', 'u102', '11:00'),
+        ]},
+        {'stop': 'S1', 'stop_name': '문막읍 행정복지센터 앞', 'time': '09:20', 'riders': [
+          _rider('f103', 'u103', '10:30', note: '지팡이 사용, 승하차 도움'),
+          _rider('f104', 'u104', '11:30'),
+        ]},
+        {'stop': 'S7', 'stop_name': '흥업면 행정복지센터 앞', 'time': '09:40', 'riders': [
+          _rider('f107', 'u107', '11:30'),
+        ]},
+      ],
+    },
+    {
+      'trip_id': '2026-11-20_R3_ret_1220',
+      'direction': '오는편',
+      'route_name': '북부 (소초·호저)',
+      'vehicle': 'V3',
+      'depart_time': '12:20',
+      'arrive_time': '13:00',
+      'stops': [
+        {'stop': 'S6', 'stop_name': '호저면 행정복지센터 앞', 'time': '12:45', 'riders': [
+          _rider('f106', 'u106', '10:00', companion: true, note: '동행 필요', confirmed: true),
+        ]},
+        {'stop': 'S5', 'stop_name': '소초면 행정복지센터 앞', 'time': '13:00', 'riders': [
+          _rider('f105', 'u105', '10:00', confirmed: true),
+        ]},
+      ],
+    },
+    {
+      'trip_id': '2026-11-20_R2_out_1',
+      'direction': '가는편',
+      'route_name': '남부 (신림·귀래)',
+      'vehicle': 'V2',
+      'depart_time': '12:40',
+      'arrive_time': '13:30',
+      'stops': [
+        {'stop': 'S4', 'stop_name': '신림면 행정복지센터 앞', 'time': '12:40', 'riders': [
+          _rider('f108', 'u108', '14:00'),
+        ]},
+        {'stop': 'S3', 'stop_name': '귀래면 행정복지센터 앞', 'time': '13:00', 'riders': [
+          _rider('f109', 'u109', '14:00', companion: true, note: '동행 필요'),
+        ]},
+      ],
+    },
+    {
+      'trip_id': '2026-11-20_R1_ret_1330',
+      'direction': '오는편',
+      'route_name': '서부 (부론·문막·흥업)',
+      'vehicle': 'V1',
+      'depart_time': '13:30',
+      'arrive_time': '14:30',
+      'stops': [
+        {'stop': 'S1', 'stop_name': '문막읍 행정복지센터 앞', 'time': '14:00', 'riders': [
+          _rider('f103', 'u103', '10:30', confirmed: true),
+        ]},
+        {'stop': 'S2', 'stop_name': '부론면 행정복지센터 앞', 'time': '14:30', 'riders': [
+          _rider('f101', 'u101', '10:30', companion: true, note: '귀가 시 보호자 대기', confirmed: true),
+          _rider('f102', 'u102', '11:00', confirmed: false),
+        ]},
+      ],
+    },
+    {
+      'trip_id': '2026-11-20_R1_ret_1430',
+      'direction': '오는편',
+      'route_name': '서부 (부론·문막·흥업)',
+      'vehicle': '예비1',
+      'depart_time': '14:30',
+      'arrive_time': '15:10',
+      'stops': [
+        {'stop': 'S7', 'stop_name': '흥업면 행정복지센터 앞', 'time': '14:45', 'riders': [
+          _rider('f107', 'u107', '11:30', confirmed: false),
+        ]},
+        {'stop': 'S1', 'stop_name': '문막읍 행정복지센터 앞', 'time': '15:10', 'riders': [
+          _rider('f104', 'u104', '11:30', confirmed: false),
+        ]},
+      ],
+    },
+    {
+      'trip_id': '2026-11-20_R2_ret_1540',
+      'direction': '오는편',
+      'route_name': '남부 (신림·귀래)',
+      'vehicle': 'V2',
+      'depart_time': '15:40',
+      'arrive_time': '16:40',
+      'stops': [
+        {'stop': 'S4', 'stop_name': '신림면 행정복지센터 앞', 'time': '16:10', 'riders': [
+          _rider('f108', 'u108', '14:00', confirmed: false),
+        ]},
+        {'stop': 'S3', 'stop_name': '귀래면 행정복지센터 앞', 'time': '16:40', 'riders': [
+          _rider('f109', 'u109', '14:00', companion: true, note: '동행 필요', confirmed: false),
+        ]},
       ],
     },
   ],
+  'excluded': [
+    {'reservation_id': 'r029', 'reason': '확인 필요'},
+  ],
+  'warnings': <String>[],
 };
