@@ -22,8 +22,9 @@ class _DriverScreenState extends State<DriverScreen> {
   late Future<Plan?> _plan;
   String _date = '';
 
-  // 탑승 확인 (내 차만). "운행id|예약번호". 나중에: 서버 trip_logs에 저장 + 보호자 알림
+  // 탑승 확인 (내 차만). "운행id|예약번호". 서버: trip_logs에 저장 + 보호자 탑승 알림
   final Set<String> _boarded = {};
+  final Set<String> _saving = {}; // 서버에 보내는 중인 승객 (연속 누름 방지)
 
   @override
   void initState() {
@@ -33,13 +34,37 @@ class _DriverScreenState extends State<DriverScreen> {
 
   Future<Plan?> _load() async {
     _date = await _repo.pickServiceDate();
-    return _repo.getPlan(_date);
+    final plan = await _repo.getPlan(_date);
+    if (plan != null) {
+      try {
+        _boarded.addAll(await _repo.getBoarded(_date));
+      } catch (_) {
+        // 기록을 못 불러와도 운행표는 보여줌
+      }
+    }
+    return plan;
   }
 
-  void _toggle(String key) {
+  /// 누르면 바로 표시하고 서버에 저장. 실패하면 되돌리고 알려 줌
+  Future<void> _toggle(String key) async {
+    if (_saving.contains(key)) return;
+    final on = !_boarded.contains(key);
+    final parts = key.split('|');
     setState(() {
-      if (!_boarded.remove(key)) _boarded.add(key);
+      on ? _boarded.add(key) : _boarded.remove(key);
+      _saving.add(key);
     });
+    try {
+      await _repo.setBoarded(_date, parts[0], parts[1], on);
+    } catch (e) {
+      if (mounted) {
+        setState(() => on ? _boarded.remove(key) : _boarded.add(key));
+        showNote(context,
+            e is ApiException ? e.message : '탑승 확인을 저장하지 못했어요. 다시 눌러 주세요.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving.remove(key));
+    }
   }
 
   @override

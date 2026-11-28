@@ -69,12 +69,24 @@ class ReservationRepository {
   }
 
   /// 한 어르신의 다가오는 일정 (예약 + 운행 계획)
-  Future<Trip?> _serverTripOf(String userId, String name, {String relation = ''}) async {
+  /// drivers: 차량별 기사 연락처 (GET /drivers). 보호자 화면 "기사님께 전화"용
+  Future<Trip?> _serverTripOf(String userId, String name,
+      {String relation = '', Map<String, dynamic> drivers = const {}}) async {
     final mine = (await _serverReservations()).where((r) => r.userId == userId).toList();
     final r = _pickUpcoming(mine);
     if (r == null) return null;
     final plan = await _serverPlanJson(r.date);
-    return tripFromPlan(reservation: r, plan: plan, name: name, relation: relation);
+    return tripFromPlan(
+        reservation: r, plan: plan, name: name, relation: relation, drivers: drivers);
+  }
+
+  /// 차량별 기사 연락처 {V1: {name, phone}}. 못 받아도 일정은 보여줌
+  Future<Map<String, dynamic>> _driverContacts() async {
+    try {
+      return Map<String, dynamic>.from(await Api.get('/drivers') as Map);
+    } catch (_) {
+      return const {};
+    }
   }
 
   // ── 어르신 ─────────────────────────────────────────
@@ -170,11 +182,12 @@ class ReservationRepository {
     if (elders.isEmpty) {
       throw const UserMessage('연결된 어르신이 없어요.\n"어르신 연결하기"에서 어르신 번호 6자리를 넣어 주세요.');
     }
+    final drivers = await _driverContacts();
     final trips = <Trip>[];
     for (final e in elders) {
       final name = e['elder_name'] as String? ?? '';
       final trip = await _serverTripOf(e['elder_id'] as String? ?? '', name,
-          relation: '$name 님');
+          relation: '$name 님', drivers: drivers);
       if (trip != null) trips.add(trip);
     }
     return trips;
@@ -196,12 +209,15 @@ class ReservationRepository {
       for (final e in notes) {
         final n = Map<String, dynamic>.from(e as Map);
         final changed = n['type'] == '변경안내';
+        final boarding = n['type'] == '탑승알림'; // 기사가 탑승 확인을 누르면 서버가 만듦
         list.add(AppNotification(
-          type: changed ? 'return' : 'schedule',
-          title: changed ? '${trip.relation} 일정이 바뀌었어요' : '${trip.relation} 병원 일정 안내',
+          type: boarding ? 'boarding' : (changed ? 'return' : 'schedule'),
+          title: boarding
+              ? '${trip.relation} 차를 타셨어요'
+              : (changed ? '${trip.relation} 일정이 바뀌었어요' : '${trip.relation} 병원 일정 안내'),
           body: n['message'] as String? ?? '',
           time: _localTime(n['created_at'] as String? ?? ''),
-          read: !changed,
+          read: !changed && !boarding,
         ));
       }
     }
@@ -249,47 +265,61 @@ class ReservationRepository {
   String get myVehicleId =>
       isServer ? (Session.user?['vehicle'] as String? ?? 'V1') : 'V1';
 
-  /// 운행 계획에 없는 이름 채우기: 기사용 안내문("07:38 부론면 … 김말순 → …")에서 이름을 읽음.
-  /// D가 운행 계획에 이름을 넣어 주면 이 함수는 지워도 됨.
-  Future<Map<String, String>> _riderNames(String date) async {
-    final names = <String, String>{};
-    final uid = Session.uid;
-    if (uid != null && Session.name.isNotEmpty) names[uid] = Session.name;
-    try {
-      final list = await Api.get('/notifications',
-          query: {'date': date, 'target': 'driver'}) as List;
-      for (final e in list) {
-        final n = Map<String, dynamic>.from(e as Map);
-        final who = n['target_user_id'] as String? ?? '';
-        final name = _nameFromDriverGuide(n['message'] as String? ?? '');
-        if (who.isNotEmpty && name != null) names[who] = name;
-      }
-    } catch (_) {
-      // 안내문이 아직 없어도 운행표는 보여줌 (이름 대신 "승객 ○○○○")
-    }
-    return names;
-  }
-
-  String? _nameFromDriverGuide(String message) {
-    final head = message.split('→').first.trim().split(RegExp(r'\s+'));
-    if (head.length < 2) return null;
-    final name = head.last.replaceAll(RegExp(r'\(.*\)'), '');
-    return RegExp(r'^[가-힣]{2,4}$').hasMatch(name) ? name : null;
-  }
-
-  /// 날짜별 운행 계획. 서버에 아직 없으면 null
+  /// 날짜별 운행 계획. 서버에 아직 없으면 null. 승객 이름은 서버가 riders[].name 으로 넣어 줌
   Future<Plan?> getPlan(String date) async {
     if (!isServer) return Plan.fromJson(fakePlanJson, names: fakeUserNames);
     final json = await _serverPlanJson(date);
     if (json == null) return null;
-    return Plan.fromJson(json, names: await _riderNames(date));
+    return Plan.fromJson(json);
   }
 
   /// 운영자: 그날 예약으로 운행 계획 만들기 (B make_plan) → 승인 대기
   Future<Plan> createPlan(String date) async {
     if (!isServer) return Plan.fromJson(fakePlanJson, names: fakeUserNames);
-    final json = Map<String, dynamic>.from(await Api.post('/plans/$date') as Map);
-    return Plan.fromJson(json, names: await _riderNames(date));
+    await Api.post('/plans/$date');
+    return (await getPlan(date))!; // 이름이 붙은 화면용 계획으로 다시 받기
+  }
+
+  /// 운영자: 진료 지연·추가 검사·결행 → 계획 다시 짜기 (B replan). 바뀐 사람은 변경 안내문이 새로 만들어짐.
+  /// event 예) {"type": "진료지연", "minutes": 40, "reservation_ids": [...]}
+  ///          {"type": "추가검사", "reservation_id": "r001", "test": "CT"}
+  ///          {"type": "결행", "trip_id": "..."}
+  /// 돌려주는 값: 화면에 보여줄 한 줄 ("진료 지연 40분 반영 (2명) · 안내문 2건")
+  Future<String> applyEvent(String date, Map<String, dynamic> event) async {
+    if (!isServer) {
+      throw const UserMessage('계획 다시 짜기는 로그인해서 서버에 연결하면 쓸 수 있어요.');
+    }
+    final res = Map<String, dynamic>.from(
+        await Api.post('/plans/$date/events', {'event': event}) as Map);
+    final affected = (res['affected'] as List? ?? const []).length;
+    return [
+      res['message'] as String? ?? '계획을 다시 짰어요',
+      if (affected > 0) '바뀐 사람 $affected명에게 변경 안내문을 만들었어요',
+    ].join('\n');
+  }
+
+  // ── 기사 탑승 확인 (trip_logs) ──────────────────────────
+
+  /// 그날 탑승 확인된 승객 {"운행id|예약번호"}
+  Future<Set<String>> getBoarded(String date) async {
+    if (!isServer) return {};
+    final list = await Api.get('/trip-logs', query: {'date': date}) as List;
+    return {
+      for (final e in list)
+        if ((e as Map)['event'] == '승차' || e['event'] == '하차')
+          '${e['trip_id']}|${e['reservation_id']}',
+    };
+  }
+
+  /// 탑승 확인 / 되돌리기. 서버: 기록 저장 + 보호자에게 "차 타셨어요" 알림
+  Future<void> setBoarded(String date, String tripId, String reservationId, bool boarded) async {
+    if (!isServer) return;
+    await Api.post('/trip-logs', {
+      'date': date,
+      'trip_id': tripId,
+      'reservation_id': reservationId,
+      'event': boarded ? '승차' : '취소',
+    });
   }
 
   /// 운영자: AI 운영 매니저에게 한 줄로 부탁 ("내일 운행 계획 만들어줘") → 승인 대기
@@ -327,7 +357,9 @@ class ReservationRepository {
     if (isServer) {
       final list = await Api.get('/notifications', query: {'date': date}) as List;
       all = [
-        for (final e in list) Guide.fromJson(Map<String, dynamic>.from(e as Map)),
+        for (final e in list)
+          // 탑승알림(기사 탑승 확인)은 안내문이 아니라서 뺌
+          if ((e as Map)['type'] != '탑승알림') Guide.fromJson(Map<String, dynamic>.from(e)),
       ];
     } else {
       all = _fakeGuides(Plan.fromJson(fakePlanJson, names: fakeUserNames));
@@ -418,11 +450,21 @@ class ReservationRepository {
         {'status': status, 'operator_id': Session.uid ?? 'operator'});
   }
 
-  /// 운영자: 고친 예약 저장. 서버에 수정 주소가 아직 없음 (D에 요청)
+  /// 운영자: 고친 예약 저장 → 확정 (서버 POST /reservations/{id}/edit).
+  /// 이름·진료과는 서버에 저장하지 않음 (이름은 users, 진료과는 민감정보)
   Future<void> updateReservation(Reservation reservation) async {
-    if (isServer) {
-      throw const UserMessage('예약 내용 수정은 서버 주소가 생기면 연결돼요. 지금은 확정·취소만 할 수 있어요.');
+    if (!isServer || reservation.id.isEmpty) {
+      await Future.delayed(const Duration(milliseconds: 400));
+      return;
     }
-    await Future.delayed(const Duration(milliseconds: 400));
+    await Api.post('/reservations/${reservation.id}/edit', {
+      'date': reservation.date,
+      'time': reservation.time,
+      'prep': reservation.prep,
+      'need_companion': reservation.needCompanion,
+      'stay_hours': reservation.stayHours,
+      'doc_type': reservation.docType,
+      'operator_id': Session.uid ?? 'operator',
+    });
   }
 }

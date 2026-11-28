@@ -6,13 +6,14 @@
 import sys
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import auth
 import service
-from auth_routes import router as auth_router
+from auth_routes import current_user, router as auth_router
 from store import get_store
 
 app = FastAPI(title="한걸음 백엔드", description="글자 입력 → AI 판독 → 저장 → 운행 계획 → 안내물")
@@ -46,6 +47,35 @@ class TextIn(BaseModel):
 class StatusIn(BaseModel):
     status: str = "확정"
     operator_id: str = "operator"
+
+
+class EditIn(BaseModel):
+    """고칠 칸만 보내면 됨 (안 보낸 칸은 그대로)."""
+    date: str | None = None
+    time: str | None = None
+    prep: list[str] | None = None
+    need_companion: bool | None = None
+    need_fasting: bool | None = None
+    stay_hours: float | None = None
+    doc_type: str | None = None
+    pickup_stop: str | None = None
+    operator_id: str = "operator"
+
+    model_config = {"json_schema_extra": {"examples": [
+        {"date": "2026-11-20", "time": "10:30", "need_companion": True, "operator_id": "operator"},
+    ]}}
+
+
+class TripLogIn(BaseModel):
+    date: str
+    trip_id: str
+    reservation_id: str
+    event: str = "승차"            # 승차 / 하차 / 미탑승 / 취소(잘못 누른 것 되돌리기)
+    driver_id: str | None = None   # 로그인했으면 토큰의 사람으로 채움
+
+    model_config = {"json_schema_extra": {"examples": [
+        {"date": "2026-11-20", "trip_id": "2026-11-20_R1_out_0", "reservation_id": "r001", "event": "승차"},
+    ]}}
 
 
 class ReceiptIn(BaseModel):
@@ -89,6 +119,18 @@ def set_status(reservation_id: str, body: StatusIn):
     return r
 
 
+@app.post("/reservations/{reservation_id}/edit", summary="운영자: 예약 내용 고친 뒤 확정 (날짜·시각·준비물·동행 등)")
+def edit_reservation(reservation_id: str, body: EditIn):
+    try:
+        r = service.update_reservation(reservation_id, body.model_dump(exclude={"operator_id"}),
+                                       body.operator_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if r is None:
+        raise HTTPException(404, "없는 예약이에요.")
+    return r
+
+
 @app.post("/reservations/fake", summary="테스트용: B의 가짜 예약 30명 넣기")
 def add_fake(n: int = 30):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "dispatch"))
@@ -105,9 +147,9 @@ def create_plan(date: str):
     return service.create_plan(date)
 
 
-@app.get("/plans/{date}", summary="운행 계획 보기")
+@app.get("/plans/{date}", summary="운행 계획 보기 (탑승자 이름 포함)")
 def get_plan(date: str):
-    plan = service.get_plan(date)
+    plan = service.plan_for_view(date)
     if plan is None:
         raise HTTPException(404, "그 날짜의 운행 계획이 없어요. 먼저 POST /plans/{date} 를 실행하세요.")
     return plan
@@ -159,6 +201,32 @@ def ticket(date: str, reservation_id: str):
         return service.make_ticket(date, reservation_id)
     except LookupError as e:
         _not_found(e)
+
+
+# ---------- ⑥ 운행 기록 (기사 탑승 확인) ----------
+@app.post("/trip-logs", summary="기사: 승객 탑승 확인 → 운행 기록 + 보호자 알림")
+def add_trip_log(body: TripLogIn, user=Depends(current_user)):
+    driver_id = (user or {}).get("uid") or body.driver_id or "driver"
+    try:
+        return service.add_trip_log(body.date, body.trip_id, body.reservation_id, body.event, driver_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except LookupError as e:
+        _not_found(e)
+
+
+@app.get("/trip-logs", summary="운행 기록 보기 (날짜·운행·예약으로 거르기)")
+def trip_logs(date: str | None = None, trip_id: str | None = None, reservation_id: str | None = None):
+    return service.list_trip_logs(date=date, trip_id=trip_id, reservation_id=reservation_id)
+
+
+@app.get("/drivers", summary="차량별 기사 연락처 (로그인 필요)")
+def drivers(user=Depends(current_user)):
+    try:
+        auth.require(user)
+    except auth.AuthError as e:
+        raise HTTPException(e.status, e.message)
+    return service.driver_contacts()
 
 
 # ---------- A 2주차: AI 운영 매니저 · 영수증 판독 ----------
