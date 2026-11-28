@@ -248,5 +248,77 @@
       "source": "rule",
       "source_text": "엄마 오늘 원주기독병원 내과 다녀옴. 다음 예약은 12월 15일 열시"
     }
+  },
+  {
+    "id": "c11",
+    "text": "원주세브란스기독병원 진료비 영수증 진료일자 2026-11-19 수납일시 2026-11-19 13:42 다음 진료 예약: 2026-12-03 오전 10:30",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "doc_type": "영수증",
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": null,
+      "visit_date": "2026-11-19",
+      "done_time": "13:42",
+      "next_visit_date": "2026-12-03",
+      "next_visit_time": "10:30",
+      "next_department": null,
+      "next_purpose": "외래 진료",
+      "source": "rule",
+      "source_text": "원주세브란스기독병원 진료비 영수증 진료일자 2026-11-19 수납일시 2026-11-19 13:42 다음 진료 예약: 2026-12-03 오전 10:30"
+    }
+  },
+  {
+    "id": "c12",
+    "text": "원주세브란스기독병원 영수증 / 진료일 2026.11.19 / 수납 13:42 / 다음 예약 12월 3일(목) 오전 10시 30분",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "doc_type": "영수증",
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": null,
+      "visit_date": "2026-11-19",
+      "done_time": "13:42",
+      "next_visit_date": "2026-12-03",
+      "next_visit_time": "10:30",
+      "next_department": null,
+      "next_purpose": "외래 진료",
+      "source": "rule",
+      "source_text": "원주세브란스기독병원 영수증 / 진료일 2026.11.19 / 수납 13:42 / 다음 예약 12월 3일(목) 오전 10시 30분"
+    }
+  },
+  {
+    "id": "c13",
+    "text": "[원주세브란스] 진료예약 안내 오늘 진료일: 11월 19일 다음 예약: 12월 17일(목) 오후 2시 안과 예약 30분 전까지 2층 안과 접수처로 오세요.",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "doc_type": "예약 안내",
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "안과",
+      "visit_date": "2026-11-19",
+      "done_time": null,
+      "next_visit_date": "2026-12-17",
+      "next_visit_time": "14:00",
+      "next_department": "안과",
+      "next_purpose": "외래 진료",
+      "source": "rule",
+      "source_text": "[원주세브란스] 진료예약 안내 오늘 진료일: 11월 19일 다음 예약: 12월 17일(목) 오후 2시 안과 예약 30분 전까지 2층 안과 접수처로 오세요."
+    }
   }
 ]

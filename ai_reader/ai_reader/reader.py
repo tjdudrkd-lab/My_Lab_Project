@@ -56,15 +56,21 @@ _FAKE_RESULT = {
 }
 
 
-def read_document(image_bytes: bytes) -> dict:
-    """임시: 사진 내용과 상관없이 고정된 가짜 JSON을 돌려줘요.
+def read_document(image_bytes: bytes, today: date | None = None, stub: bool = False) -> dict:
+    """예약 문자 화면·예약 안내지 사진 → 판독 JSON (read_text와 같은 형식)
 
-    나중에 사진 판독이 생기면 이렇게 바꾸면 됩니다:
-        text = ocr(image_bytes)      # 사진 → 글자
-        return read_text(text)
+    사진 속 글자를 이미지 입력 LLM이 옮겨 적고(ocr.image_to_text), 그 글자를 read_text()로 판독해요.
+    LLM 키가 없거나 사진을 못 읽으면 ocr.PhotoReadingUnavailable (메시지는 화면에 그대로 보여 줘도 됨).
+    stub=True: 예전처럼 고정된 가짜 결과 (연결 시험용)
     """
-    r = dict(_FAKE_RESULT)
-    r["issues"], r["notes"], r["prep"] = [], list(r["notes"]), list(r["prep"])
+    if stub:
+        r = dict(_FAKE_RESULT)
+        r["issues"], r["notes"], r["prep"] = [], list(r["notes"]), list(r["prep"])
+        return r
+    from .ocr import image_to_text  # ocr → llm만 씀, 순환 없음
+    r = read_text(image_to_text(image_bytes), today=today)
+    r["source"] = f"photo+{r['source']}"
+    r["notes"].insert(0, "사진에서 옮겨 적은 글자로 판독 (source_text가 옮겨 적은 글자)")
     return r
 
 
@@ -211,8 +217,8 @@ def _segment_at(segs, pos):
     return ""
 
 
-def find_times(text: str) -> list[dict]:
-    """예약 시각 후보 (금식 시작 시각처럼 준비사항에 붙은 시각은 제외)"""
+def find_times(text: str, skip_prep: bool = True) -> list[dict]:
+    """예약 시각 후보 (skip_prep=True면 금식 시작 시각처럼 준비사항 문장에 붙은 시각은 제외)"""
     segs = _segments(text)
     out, taken = [], []
     for pat in (_P_TIME_COLON, _P_TIME_KO, _P_TIME_WORD):
@@ -220,7 +226,7 @@ def find_times(text: str) -> list[dict]:
             if any(m.start() < te and ts < m.end() for ts, te in taken):
                 continue
             taken.append((m.start(), m.end()))
-            if _PREP_HINT.search(_segment_at(segs, m.start())):
+            if skip_prep and _PREP_HINT.search(_segment_at(segs, m.start())):
                 continue
             ap = m.group(1)
             if pat is _P_TIME_WORD:  # "열시", "두시 반" 같은 한글 숫자
