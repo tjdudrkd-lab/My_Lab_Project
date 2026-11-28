@@ -1,5 +1,7 @@
 fastapi
 uvicorn[standard]
+# photo upload (/reservations/photo, /receipts/photo)
+python-multipart
 firebase-admin
 # optional: voice guide files for elders (A make_voice)
 edge-tts

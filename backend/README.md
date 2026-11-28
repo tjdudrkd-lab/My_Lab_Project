@@ -106,6 +106,21 @@ py -m uvicorn main:app --reload
 
 - 시험: `py -3.12 test_connect.py` → `모두 통과 ✅ (18개 확인)`
 
+
+## 사진 판독 · 안내문 발송 (11/28, A 요청)
+| 주소 / 파일 | 하는 일 |
+|---|---|
+| `POST /reservations/photo` (form: `file`, `user_id`, `pickup_stop`) | 예약 문자·안내지 사진 → A `image_to_text` → 글자 판독 → 저장 |
+| `POST /receipts/photo` (form: `file`, `reservation_id` 또는 `user_id`, `done_time`) | 영수증 사진 → 진료 확인 → 귀가 확정 → 다음 예약 등록 |
+| `notify.py` `send_notification(note)` | 매니저 승인 때 안내문 발송 (앱 알림함) |
+
+- 사진은 **`ANTHROPIC_API_KEY` 가 있어야** 동작. 없으면 422 + "사진 판독이 아직 켜져 있지 않아요. \"글자로 입력\"을 써 주세요." (앱은 그대로 보여 주기)
+- 사진 업로드에 `python-multipart` 필요 (`requirements.txt` 에 추가됨 → `py -3.12 -m pip install -r requirements.txt` 다시)
+- 발송 대상: 어르신 본인 / **연결이 활성인 보호자** / **그 차량을 맡은 기사 계정**. 받을 사람이 없으면 `실패` + 이유 (예: "연결된 보호자가 없어요 (운영센터에서 전화로 안내해 주세요)")
+- 앱 보호자 알림 목록은 `send_status` 가 "보냄"이거나 없는 것(탑승알림·변경안내)만 보여 줌 → **승인 전 안내문이 미리 보이지 않음**
+- 휴대폰 푸시(FCM)·문자는 아직 없음. 붙일 때 `send_notification` 안에서 recipients 에게 보내면 됨
+- 시험: `py -3.12 test_notify.py` → `모두 통과 ✅`
+
 ## 로그인·회원가입 (`auth.py`, `auth_routes.py`)
 | 누가 | 가입 | 승인 |
 |---|---|---|
