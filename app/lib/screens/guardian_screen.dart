@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../app_colors.dart';
 import '../data/api.dart';
 import '../data/reservation_repository.dart';
@@ -35,6 +36,23 @@ class _GuardianScreenState extends State<GuardianScreen> {
     if (e is UserMessage) return e.message;
     if (e is ApiException) return e.message;
     return '서버에 연결할 수 없어요. 백엔드가 켜져 있는지 확인해 주세요.';
+  }
+
+  /// 기사님께 전화: 서버(GET /drivers)에서 받은 그 차 기사 번호로. 없으면 운영센터 안내
+  Future<void> _callDriver(Trip trip) async {
+    if (trip.driverPhone.isEmpty) {
+      showNote(context, '기사님 연락처가 아직 없어요. 운영센터 033-000-0000');
+      return;
+    }
+    var ok = false;
+    try {
+      ok = await launchUrl(Uri(scheme: 'tel', path: trip.driverPhone));
+    } catch (_) {
+      // 전화 앱이 없는 기기(PC 등): 번호만 보여줌
+    }
+    if (!ok && mounted) {
+      showNote(context, '${vehicleLabel(trip.vehicleId)} 기사님 ${trip.driverPhone}');
+    }
   }
 
   void _openNotifications() {
@@ -82,12 +100,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
                   foreground: AppColors.yellow,
                   height: 66,
                   fontSize: 17,
-                  // 나중에: url_launcher로 전화 걸기
-                  onPressed: () => showNote(
-                      context,
-                      trip.driverPhone.isEmpty
-                          ? '기사님 연락처는 아직 연결 전이에요. 운영센터 033-000-0000'
-                          : '${vehicleLabel(trip.vehicleId)} 기사님 ${trip.driverPhone} · 전화 연결은 준비 중이에요'),
+                  onPressed: () => _callDriver(trip),
                 ),
               ),
               const SizedBox(width: 10),

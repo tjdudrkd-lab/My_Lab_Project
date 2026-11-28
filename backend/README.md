@@ -94,6 +94,18 @@ py -m uvicorn main:app --reload
 - B 규칙: "진료 끝" 호출(영수증) **전에는 귀가 시각을 안내문에 넣지 않음**. 영수증 뒤 약속된 시각으로 다시 안내(변경안내)
 - 시험: `py -3.12 test_manager.py` → `모두 통과 ✅`
 
+## 11/28 추가: 앱 연결 마무리
+| 주소 | 하는 일 | 앱 화면 |
+|---|---|---|
+| `POST /reservations/{id}/edit` `{"date", "time", "prep", "need_companion", "stay_hours", ...}` | '확인 필요' 예약 고친 뒤 **확정**. 거점·중복·병원 검사에 걸리면 400 | 운영자 → 확인 필요 → 수정 |
+| `GET /plans/{date}` | 이제 탑승자마다 `riders[].name` 이 붙어서 나감 (창고의 계획은 그대로) | 기사·운영자 운행표 |
+| `GET /drivers` (로그인 필요) | 차량별 기사 `{V1: {name, phone}}` — 승인된 기사 + 차량 고른 사람만 | 보호자 → 기사님께 전화 |
+| `POST /trip-logs` `{"date", "trip_id", "reservation_id", "event": "승차"}` | 기사 탑승 확인 → `trip_logs` 저장 + 보호자 알림(`notifications`, type `탑승알림`). 되돌리기는 `"취소"` | 기사 → 승객 누르기 |
+| `GET /trip-logs?date=` | 그날 탑승 기록 | 기사 화면 다시 열 때 |
+| `POST /plans/{date}/events` (원래 있던 주소) | 진료 지연·추가 검사·결행 → B replan | 운영자 → "지연·추가 검사·결행 생겼어요" (새 화면) |
+
+- 시험: `py -3.12 test_connect.py` → `모두 통과 ✅ (18개 확인)`
+
 ## 로그인·회원가입 (`auth.py`, `auth_routes.py`)
 | 누가 | 가입 | 승인 |
 |---|---|---|
@@ -111,7 +123,8 @@ py -m uvicorn main:app --reload
 
 ## 정해야 할 것 / 다음 할 일
 - [ ] FCM 알림 1건 테스트 (`notifications` 의 `sent`)
-- [ ] 앱에서 `user_id`·`pickup_stop` 을 `Session.uid`·`Session.pickupStop` 으로 보내기
+- [x] 앱에서 `user_id`·`pickup_stop` 을 `Session.uid`·`Session.pickupStop` 으로 보내기
+- [ ] 사진 예약 주소 (`POST /reservations/photo`): A의 `read_document` 가 아직 가짜 결과만 줌 → A의 OCR 붙으면 연결
 - [ ] 기존 주소에 역할 확인 붙이기 (어르신은 자기 예약만, 운영자만 승인 등)
 - [ ] 탑승권·음성은 지금 서버 폴더(`backend/files/`)에 저장. 배포할 때 Storage(유료) 쓸지 결정
 - [ ] 영수증·재계획 후 운행 계획을 운영자가 다시 승인해야 하는지 (지금은 승인 상태 유지 + history 기록)
