@@ -282,3 +282,29 @@ def manager_reject_api(date: str, reason: str = "", operator_id: str = "operator
 def receipt_text(body: ReceiptTextIn):
     return after_visit(body.text, reservation_id=body.reservation_id, user_id=body.user_id,
                        done_time=body.done_time)
+
+
+# ---------- A: 사진 판독 (LLM 키가 있을 때만 동작) ----------
+# (A 재서가 작성한 코드 그대로: ai_reader/docs/for_D_server.md '사진 판독 주소')
+# 키가 없으면 422 + "사진 판독이 아직 켜져 있지 않아요. \"글자로 입력\"을 써 주세요." → 앱은 그대로 보여 주면 됨
+from fastapi import File, Form, UploadFile  # noqa: E402
+from ai_reader import PhotoReadingUnavailable, image_to_text  # noqa: E402
+
+
+@app.post("/reservations/photo", summary="① 예약 문자·안내지 사진 → 글자 → 판독 → 저장")
+async def add_by_photo(file: UploadFile = File(...), user_id: str = Form(...), pickup_stop: str = Form("S1")):
+    try:
+        text = image_to_text(await file.read())
+    except PhotoReadingUnavailable as e:
+        raise HTTPException(422, str(e))
+    return service.add_reservation_from_text(text, user_id, pickup_stop)
+
+
+@app.post("/receipts/photo", summary="A: 영수증 사진 → 진료 확인 → 귀가 확정 → 다음 예약 자동 등록")
+async def receipt_photo(file: UploadFile = File(...), user_id: str | None = Form(None),
+                        reservation_id: str | None = Form(None), done_time: str | None = Form(None)):
+    try:
+        text = image_to_text(await file.read())
+    except PhotoReadingUnavailable as e:
+        raise HTTPException(422, str(e))
+    return after_visit(text, reservation_id=reservation_id, user_id=user_id, done_time=done_time)

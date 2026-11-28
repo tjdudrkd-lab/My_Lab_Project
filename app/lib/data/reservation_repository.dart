@@ -208,6 +208,10 @@ class ReservationRepository {
           query: {'reservation_id': rid, 'target': 'guardian'}) as List;
       for (final e in notes) {
         final n = Map<String, dynamic>.from(e as Map);
+        // 운영자 승인 전(승인 대기)·반려·발송 실패 안내문은 보호자에게 안 보임.
+        // send_status 가 없는 것(탑승알림·변경안내·승인 뒤 만든 안내문)은 바로 보임 (D notify.py)
+        final st = n['send_status'];
+        if (st != null && st != '보냄') continue;
         final changed = n['type'] == '변경안내';
         final boarding = n['type'] == '탑승알림'; // 기사가 탑승 확인을 누르면 서버가 만듦
         list.add(AppNotification(
