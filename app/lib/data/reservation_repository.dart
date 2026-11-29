@@ -113,13 +113,18 @@ class ReservationRepository {
     return Reservation.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
-  /// 서류 사진 → 판독 결과. 서버에 사진 판독(A read_document)이 아직 없음
+  /// 서류 사진 → 판독 결과. 서버: 사진 → 글자(A ocr) → read_text → 저장 (POST /reservations/photo)
+  /// 서버에 AI 키가 없으면 422 + "글자로 입력을 써 주세요" 문구가 옴 → 화면에 그대로 보여 줌
   Future<Reservation> readDocument(Uint8List imageBytes) async {
-    if (isServer) {
-      throw const UserMessage('사진 판독은 아직 준비 중이에요. "글자로 입력"을 써 주세요.');
+    if (!isServer) {
+      await Future.delayed(const Duration(seconds: 1));
+      return _nextFake();
     }
-    await Future.delayed(const Duration(seconds: 1));
-    return _nextFake();
+    final res = await Api.upload('/reservations/photo', bytes: imageBytes, fields: {
+      'user_id': Session.uid,
+      'pickup_stop': Session.pickupStop ?? 'S1',
+    });
+    return Reservation.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
   /// 판독 결과 "네, 맞아요". 서버는 판독할 때 이미 저장했으니 할 일 없음
@@ -143,6 +148,25 @@ class ReservationRepository {
     if (plan == null) return null;
     final trip = tripFromPlan(reservation: reservation, plan: plan, name: Session.name);
     return trip.hasPickup ? trip : null;
+  }
+
+  /// "진료 끝났어요" 누른 시각 "14:05" (영수증에서 수납 시각을 못 읽을 때 서버가 씀)
+  String _nowHm() {
+    final now = DateTime.now();
+    return '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+  }
+
+  /// "진료 끝났어요": 영수증 사진 → 글자(A ocr) → 진료 확인 → 귀가 차 확정 → 다음 예약 (POST /receipts/photo)
+  Future<ReceiptResult> sendReceiptPhoto(Uint8List imageBytes,
+      {Reservation? reservation}) async {
+    if (!isServer) return sendReceipt('', reservation: reservation);
+    final res = await Api.upload('/receipts/photo', bytes: imageBytes, fields: {
+      'user_id': Session.uid,
+      'reservation_id':
+          reservation != null && reservation.id.isNotEmpty ? reservation.id : null,
+      'done_time': _nowHm(),
+    });
+    return ReceiptResult.fromServer(Map<String, dynamic>.from(res as Map));
   }
 
   /// "진료 끝났어요": 영수증 글자 → 진료 확인 → 귀가 차 확정 → 다음 예약 자동 등록 (A after_visit)
