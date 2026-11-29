@@ -280,8 +280,10 @@ class SoftCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(22),
-        border: borderColor == null ? null : Border.all(color: borderColor!),
+        borderRadius: BorderRadius.circular(24),
+        border: borderColor == null
+            ? null
+            : Border.all(color: borderColor!, width: 2),
       ),
       child: child,
     );
@@ -352,7 +354,7 @@ class ChoiceChipButton extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: FontWeight.w900,
               color: selected ? AppColors.yellow : AppColors.ink,
             ),

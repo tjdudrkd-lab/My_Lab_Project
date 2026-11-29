@@ -38,6 +38,22 @@ class Api {
     return _handle(await http.post(_uri(path), headers: _headers, body: jsonEncode(body ?? {})));
   }
 
+  /// 파일 + 폼 값 보내기 (사진 예약·영수증 사진). FastAPI UploadFile = 'file'
+  static Future<dynamic> upload(
+    String path, {
+    required List<int> bytes,
+    String filename = 'photo.jpg',
+    Map<String, String?> fields = const {},
+  }) async {
+    final req = http.MultipartRequest('POST', _uri(path));
+    if (token != null) req.headers['Authorization'] = 'Bearer $token';
+    fields.forEach((k, v) {
+      if (v != null) req.fields[k] = v;
+    });
+    req.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    return _handle(await http.Response.fromStream(await req.send()));
+  }
+
   static dynamic _handle(http.Response res) {
     final text = utf8.decode(res.bodyBytes); // 한글 깨짐 방지
     final data = text.isEmpty ? null : jsonDecode(text);

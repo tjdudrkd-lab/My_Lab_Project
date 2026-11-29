@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../app_colors.dart';
@@ -93,7 +95,7 @@ class _ElderScreenState extends State<ElderScreen> {
               const Divider(height: 16, indent: 12, endIndent: 12),
               _SheetItem(
                 icon: Icons.receipt_long_outlined,
-                label: '영수증 찍기',
+                label: '진료 끝났어요 (영수증 찍기)',
                 onTap: () => Navigator.pop(ctx, 'receipt'),
               ),
               _SheetItem(
@@ -126,22 +128,141 @@ class _ElderScreenState extends State<ElderScreen> {
     }
   }
 
+  /// 사진 고르기. A 요청대로 긴 쪽 1600px 정도의 JPG로 줄여서 받음 (HEIC는 판독 안 됨)
+  Future<Uint8List?> _pickPhoto(ImageSource source) async {
+    final file = await _picker.pickImage(
+      source: source,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 85, // 줄이면서 JPG로 다시 저장됨 (아이폰 HEIC도 JPG로 바뀜)
+    );
+    if (file == null) return null;
+    final name = file.name.toLowerCase();
+    if (name.endsWith('.heic') || name.endsWith('.heif')) {
+      if (mounted) {
+        showNote(context, 'HEIC 사진은 읽을 수 없어요. 화면을 캡처해서 올리거나 카메라로 다시 찍어 주세요.');
+      }
+      return null;
+    }
+    return file.readAsBytes();
+  }
+
+  /// 카메라 / 앨범 고르기
+  Future<ImageSource?> _askSource(String title) {
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Text(
+                  title,
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+                ),
+              ),
+              _SheetItem(
+                icon: Icons.photo_camera_outlined,
+                label: '카메라로 찍기',
+                onTap: () => Navigator.pop(ctx, ImageSource.camera),
+              ),
+              _SheetItem(
+                icon: Icons.photo_library_outlined,
+                label: '앨범에서 고르기',
+                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _pickDocument(ImageSource source) async {
-    final file = await _picker.pickImage(source: source, maxWidth: 2000);
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
+    final bytes = await _pickPhoto(source);
+    if (bytes == null) return;
     await _read(() => _repo.readDocument(bytes));
   }
 
+  /// 진료 끝: 영수증 사진 → 귀가 차 시각 확정 + 다음 예약 자동 등록 (서버 /receipts/photo)
   Future<void> _pickReceipt() async {
-    final file =
-        await _picker.pickImage(source: ImageSource.camera, maxWidth: 2000);
-    if (file == null || !mounted) return;
-    showNote(
-        context,
-        _repo.isServer
-            ? '영수증 사진 판독은 준비 중이에요. "진료 끝났어요"에서 글자로 넣어 주세요.'
-            : '영수증 사진을 받았어요. 처리 기능은 준비 중이에요.');
+    final source = await _askSource('영수증을 어떻게 넣을까요?');
+    if (source == null || !mounted) return;
+    final bytes = await _pickPhoto(source);
+    if (bytes == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _busyText = '영수증을 읽고 있어요';
+    });
+    try {
+      final result =
+          await _repo.sendReceiptPhoto(bytes, reservation: _current?.reservation);
+      if (!mounted) return;
+      await _showReceiptResult(result);
+      _reload();
+    } catch (e) {
+      if (mounted) showNote(context, _errorText(e, '영수증을 보내지 못했어요. 다시 해 주세요.'));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyText = '읽고 있어요';
+        });
+      }
+    }
+  }
+
+  /// 타임라인의 "진료 끝났어요": 영수증 사진 또는 글자
+  Future<void> _finishVisitMenu() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Text(
+                  '병원비 영수증을 보내 주세요',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+                ),
+              ),
+              _SheetItem(
+                icon: Icons.receipt_long_outlined,
+                label: '영수증 사진 보내기',
+                onTap: () => Navigator.pop(ctx, 'photo'),
+              ),
+              _SheetItem(
+                icon: Icons.keyboard_outlined,
+                label: '글자로 입력 (테스트용)',
+                onTap: () => Navigator.pop(ctx, 'text'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'photo') {
+      await _pickReceipt();
+    } else {
+      await _finishVisit();
+    }
   }
 
   /// 진료 끝: 영수증 글자 → 귀가 차 시각 확정 + 다음 예약 자동 등록
@@ -333,21 +454,21 @@ class _ElderScreenState extends State<ElderScreen> {
                       label: '서류 찍기',
                       icon: Icons.photo_camera_outlined,
                       background: AppColors.night,
-                      height: 68,
-                      fontSize: 20,
+                      height: 84,
+                      fontSize: 23,
                       onPressed: _busy ? null : _openReadSheet,
                     ),
                   ),
                   const SizedBox(width: 10),
                   SizedBox(
-                    width: 92,
+                    width: 110,
                     child: PillButton(
-                      label: '소리 듣기',
+                      label: '소리로 듣기',
                       icon: Icons.volume_up_outlined,
                       background: AppColors.yellow,
                       foreground: AppColors.ink,
-                      height: 68,
-                      fontSize: 13,
+                      height: 84,
+                      fontSize: 16,
                       stacked: true,
                       onPressed: () => showNote(context, '소리 안내는 준비 중이에요.'),
                     ),
@@ -390,8 +511,8 @@ class _ElderScreenState extends State<ElderScreen> {
       Text(
         '${trip.givenName} 님, ${trip.dayWord}',
         style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
+          fontSize: 18,
+          fontWeight: FontWeight.w500,
           color: AppColors.sub,
         ),
       ),
@@ -399,10 +520,10 @@ class _ElderScreenState extends State<ElderScreen> {
       const Text(
         '병원 가는 날이에요',
         style: TextStyle(
-          fontSize: 28,
+          fontSize: 30,
           fontWeight: FontWeight.w900,
           color: AppColors.ink,
-          letterSpacing: -0.5,
+          letterSpacing: -1,
         ),
       ),
       if (trip.note.isNotEmpty) ...[
@@ -412,6 +533,10 @@ class _ElderScreenState extends State<ElderScreen> {
       const SizedBox(height: 24),
       if (trip.hasPickup)
         TimelineRow(
+        dotSize: 22,
+        lineWidth: 5,
+        timeFontSize: 19,
+        timeWidth: 60,
           timeLabel: formatHm(trip.pickupTime),
           dotColor: AppColors.navy,
           lineBelow: AppColors.navy,
@@ -422,6 +547,10 @@ class _ElderScreenState extends State<ElderScreen> {
         )
       else
         TimelineRow(
+        dotSize: 22,
+        lineWidth: 5,
+        timeFontSize: 19,
+        timeWidth: 60,
           timeLabel: '',
           dotColor: AppColors.navy,
           lineBelow: AppColors.navy,
@@ -431,6 +560,10 @@ class _ElderScreenState extends State<ElderScreen> {
           ),
         ),
       TimelineRow(
+        dotSize: 22,
+        lineWidth: 5,
+        timeFontSize: 19,
+        timeWidth: 60,
         timeLabel: formatHm(r.time),
         dotColor: AppColors.yellow,
         dotStyle: DotStyle.ring,
@@ -442,6 +575,10 @@ class _ElderScreenState extends State<ElderScreen> {
         ),
       ),
       TimelineRow(
+        dotSize: 22,
+        lineWidth: 5,
+        timeFontSize: 19,
+        timeWidth: 60,
         timeLabel: trip.hasReturn ? formatHm(trip.returnTime) : '진료 후',
         dotColor: AppColors.navy,
         dotStyle: DotStyle.ring,
@@ -465,13 +602,17 @@ class _ElderScreenState extends State<ElderScreen> {
                       foreground: AppColors.ink,
                       height: 52,
                       fontSize: 17,
-                      onPressed: _busy ? null : _finishVisit,
+                      onPressed: _busy ? null : _finishVisitMenu,
                     ),
                   ],
                 ],
               ),
       ),
       TimelineRow(
+        dotSize: 22,
+        lineWidth: 5,
+        timeFontSize: 19,
+        timeWidth: 60,
         timeLabel: formatHm(trip.homeTime),
         dotColor: AppColors.night,
         lineAbove: AppColors.navy,
@@ -486,7 +627,7 @@ class _ElderScreenState extends State<ElderScreen> {
           background: Colors.white,
           foreground: AppColors.navy,
           borderColor: AppColors.navy,
-          height: 62,
+          height: 64,
           fontSize: 19,
           onPressed: () => Navigator.push(
             context,
@@ -521,7 +662,7 @@ class _NoticeLine extends StatelessWidget {
             child: Text(
               text,
               style: const TextStyle(
-                  fontSize: 15, fontWeight: FontWeight.w700, height: 1.4),
+                  fontSize: 17, fontWeight: FontWeight.w700, height: 1.4),
             ),
           ),
         ],
@@ -540,10 +681,10 @@ class _NowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       decoration: BoxDecoration(
         color: AppColors.navy,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(26),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -557,7 +698,7 @@ class _NowCard extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              fontSize: 21,
+              fontSize: 26,
               fontWeight: FontWeight.w900,
               color: Colors.white,
               height: 1.3,
@@ -568,7 +709,7 @@ class _NowCard extends StatelessWidget {
             Text(
               sub,
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
               ),
@@ -594,13 +735,13 @@ class _StepText extends StatelessWidget {
         Text(
           title,
           style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
             color: AppColors.ink,
           ),
         ),
         const SizedBox(height: 2),
-        Text(sub, style: const TextStyle(fontSize: 14, color: AppColors.sub)),
+        Text(sub, style: const TextStyle(fontSize: 17, color: AppColors.sub)),
       ],
     );
   }

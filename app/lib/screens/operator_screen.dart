@@ -9,6 +9,7 @@ import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/stat_box.dart';
 import 'auth/operator_review_screen.dart';
+import 'operator_event_screen.dart';
 import 'operator_guides_screen.dart';
 import 'reservation_edit_screen.dart';
 
@@ -198,12 +199,8 @@ class _OperatorScreenState extends State<OperatorScreen> {
   Future<void> _cancel(Reservation r) => _run(() => _repo.cancelReservation(r),
       done: '예약을 취소했어요.', local: () => _checks?.remove(r));
 
-  /// 수정 화면에서 고친 뒤 저장하면 확정 처리 (서버는 수정 주소가 아직 없음)
+  /// 수정 화면에서 고친 뒤 저장하면 확정 처리 (서버 POST /reservations/{id}/edit)
   Future<void> _edit(Reservation r) async {
-    if (_repo.isServer) {
-      showNote(context, '예약 내용 수정은 서버 주소가 생기면 연결돼요. 지금은 확정·취소만 할 수 있어요.');
-      return;
-    }
     final edited = await Navigator.push<Reservation>(
       context,
       MaterialPageRoute(builder: (_) => ReservationEditScreen(reservation: r)),
@@ -460,6 +457,27 @@ class _OperatorScreenState extends State<OperatorScreen> {
           if (mounted && _repo.isServer) await _load();
         },
       ),
+      if (_repo.isServer) ...[
+        const SizedBox(height: 8),
+        PillButton(
+          label: '지연·추가 검사·결행 생겼어요',
+          icon: Icons.edit_calendar,
+          background: Colors.white,
+          foreground: AppColors.amber,
+          borderColor: AppColors.yellow,
+          height: 52,
+          fontSize: 16,
+          onPressed: _working
+              ? null
+              : () async {
+                  final changed = await Navigator.push<bool>(
+                    context,
+                    MaterialPageRoute(builder: (_) => OperatorEventScreen(plan: plan)),
+                  );
+                  if (changed == true && mounted) await _load();
+                },
+        ),
+      ],
       const SizedBox(height: 16),
       for (final v in vehicles) ...[
         _VehicleCard(vehicle: v),

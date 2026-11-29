@@ -58,11 +58,11 @@ class RoleSelectScreen extends StatelessWidget {
                       const Text.rich(
                         TextSpan(
                           style: TextStyle(
-                            fontSize: 34,
+                            fontSize: 38,
                             fontWeight: FontWeight.w900,
                             color: AppColors.ink,
                             height: 1.25,
-                            letterSpacing: -1,
+                            letterSpacing: -1.5,
                           ),
                           children: [
                             TextSpan(text: '병원 가는 날도\n'),
@@ -77,8 +77,8 @@ class RoleSelectScreen extends StatelessWidget {
                       const Text(
                         '원주세브란스기독병원 동행 셔틀',
                         style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w500,
                           color: AppColors.sub,
                         ),
                       ),
@@ -146,27 +146,27 @@ class _ElderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.navy,
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(32),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: SizedBox(
-          height: 200,
+          height: 230,
           child: Stack(
             fit: StackFit.expand,
             children: [
               Positioned(
-                right: -40,
-                top: -50,
-                child: _circle(180, AppColors.navySoft.withAlpha(150)),
+                right: -36,
+                top: -36,
+                child: _circle(170, AppColors.navySoft),
               ),
               Positioned(
-                right: 76,
-                top: 64,
-                child: _circle(44, AppColors.navySoft),
+                right: 70,
+                top: 78,
+                child: _circle(56, AppColors.navySoft.withAlpha(200)),
               ),
               Padding(
-                padding: const EdgeInsets.all(22),
+                padding: const EdgeInsets.all(26),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -187,7 +187,8 @@ class _ElderCard extends StatelessWidget {
                               Text(
                                 '어르신',
                                 style: TextStyle(
-                                  fontSize: 40,
+                                  fontSize: 46,
+                                  letterSpacing: -1.5,
                                   fontWeight: FontWeight.w900,
                                   color: Colors.white,
                                   height: 1.1,
@@ -197,7 +198,7 @@ class _ElderCard extends StatelessWidget {
                               Text(
                                 '서류 찍고 차 시간 보기',
                                 style: TextStyle(
-                                  fontSize: 16,
+                                  fontSize: 18,
                                   fontWeight: FontWeight.w700,
                                   color: Colors.white,
                                 ),
@@ -206,8 +207,8 @@ class _ElderCard extends StatelessWidget {
                           ),
                         ),
                         Container(
-                          width: 56,
-                          height: 56,
+                          width: 60,
+                          height: 60,
                           decoration: const BoxDecoration(
                             color: AppColors.night,
                             shape: BoxShape.circle,
@@ -238,12 +239,12 @@ class _GuardianCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.yellow,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(26),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: const Padding(
-          padding: EdgeInsets.fromLTRB(20, 16, 14, 16),
+          padding: EdgeInsets.fromLTRB(22, 18, 18, 18),
           child: Row(
             children: [
               Expanded(
@@ -253,8 +254,8 @@ class _GuardianCard extends StatelessWidget {
                     Text(
                       '보호자',
                       style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
                         color: AppColors.ink,
                       ),
                     ),
@@ -262,8 +263,8 @@ class _GuardianCard extends StatelessWidget {
                     Text(
                       '가족 일정과 탑승·귀가 알림',
                       style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
                         color: AppColors.ink,
                       ),
                     ),
@@ -294,8 +295,8 @@ class _SmallRoleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: const BorderSide(color: AppColors.line, width: 1.5),
+      borderRadius: BorderRadius.circular(24),
+      side: const BorderSide(color: AppColors.line, width: 2),
     );
     return Material(
       color: Colors.white,
@@ -310,15 +311,15 @@ class _SmallRoleCard extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
                   color: AppColors.ink,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 sub,
-                style: const TextStyle(fontSize: 12, color: AppColors.sub),
+                style: const TextStyle(fontSize: 14, color: AppColors.sub),
               ),
             ],
           ),
