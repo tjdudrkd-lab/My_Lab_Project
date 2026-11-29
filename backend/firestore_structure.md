@@ -63,23 +63,27 @@
 | reservation_id, date | "r001", "2026-11-20" | 어느 예약 |
 | target | "senior" | senior(어르신) / guardian(보호자) / driver(기사) |
 | target_user_id | "u001" | 지금은 어르신 id. 보호자·기사 id는 로그인 붙일 때 채움 |
-| type | "전날안내" | 전날안내 / 변경안내 (영수증·재계획으로 바뀐 사람) |
+| type | "전날안내" | 전날안내 / 변경안내 (영수증·재계획으로 바뀐 사람) / 탑승알림 (기사 탑승 확인, 보호자용) |
 | message | "김순자 어르신, ..." | A가 만든 안내 문구 |
 | written_by | "template" | llm / template |
 | file_url, voice_url | "/files/2026-11-20/r001/ticket.pdf" | 탑승권·음성 파일 주소 (백엔드 서버 폴더. Storage는 유료라 대신 사용) |
 | sent | false | 발송 여부 (FCM 붙이면 true) |
 | created_at | 시간 | 생성 시각 |
 
-## trip_logs — 운행 기록 (기사 앱 승차/하차 버튼)
+## trip_logs — 운행 기록 (기사 앱 탑승 확인, 문서 이름 = 날짜_운행id_예약번호)
+※ 11/28 실제 구현에 맞춰 수정: 한 운행·한 승객당 문서 1개 (마지막 상태만), plan_id → date + trip_id
 | 필드 | 예시 | 설명 |
 |---|---|---|
-| plan_id | "2026-11-20_1호차" | 어느 운행인지 |
-| elder_id | "user_001" | 누가 |
-| event | "승차" | 승차 / 하차 / 미탑승 |
+| log_id | "2026-11-20_..._r001" | 문서 이름과 같음 |
+| date, trip_id | "2026-11-20", plans.trips[].trip_id | 어느 운행인지 |
+| reservation_id, user_id | "r001", "u001" | 누가 |
+| event | "승차" | 승차 / 하차 / 미탑승 / 취소(잘못 누른 것 되돌림) |
 | leg | "가는편" | 가는편 / 오는편 |
-| place | "마을회관A" | 거점 또는 병원 |
+| place, vehicle | "부론면 행정복지센터 앞", "V1" | 거점, 차량 |
 | time | 시간 | 버튼 누른 시각 |
-| driver_id | "user_010" | 기록한 기사 |
+| driver_id | "u010" | 기록한 기사 (로그인 토큰에서) |
+
+※ 승차·하차를 누르면 `notifications` 에 보호자용 알림이 생김: type `탑승알림`, 문서 이름 = log_id_승차
 
 ---
 

@@ -46,6 +46,14 @@ def read_receipt(text: str, today: date | None = None, use_llm: bool = True) -> 
     return validate_receipt(result, text, today)
 
 
+def read_receipt_image(image_bytes: bytes, today: date | None = None) -> dict:
+    """영수증·처방전 사진 → read_receipt 결과. 못 읽으면 ocr.PhotoReadingUnavailable"""
+    from .ocr import image_to_text
+    r = read_receipt(image_to_text(image_bytes), today=today)
+    r["source"] = f"photo+{r['source']}"
+    return r
+
+
 # ---------------------------------------------------------------- LLM
 
 def _llm_parse(text: str, today: date) -> dict:
@@ -63,23 +71,34 @@ def _llm_parse(text: str, today: date) -> dict:
 
 # ---------------------------------------------------------------- 규칙 기반
 
-def _line_of(text: str, pos: int) -> str:
-    start = text.rfind("\n", 0, pos) + 1
-    end = text.find("\n", pos)
-    return text[start:end if end >= 0 else len(text)]
-
-
 _CLAUSE_SEP = re.compile(r"\n|[.,!?](?=\s|$)")  # 2026.11.19 같은 날짜 속 점은 문장 끝으로 안 봄
 
+# 영수증 항목 이름. 한 줄로 붙여 쓴 영수증도 이 이름 앞에서 구간을 나눠요.
+#   "진료일자 2026-11-20 수납일시 2026-11-20 13:42 다음 진료 예약: 2026-12-03 오전 10:30"
+#   → [진료일자 …] [수납일시 … 13:42] [다음 진료 예약: … 10:30]
+_LABELS = (r"진료\s*(?:일자|일시|일|기간)|진료과|수납\s*(?:일시|일자|일)?|발행\s*(?:일시|일자|일)?|"
+           r"교부\s*(?:일자|일)?|처방\s*일|영수\s*일|영수증\s*번호|다음\s*(?:진료|예약|외래)?|재진\s*예약|재진|"
+           r"차기\s*(?:예약|진료)?|금액|본인\s*부담|합계|환자\s*성명")
+_SECTION_BREAK = re.compile(r"(\n|\s/\s|\|)|(?=(?:" + _LABELS + "))")
 
-def _clause(text: str, pos: int) -> tuple[int, str]:
-    """pos가 들어 있는 문장(줄)의 (시작 위치, 내용)"""
-    start = 0
+
+def _span(text: str, pos: int) -> tuple[int, int]:
+    """pos가 들어 있는 구간 (줄·문장·영수증 항목 중 가장 좁은 것)"""
+    start, end = 0, len(text)
+    for m in _SECTION_BREAK.finditer(text):
+        b = m.end() if m.group(1) else m.start()
+        if b <= pos:
+            start = max(start, b)
+        elif b > pos:
+            end = min(end, m.start())
+            break
     for m in _CLAUSE_SEP.finditer(text):
-        if m.start() >= pos:
-            return start, text[start:m.start()]
-        start = m.end()
-    return start, text[start:]
+        if m.end() <= pos:
+            start = max(start, m.end())
+        elif m.start() >= pos:
+            end = min(end, m.start())
+            break
+    return start, end
 
 
 def classify_dates(text: str, today: date) -> list[dict]:
@@ -87,11 +106,14 @@ def classify_dates(text: str, today: date) -> list[dict]:
     날짜 바로 앞(같은 문장 안)의 말을 먼저 보고, 없으면 문장 전체를 봐요."""
     out = []
     for d in find_dates(text, today):
-        c_start, clause = _clause(text, d["start"])
+        c_start, c_end = _span(text, d["start"])
+        clause = text[c_start:c_end]
         before = text[max(c_start, d["start"] - 14):d["start"]]
-        if _NEXT_KW.search(before):
+        if d["raw"].startswith("오늘"):  # 영수증의 "오늘"은 항상 진료한 날
+            d["kind"] = "visit"
+        elif _NEXT_KW.search(before):
             d["kind"] = "next"
-        elif _VISIT_KW.search(before) or d["raw"].startswith("오늘"):
+        elif _VISIT_KW.search(before):
             d["kind"] = "visit"
         elif _NEXT_KW.search(clause):
             d["kind"] = "next"
@@ -118,25 +140,25 @@ def rule_parse_receipt(text: str, today: date) -> dict:
         if nxt:
             notes.append(f"'{nxt['raw']}'을 다음 예약일로 추정")
 
-    next_time, next_line = None, ""
+    next_time, next_line, next_span = None, "", (-1, -1)
     if nxt:
-        next_line = _line_of(text, nxt["start"])
-        line_start = text.rfind("\n", 0, nxt["start"]) + 1
-        cands = [t for t in find_times(text)
-                 if t["start"] > nxt["start"] and t["start"] < line_start + len(next_line) + 40]
+        next_span = _span(text, nxt["start"])
+        next_line = text[next_span[0]:next_span[1]]
+        # 다음 예약 항목 안의 첫 시각 (한 줄 영수증은 "30분 전까지 오세요"와 같은 문장이라 준비사항 거르기는 안 씀)
+        cands = [t for t in find_times(text, skip_prep=False) if nxt["start"] < t["start"] < next_span[1]]
         if cands:
             next_time = cands[0]["time"]
             if cands[0]["note"]:
                 notes.append(cands[0]["note"])
 
-    # 수납·발행 시각 (다음 예약 줄의 시각은 제외)
+    # 수납·발행 시각 (다음 예약 구간의 시각은 제외)
     done_time = None
-    next_span = (text.rfind("\n", 0, nxt["start"]) + 1, nxt["start"] + len(next_line) + 40) if nxt else (-1, -1)
-    visit_line = _line_of(text, visit["start"]) if visit else None
+    visit_span = _span(text, visit["start"]) if visit else None
     for t in find_times(text):
         if next_span[0] <= t["start"] < next_span[1]:
             continue
-        if _DONE_KW.search(_clause(text, t["start"])[1]) or _line_of(text, t["start"]) == visit_line:
+        sp = _span(text, t["start"])
+        if _DONE_KW.search(text[sp[0]:sp[1]]) or sp == visit_span:
             done_time = t["time"]
             break
 

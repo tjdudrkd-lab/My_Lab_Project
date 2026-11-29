@@ -66,3 +66,39 @@ def receipt_text(body: ReceiptTextIn):
     return after_visit(body.text, reservation_id=body.reservation_id, user_id=body.user_id,
                        done_time=body.done_time)
 ```
+
+---
+
+## 추가 (2026-11-28): 사진 판독 주소
+
+C 앱이 사진을 보낼 수 있게 하는 주소예요. A의 `image_to_text()`가 사진 속 글자를 옮겨 적고,
+그 글자를 지금 쓰는 글자 판독 흐름(`add_reservation_from_text`, `after_visit`)에 그대로 넣어요.
+
+- **LLM 키(`ANTHROPIC_API_KEY`)가 있어야 동작**해요. 없으면 422와 함께 `"사진 판독이 아직 켜져 있지 않아요. \"글자로 입력\"을 써 주세요."`를 돌려줘요. C 앱은 이 메시지를 그대로 보여 주면 돼요.
+- FastAPI 파일 업로드에 **`python-multipart`** 가 필요해요 → `requirements.txt`에 한 줄 추가.
+- C 앱에서는 사진을 긴 변 1600px 정도로 줄여 JPG로 보내 주세요 (5MB 한도, 아이폰 HEIC는 못 읽음).
+
+```python
+# ---------- A: 사진 판독 (LLM 키가 있을 때만 동작) ----------
+from fastapi import File, Form, UploadFile  # noqa: E402
+from ai_reader import PhotoReadingUnavailable, image_to_text  # noqa: E402
+
+
+@app.post("/reservations/photo", summary="① 예약 문자·안내지 사진 → 글자 → 판독 → 저장")
+async def add_by_photo(file: UploadFile = File(...), user_id: str = Form(...), pickup_stop: str = Form("S1")):
+    try:
+        text = image_to_text(await file.read())
+    except PhotoReadingUnavailable as e:
+        raise HTTPException(422, str(e))
+    return service.add_reservation_from_text(text, user_id, pickup_stop)
+
+
+@app.post("/receipts/photo", summary="A: 영수증 사진 → 진료 확인 → 귀가 확정 → 다음 예약 자동 등록")
+async def receipt_photo(file: UploadFile = File(...), user_id: str | None = Form(None),
+                        reservation_id: str | None = Form(None), done_time: str | None = Form(None)):
+    try:
+        text = image_to_text(await file.read())
+    except PhotoReadingUnavailable as e:
+        raise HTTPException(422, str(e))
+    return after_visit(text, reservation_id=reservation_id, user_id=user_id, done_time=done_time)
+```

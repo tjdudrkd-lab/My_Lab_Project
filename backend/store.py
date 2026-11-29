@@ -15,7 +15,7 @@ BACKEND_DIR = Path(__file__).parent
 KEY_PATH = Path(os.environ.get("FIREBASE_KEY", BACKEND_DIR / "serviceAccountKey.json"))
 LOCAL_PATH = BACKEND_DIR / "local_data.json"
 
-COLLECTIONS = ("users", "reservations", "plans", "notifications",
+COLLECTIONS = ("users", "reservations", "plans", "notifications", "trip_logs",
                # 로그인·가입 (auth.py)
                "sessions", "signup_requests", "invite_codes", "link_codes", "links")
 

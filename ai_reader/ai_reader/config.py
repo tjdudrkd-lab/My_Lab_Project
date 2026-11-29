@@ -31,6 +31,10 @@ CENTER_PHONE = "033-000-0000"
 LLM_API_KEY = os.environ.get("ANTHROPIC_API_KEY")
 LLM_MODEL = os.environ.get("AI_READER_MODEL", "claude-haiku-5-5")
 LLM_TIMEOUT = 60
+# 사진 → 글자 옮겨 적기 모델 (작은 글씨·손글씨가 많아 큰 모델을 기본값으로)
+OCR_MODEL = os.environ.get("AI_OCR_MODEL", "claude-sonnet-5-5")
+OCR_MAX_BYTES = 5 * 1024 * 1024  # API 한 장 한도. 앱에서 긴 변 1600px 정도로 줄여 보내면 충분
+
 # 운영 매니저는 여러 도구를 순서대로 부르는 판단이 필요해서 더 큰 모델을 기본값으로
 MANAGER_MODEL = os.environ.get("AI_MANAGER_MODEL", "claude-sonnet-5-5")
 MANAGER_MAX_STEPS = 30  # 도구 호출 반복 상한 (무한 반복 방지)

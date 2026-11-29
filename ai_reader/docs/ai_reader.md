@@ -6,7 +6,9 @@ from ai_reader import read_text, read_document, make_guide, make_ticket_pdf, mak
 
 | 함수 | 입력 | 출력 | 상태 |
 |---|---|---|---|
-| `read_document(image_bytes)` | 사진 바이트 | 판독 JSON (고정된 가짜) | **임시**. 나중에 사진→글자 후 `read_text` 호출로 교체 |
+| `read_document(image_bytes)` | 사진 바이트 | 판독 JSON | 사진 → 글자(`image_to_text`, 이미지 LLM) → `read_text`. LLM 키 없으면 `PhotoReadingUnavailable`. `stub=True`면 예전 가짜 결과 |
+| `image_to_text(image_bytes)` | 사진 바이트 (JPG·PNG·WEBP, 5MB 이하) | 옮겨 적은 글자 | 해석은 안 함. 개인정보는 *로 가림 |
+| `read_receipt_image(image_bytes)` | 영수증 사진 | `read_receipt` 결과 | |
 | `read_text(text, today=None, use_llm=True)` | 예약 문자·메모 | 판독 JSON | LLM 판독 + 규칙 검증. 키가 없으면 규칙 기반으로 대신 판독 |
 | `make_guide(reservation, plan, target, today=None)` | 아래 참고 | 안내 문구 `str` | target: `"senior"` · `"guardian"` · `"driver"` |
 | `make_ticket_pdf(reservation, plan, out_path)` | 아래 참고 | PDF 경로 | 같은 이름의 .html도 저장 |
@@ -81,10 +83,15 @@ reservation = {"senior_name": "김순자", "village": "A마을", **read_text(문
 - **안내 문구**: LLM 문구가 탑승 시각·장소·금식 안내를 빠뜨리거나, 어르신 문장이 너무 길거나, "08:10" 같은 숫자 표기를 쓰면 버리고 템플릿 문구를 써요. `make_guide(..., return_meta=True)`로 어느 쪽을 썼는지 볼 수 있어요.
 - LLM 호출이 실패해도 예외로 멈추지 않고 규칙 기반·템플릿으로 계속 동작해요.
 
-## 4. 나중에 사진이 생기면
-`reader.py`의 `read_document()`를 아래처럼 바꾸면 끝이에요.
+## 4. 사진 판독 (2026-11-28)
+사진은 이미지 입력 LLM이 **글자만 옮겨 적고**, 해석과 규칙 검증은 글자 판독과 똑같이 `read_text` / `read_receipt`가 해요.
 ```python
-def read_document(image_bytes):
-    text = ocr(image_bytes)   # 사진 → 글자 (OCR 또는 이미지 입력 LLM)
-    return read_text(text)
+from ai_reader import read_document, read_receipt_image, image_to_text, PhotoReadingUnavailable
+try:
+    r = read_document(photo_bytes)          # = read_text(image_to_text(photo_bytes))
+except PhotoReadingUnavailable as e:
+    print(e)                                # 화면에 그대로 보여 줘도 되는 쉬운 안내
 ```
+- LLM 키가 없으면 `"사진 판독이 아직 켜져 있지 않아요. \"글자로 입력\"을 써 주세요."`
+- 서버 주소 코드(D용): [for_D_server.md](for_D_server.md)
+- 모델: `AI_OCR_MODEL` (기본 claude-sonnet-5-5)

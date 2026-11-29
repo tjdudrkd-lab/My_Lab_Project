@@ -22,14 +22,14 @@ PLAN = {"pickup_at": "2026-11-20T08:10", "pickup_place": "A마을 마을회관 �
 
 class ReadDocumentStub(unittest.TestCase):
     def test_returns_fixed_schema(self):
-        r = read_document(b"anything")
+        r = read_document(b"anything", stub=True)
         self.assertEqual(r["source"], "stub")
         for key in ("status", "hospital", "visit_date", "visit_time", "need_companion", "prep", "stay_hours"):
             self.assertIn(key, r)
 
     def test_copy_is_independent(self):
-        read_document(b"")["prep"].append("x")
-        self.assertEqual(read_document(b"")["prep"], ["전날 밤 9시 이후 금식"])
+        read_document(b"", stub=True)["prep"].append("x")
+        self.assertEqual(read_document(b"", stub=True)["prep"], ["전날 밤 9시 이후 금식"])
 
 
 class ReadText(unittest.TestCase):

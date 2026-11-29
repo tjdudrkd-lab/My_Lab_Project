@@ -1,6 +1,9 @@
 {
   "vehicles": 3,
   "spare_vehicles": 1,
+  "route_vehicles": null,
+  "circular": true,
+  "chain_max_idle_min": 30,
   "vehicle_capacity": 15,
   "arrival_margin_min": 30,
   "boarding_min": 3,
@@ -8,6 +11,8 @@
   "after_done_min": 30,
   "return_mode": "call",
   "max_wait_min": 30,
+  "return_grouping": "route",
+  "max_detour_min": 15,
   "return_rounds": [
     "10:00",
     "12:00",
