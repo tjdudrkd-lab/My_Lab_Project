@@ -6,8 +6,9 @@ import 'api.dart';
 import 'reservation_repository.dart';
 
 /// 기사 "운행 시작" ~ "운행 끝" 동안 정해진 간격으로 차 위치를 서버에 보냄.
-/// 서버: POST /vehicles/{차량}/location  {lat, lng, time, trip_id}  (D 작업, 팀 계획 기준)
-/// 위치는 최근 1건만 서버에 남기고, 운행 끝나면 지우는 건 서버(D)가 맡음.
+/// 서버: POST /vehicles/{차량}/location  {lat, lng, time, trip_id}  (backend/location.py, C 작성)
+/// 운행 끝: POST /vehicles/{차량}/location/end → 서버가 저장된 위치를 지움 (보호자 지도에서 사라짐)
+/// 서버 코드: backend/location.py (C 작성)
 class LocationSender {
   final String vehicleId;
   final Duration every;
@@ -48,6 +49,17 @@ class LocationSender {
     _timer = null;
   }
 
+  /// 운행 끝: 보내기를 멈추고 서버에 남은 위치도 지움
+  Future<void> end() async {
+    stop();
+    if (!sendToServer) return;
+    try {
+      await Api.post('/vehicles/${Uri.encodeComponent(vehicleId)}/location/end');
+    } catch (_) {
+      // 못 지워도 10분 지나면 서버가 오래된 위치로 보고 보호자에게 안 보여 줌
+    }
+  }
+
   Future<void> _sendOnce() async {
     try {
       final p = await Geolocator.getCurrentPosition(
@@ -69,7 +81,7 @@ class LocationSender {
       onStatus('$hm 위치 보냄');
     } on ApiException catch (e) {
       if (e.statusCode == 404 || e.statusCode == 405) {
-        onStatus('서버에 위치 주소가 아직 없어요 (D 작업 중). 위치만 확인하고 있어요.');
+        onStatus('서버에 위치 주소가 없어요. 서버를 최신 코드로 다시 켜 주세요.');
       } else {
         onStatus('위치를 보내지 못했어요: ${e.message}');
       }

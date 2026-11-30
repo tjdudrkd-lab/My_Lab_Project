@@ -8,6 +8,7 @@ import '../models/trip.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/timeline.dart';
+import 'guardian_map_screen.dart';
 import 'notifications_screen.dart';
 import 'ticket_screen.dart';
 
@@ -201,6 +202,23 @@ class _GuardianScreenState extends State<GuardianScreen> {
             const SizedBox(width: 10),
             Expanded(flex: 2, child: _HomeTile(trip: trip)),
           ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      PillButton(
+        label: '지금 셔틀 위치 보기',
+        icon: Icons.location_on,
+        background: Colors.white,
+        foreground: AppColors.navy,
+        borderColor: AppColors.line,
+        height: 60,
+        fontSize: 17,
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => GuardianMapScreen(
+                elderName: trip.elderName, relation: trip.relation),
+          ),
         ),
       ),
       const SizedBox(height: 12),
