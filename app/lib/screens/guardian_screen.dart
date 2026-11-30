@@ -446,40 +446,64 @@ class _EventText extends StatelessWidget {
     final color = event.isNow
         ? AppColors.red
         : (event.isDone ? AppColors.ink : AppColors.sub);
-    // 시각을 제목 글자와 같은 줄 높이(글자 밑선)에 맞춤
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
+    // 시각은 제목 줄과 같은 높이 가운데에 (장소 줄은 그 아래).
+    // 시각 칸은 폭을 고정하고 숫자 끝(분)을 오른쪽에 맞춰서, 줄마다 ':' 위치가 같게 (세로로 가지런히)
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Text(
                 event.title,
                 style: TextStyle(
                   fontSize: 17,
+                  height: 1.3,
                   fontWeight: event.isNow ? FontWeight.w900 : FontWeight.w700,
                   color: color,
                 ),
               ),
-              if (event.place.isNotEmpty)
-                Text(
-                  event.place,
-                  style: const TextStyle(fontSize: 13, color: AppColors.sub),
-                ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            _TimeCell(time: event.time, now: event.isNow),
+          ],
         ),
-        Text(
-          formatHm(event.time),
-          style: TextStyle(
-            fontFeatures: const [FontFeature.tabularFigures()],
-            fontSize: 14,
-            fontWeight: event.isNow ? FontWeight.w700 : FontWeight.w500,
-            color: event.isNow ? AppColors.red : AppColors.sub,
+        if (event.place.isNotEmpty)
+          Text(
+            event.place,
+            style: const TextStyle(fontSize: 13, color: AppColors.sub),
           ),
-        ),
+      ],
+    );
+  }
+}
+
+/// 다녀오는 길 시각 칸: "9:02", "10:01", "10:30~" 의 ':' 가 위아래로 한 줄에 오게.
+/// 숫자는 같은 폭 글꼴로 오른쪽 맞춤, "~" 는 숫자 칸 밖 작은 칸에 따로 둠
+class _TimeCell extends StatelessWidget {
+  final String time;
+  final bool now;
+
+  const _TimeCell({required this.time, required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    final raw = time.trim();
+    final open = raw.endsWith('~'); // "10:30~" = 그 시각부터
+    final hm = formatHm(open ? raw.substring(0, raw.length - 1) : raw);
+    final style = TextStyle(
+      fontFeatures: const [FontFeature.tabularFigures()],
+      fontSize: 15,
+      height: 1.3,
+      fontWeight: now ? FontWeight.w800 : FontWeight.w600,
+      color: now ? AppColors.red : AppColors.sub,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(width: 50, child: Text(hm, textAlign: TextAlign.right, style: style, softWrap: false, overflow: TextOverflow.visible)),
+        SizedBox(width: 14, child: Text(open ? '~' : '', style: style)),
       ],
     );
   }
