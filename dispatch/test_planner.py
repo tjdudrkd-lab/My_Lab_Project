@@ -9,7 +9,7 @@ import unittest
 from fake_data import make_fake_reservations, pick_cases
 from planner import confirm_return, make_plan, ready_min, replan, to_min
 from travel import CONFIG
-from views import driver_view, josa, rider_view, vehicle_label
+from views import driver_view, josa, operator_alerts, rider_view, vehicle_label
 from live import _sequence, rider_live, trip_live, trip_path
 from travel import STOPS
 
@@ -460,6 +460,36 @@ class SameDayCancel(unittest.TestCase):
         self.assertNotIn(("오는편", rid), seats)
         with self.assertRaises(ValueError):
             confirm_return(new, rid, "12:00")
+
+
+class Alerts(unittest.TestCase):
+    """운영자 알림: 차량 부족·지연·예비 차량·혼잡 시간."""
+
+    def test_normal_day_has_no_urgent(self):
+        plan = make_plan(make_fake_reservations())
+        self.assertEqual(operator_alerts(plan)["counts"]["긴급"], 0)
+        for a in plan["alerts"]:
+            self.assertTrue(a["message"] and a["action"])
+
+    def test_shortage_is_urgent_and_first(self):
+        old = {k: CONFIG[k] for k in ("vehicles", "spare_vehicles")}
+        CONFIG.update(vehicles=2, spare_vehicles=0)
+        try:
+            plan = make_plan(make_fake_reservations(n=50, seed=3))
+        finally:
+            CONFIG.update(old)
+        alerts = plan["alerts"]
+        self.assertEqual(alerts[0]["level"], "긴급")
+        kinds = {a["type"] for a in alerts}
+        self.assertIn("차량 부족", kinds)
+        self.assertIn("차량 대수", kinds)
+        missing = {t["trip_id"] for t in plan["trips"] if t["vehicle"] is None}
+        self.assertEqual(missing, {a["trip_id"] for a in alerts if a["type"] == "차량 부족"})
+
+    def test_delay_alert_matches_trip(self):
+        plan = make_plan(make_fake_reservations())
+        delayed = {t["trip_id"] for t in plan["trips"] if t.get("delay_min", 0) > 0}
+        self.assertEqual(delayed, {a["trip_id"] for a in plan["alerts"] if a["type"] == "출발 지연"})
 
 
 if __name__ == "__main__":

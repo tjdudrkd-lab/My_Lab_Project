@@ -40,7 +40,7 @@ cd dispatch
 python run_demo.py      # 운행 계획 → "진료 끝" 호출 3건 → 재계획 4건
 python simulate.py      # 귀가 방식 비교 (고정 회차 vs 호출형 15·30·45·60분)
 python api_example.py   # D(백엔드) 연결 예제: 언제 무엇을 부르고 저장·알림하나
-python test_planner.py  # 자동 테스트 39개, 호출·재계획은 데이터 6세트에서 확인 (코드를 고친 뒤 전부 OK인지)
+python test_planner.py  # 자동 테스트 42개, 호출·재계획은 데이터 6세트에서 확인 (코드를 고친 뒤 전부 OK인지)
 ```
 결과: 터미널 출력 + `output/` 폴더 (`plan_example.json` → `plan_after_calls.json` → `plan_after_replan.json`, `simulation_result.csv`)
 
@@ -91,6 +91,23 @@ last = store.get_vehicle_location("V1")          # {"lat":..., "lng":..., "time"
 info = rider_live(plan, "r014", last["lat"], last["lng"], last["time"], passed=지난_정류장)
 # info["message"] → "집에 약 15분 뒤 도착해요 (1:20쯤)."
 ```
+
+## 운영자 알림 (`plan["alerts"]`, `views.operator_alerts(plan)`)
+
+`make_plan`·`confirm_return`·`replan`이 돌려주는 plan마다 운영자가 바로 움직일 수 있는 알림 목록이 들어 있다. 각 항목: `level`(긴급·주의·참고), `type`, `date`, `time`, `message`(무슨 일), `action`(할 일), `trip_id`, `reservation_ids`. 긴급 → 주의 → 참고, 같은 등급은 시각 순.
+
+| 등급 | 종류 | 예시 |
+|---|---|---|
+| 긴급 | 차량 부족 | "07:52 북부 병원 가는 차에 배정할 차가 없어요 (어르신 10명)" → 차를 더 구하거나 시간 변경·대체 이동 안내 |
+| 긴급 | 차량 대수 | "이 날은 동시에 차가 최대 6대 필요한데 지금 4대예요" |
+| 긴급 | 약속 지연 | 안내한 귀가 출발 시각을 못 지킴 → 바뀐 시각을 바로 알리기 |
+| 긴급 | 대체 이동 | 운행 종료 이후·가는 편 결행 등 셔틀로 못 모시는 어르신 |
+| 주의 / 참고 | 출발 지연 | 차가 모두 운행 중이라 귀가 차가 늦게 출발 (15분 이상이면 주의) |
+| 참고 | 예비 차량 | "예비 차량이 3번 운행해요 (11:30, 13:30, 15:30)" → 예비 기사님께 미리 알리기 |
+| 참고 | 혼잡 시간 | "11:44~12:05 차 4대가 모두 운행 중이에요" (10분 이상만) |
+
+`operator_alerts(plan)` → `{"headline": "긴급 2건 · 주의 1건", "counts": {...}, "items": [...]}` (운영자 화면 맨 위). 기존 `warnings`(글자 목록)도 그대로 있다.
+⚠️ 어르신·보호자에게 plan을 보여줄 때는 `alerts`, `absent`도 `warnings`처럼 빼야 한다 (다른 승객 예약번호가 들어 있음).
 
 ## 입구 함수 (`planner.py`)
 | 함수 | 하는 일 | 누가 부르나 |

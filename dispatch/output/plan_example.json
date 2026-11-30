@@ -1398,6 +1398,59 @@
   "warnings": [
     "차량 대기로 출발 2분 지연: 2026-11-20_WJSV_R2_ret_1332_3"
   ],
+  "alerts": [
+    {
+      "level": "참고",
+      "type": "예비 차량",
+      "date": "2026-11-20",
+      "time": "11:30",
+      "message": "예비 차량이 3번 운행해요 (11:30, 13:30, 15:30)",
+      "action": "예비 기사님께 출근 시간을 미리 알려 주세요",
+      "trip_id": null,
+      "reservation_ids": [
+        "r008",
+        "r010",
+        "r019",
+        "r020",
+        "r017",
+        "r027",
+        "r026",
+        "r034"
+      ]
+    },
+    {
+      "level": "참고",
+      "type": "혼잡 시간",
+      "date": "2026-11-20",
+      "time": "11:44",
+      "message": "11:44~12:05 차 4대가 모두 운행 중이에요",
+      "action": "이때 진료가 끝나는 어르신은 귀가 차를 더 기다릴 수 있어요",
+      "trip_id": null,
+      "reservation_ids": []
+    },
+    {
+      "level": "참고",
+      "type": "출발 지연",
+      "date": "2026-11-20",
+      "time": "13:30",
+      "message": "차가 모두 운행 중이라 남부 (신림·귀래) 귀가 차가 2분 늦게 출발해요 (13:30 → 13:32, 어르신 1명)",
+      "action": "예비 기사님을 미리 대기시키면 줄일 수 있어요",
+      "trip_id": "2026-11-20_WJSV_R2_ret_1332_3",
+      "reservation_ids": [
+        "r014"
+      ]
+    },
+    {
+      "level": "참고",
+      "type": "혼잡 시간",
+      "date": "2026-11-20",
+      "time": "15:30",
+      "message": "15:30~15:59 차 4대가 모두 운행 중이에요",
+      "action": "이때 진료가 끝나는 어르신은 귀가 차를 더 기다릴 수 있어요",
+      "trip_id": null,
+      "reservation_ids": []
+    }
+  ],
   "summary": {
     "reservations_in": 36,
     "planned": 34,
@@ -1415,6 +1468,7 @@
     "delayed_departures": 1,
     "vehicles_needed": 4,
     "absent": 0,
+    "alerts_urgent": 0,
     "return_wait_avg_min": 49.8,
     "return_wait_max_min": 62,
     "idle_wait_avg_min": 19.8,
