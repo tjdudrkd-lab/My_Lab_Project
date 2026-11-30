@@ -320,6 +320,18 @@ class Views(unittest.TestCase):
         self.assertEqual(josa("예비 차량", "이가"), "예비 차량이")
 
 
+class Coordinates(unittest.TestCase):
+    def test_views_have_coordinates(self):
+        plan = make_plan(make_fake_reservations())
+        for v in ("V1", "V2", "V3"):
+            for run in driver_view(plan, v)["runs"]:
+                for st in run["stops"]:
+                    self.assertTrue(37 < st["lat"] < 38 and 127 < st["lng"] < 129, st)
+        rid = plan["trips"][0]["stops"][0]["riders"][0]["reservation_id"]
+        rv = rider_view(plan, rid)
+        self.assertIn("lat", rv["outbound"]["pickup_xy"])
+
+
 class Live(unittest.TestCase):
     """실시간 위치 → 도착 예상 (보호자 지도)."""
 

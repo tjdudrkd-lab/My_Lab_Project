@@ -60,8 +60,8 @@ python test_planner.py  # 자동 테스트 29개, 호출·재계획은 데이터
 
 | 함수 | 화면 | 주요 값 |
 |---|---|---|
-| `rider_view(plan, 예약번호)` | 어르신 홈·탑승권·보호자 | `outbound`(호차·탑승 시각·장소·병원 도착), `return`(출발 시각, `time_text`="13:30쯤"/"13:30", 확정 여부, 집 도착), `prep`, `need_companion`, `timeline`, `status` |
-| `driver_view(plan, 차량, 날짜)` | 기사 운행표 | 운행별 시간·노선, 정류장마다 승차/하차 인원·`names`, 특이사항(동행 필요) |
+| `rider_view(plan, 예약번호)` | 어르신 홈·탑승권·보호자 | `outbound`(호차·탑승 시각·장소·`pickup_xy` 좌표·병원 도착), `return`(출발 시각, `time_text`="13:30쯤"/"13:30", 확정 여부, 집 도착, `home_xy`), `prep`, `need_companion`, `timeline`, `status` |
+| `driver_view(plan, 차량, 날짜)` | 기사 운행표 | 운행별 시간·노선, 정류장마다 승차/하차 인원·`names`·좌표(`lat`, `lng`, 길안내용), 특이사항(동행 필요) |
 
 - **승객 이름**: `make_plan`에 넘기는 예약에 `"name"`을 넣으면 plan의 `riders`와 `driver_view`의 `names`에 그대로 들어감 (없으면 빈 값)
 
