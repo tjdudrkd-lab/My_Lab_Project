@@ -28,10 +28,11 @@ import random
 from pathlib import Path
 
 from fake_data import DAILY_RESERVATIONS, make_fake_reservations
-from planner import expected_done, make_plan, to_hhmm
+from planner import expected_done, make_plan, to_hhmm, to_min
 from travel import CONFIG
 
 SCENARIOS = [
+    ("즉시 출발", {"return_mode": "call", "max_wait_min": 0, "circular": False}),
     ("고정 회차(2시간)", {"return_mode": "fixed", "circular": False}),
     ("호출형 30분", {"return_mode": "call", "max_wait_min": 30, "circular": False}),
     ("호출형 30분 + 순환", {"return_mode": "call", "max_wait_min": 30, "circular": True}),
@@ -57,11 +58,20 @@ def run_once(name, overrides, seed):
     old = {k: CONFIG.get(k) for k in overrides}
     CONFIG.update(overrides)
     try:
-        s = make_plan(with_actual_times(make_fake_reservations(seed=seed), seed))["summary"]
+        plan = make_plan(with_actual_times(make_fake_reservations(seed=seed), seed))
+        s = plan["summary"]
     finally:
         CONFIG.update(old)
     vehicles = CONFIG["vehicles"] + (1 if s["spare_trips"] else 0)
     links, saved = s["circular_links"], s["deadhead_saved_min"]
+    home, ride = [], []      # 약 받고 집 도착까지, 귀가 차 안 시간
+    for t in plan["trips"]:
+        if t["direction"] != "오는편":
+            continue
+        for st in t["stops"]:
+            for r in st["riders"]:
+                home.append(to_min(st["time"]) - to_min(r["ready_time"]))
+                ride.append(to_min(st["time"]) - to_min(t["depart_time"]))
     return {
         "scenario": name, "seed": seed,
         "idle_avg": s["idle_wait_avg_min"], "idle_max": s["idle_wait_max_min"],
@@ -71,6 +81,8 @@ def run_once(name, overrides, seed):
         "shortage": s["vehicle_shortage"],
         "per_vehicle": round(s["planned"] / vehicles, 1),
         "links": links, "saved": saved,
+        "home_avg": mean(home) if home else 0, "home_max": max(home) if home else 0,
+        "ride_avg": mean(ride) if ride else 0,
     }
 
 
@@ -90,6 +102,9 @@ if __name__ == "__main__":
             "약 받고 대기 평균(분)": mean([r["idle_avg"] for r in rows]),
             "약 받고 대기 최대(분)": max(r["idle_max"] for r in rows),
             "진료 끝부터 대기 평균(분)": mean([r["wait_avg"] for r in rows]),
+            "약 받고 집 도착까지 평균(분)": mean([r["home_avg"] for r in rows]),
+            "약 받고 집 도착까지 최대(분)": max(r["home_max"] for r in rows),
+            "귀가 차 안 평균(분)": mean([r["ride_avg"] for r in rows]),
             "귀가 운행(회)": mean([r["return_trips"] for r in rows]),
             "평균 합승(명)": mean([r["pool"] for r in rows]),
             "예비 차량 사용(회)": mean([r["spare"] for r in rows]),
@@ -107,6 +122,18 @@ if __name__ == "__main__":
         print(f"[{row['방식']}]")
         for k, v in list(row.items())[1:]:
             print(f"   {k}: {v}")
+    # 개발계획서 정량 목표와 비교
+    by = {r["방식"]: r for r in table}
+    pick, fixed, now = by["호출형 30분 + 순환"], by["고정 회차(2시간)"], by["즉시 출발"]
+    k = "약 받고 대기 평균(분)"
+    per = pick["1대당 이송(명)"]
+    print("\n=== 개발계획서 목표 확인 (채택: 호출형 30분 + 순환, 차량 3 + 예비 1) ===")
+    print(f"1) 귀가 평균 대기: 채택 {pick[k]}분 / 고정 회차 {fixed[k]}분 / 즉시 출발 {now[k]}분"
+          f"  → 고정 회차 대비 {round((1 - pick[k] / fixed[k]) * 100)}% 감소")
+    print(f"   (즉시 출발은 한 명씩 바로 떠나서 차가 금방 모자라고, 운행 {now['귀가 운행(회)']}회·"
+          f"차 없어 늦은 출발 {now['차 없어 늦은 출발(회)']}회)")
+    print(f"2) 차량 1대당 하루 이송: {per}명 = 1:1 동행(2~3명)의 {per / 3:.1f}~{per / 2:.1f}배"
+          f" (예비 차량도 1대로 셈. 예비 없이 3대면 {by['호출형 30분 + 순환, 예비 없음']['1대당 이송(명)']}명)")
     print("\n참고: 1:1 병원동행은 차량 1대가 하루 2~3명 이송 (개발계획서)")
     print("약 받고 대기 = 수납·약국(30분)을 마친 뒤 귀가 차 출발까지")
 
