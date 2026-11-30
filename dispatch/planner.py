@@ -183,9 +183,14 @@ def _outbound(date, hosp, route, group, seq):
     for i in range(len(stop_ids) - 2, -1, -1):
         times[i] = times[i + 1] - get_travel_time(stop_ids[i], stop_ids[i + 1]) - CONFIG["boarding_min"]
 
+    # 당일 취소·안 나오심(absent)인 사람도 시각 계산에는 그대로 넣는다 → 다른 어르신에게
+    # 이미 안내한 탑승 시각·차량이 바뀌지 않음. 명단에서만 빼고, 아무도 안 남은 정류장은 들르지 않음.
     stops = [{"stop": sid, "stop_name": STOPS[sid]["name"], "time": to_hhmm(t),
-              "riders": [_rider(r) for r in rows]}
+              "riders": [_rider(r) for r in rows if not r.get("absent")]}
              for (sid, rows), t in zip(_by_stop(group, stop_ids), times)]
+    stops = [st for st in stops if st["riders"]]
+    if not stops:
+        return None                       # 전원 취소 → 운행 없음 (차는 비워 둠)
     return {
         "trip_id": f"{date}_{hid}_{route}_out_{seq}",
         "date": date,
@@ -195,7 +200,7 @@ def _outbound(date, hosp, route, group, seq):
         "route_name": ROUTES[route],
         "depart_time": stops[0]["time"],
         "arrive_time": to_hhmm(arrive),
-        "passenger_count": len(group),
+        "passenger_count": sum(len(st["riders"]) for st in stops),
         "stops": stops,
         # 차량이 병원(차고지)에서 첫 거점까지 빈 차로 가는 시간까지 포함
         "_busy": (times[0] - get_travel_time(hid, stop_ids[0]), arrive),
@@ -482,13 +487,14 @@ def _pool_returns(date, hosp, riders, fleet, trips, warnings):
     for (p, route), fixed in sorted(groups.items()):
         fixed = sorted(fixed, key=lambda r: r["reservation_id"])
         while fixed:
-            part = compatible(fixed) if detour else fixed        # 우회 조건이 안 맞으면 차를 나눔
+            part = compatible(fixed) if detour else list(fixed)  # 우회 조건이 안 맞으면 차를 나눔
+            # (list 복사: 아래에서 fixed를 지우면서 돌기 때문에 같은 목록이면 사람이 빠짐 → 두 차에 중복 배정되던 버그)
             trip, v, g = place(route, part, p)
             if to_min(trip["depart_time"]) != p:
                 warnings.append(f"약속한 출발 {to_hhmm(p)}을 지킬 차량이 없어 {trip['depart_time']}에 출발: {trip['trip_id']}")
             book(trip, v, g, p)
             promised_trips.setdefault(route, []).append(trip)
-            for r in g:
+            for r in list(g):
                 queues[route].remove(r)
                 fixed.remove(r)
 
@@ -603,7 +609,9 @@ def _build(reservations, cancelled):
             group = sorted((r for r in day if _route(r) == route), key=lambda r: to_min(r["time"]))
             for i, g in enumerate(_chunk(group, lambda r: to_min(r["time"]),
                                          CONFIG["outbound_window_min"], cap), 1):
-                outs.append(_outbound(date, hosp, route, g, i))
+                t = _outbound(date, hosp, route, g, i)
+                if t:
+                    outs.append(t)
         for t in sorted(outs, key=lambda t: t["_busy"][0]):
             _assign(fleet, t, warnings)
         fleet.outs = outs
@@ -612,6 +620,8 @@ def _build(reservations, cancelled):
         # 2) 오는 편 (동적)
         riders = []
         for r in day:
+            if r.get("absent") or r.get("return_cancelled"):
+                continue                  # 당일 취소·안 나오심 → 귀가 차 필요 없음
             if ready_min(r) > last:
                 fallback.append(_no_return(r))
             else:
@@ -663,6 +673,7 @@ def _build(reservations, cancelled):
         "vehicle_shortage": sum(t["vehicle"] is None for t in trips),
         "delayed_departures": sum(1 for t in rets if t.get("delay_min", 0) > 0),
         "vehicles_needed": _vehicles_needed([t for t in trips if t["vehicle"]]),
+        "absent": sum(1 for r in ok if r.get("absent") or r.get("return_cancelled")),
         "return_wait_avg_min": round(sum(waits) / len(waits), 1) if waits else 0,   # 진료 끝 ~ 출발
         "return_wait_max_min": max(waits) if waits else 0,
         "idle_wait_avg_min": round(sum(idle) / len(idle), 1) if idle else 0,        # 약 받은 뒤 순수 대기
@@ -677,6 +688,11 @@ def _build(reservations, cancelled):
         "summary": summary,
         "reservations": rows,
         "cancelled": deepcopy(cancelled),
+        # 당일 취소·안 나오심: [{"reservation_id", "type", "direction", "time"}]
+        "absent": [{"reservation_id": r["reservation_id"], "type": r.get("absent") or "귀가 취소",
+                    "direction": "오는편" if not r.get("absent") else "전체",
+                    "time": r.get("absent_time")}
+                   for r in ok if r.get("absent") or r.get("return_cancelled")],
     }
 
 
@@ -734,6 +750,8 @@ def confirm_return(plan: dict, reservation_id: str, done_time: str) -> dict:
     target = next((r for r in rows if r.get("reservation_id") == reservation_id), None)
     if target is None or _check(target):
         raise ValueError(f"배차된 예약이 아님: {reservation_id}")
+    if target.get("absent") or target.get("return_cancelled"):
+        raise ValueError(f"당일 취소된 예약: {reservation_id}")
 
     before = target.get("return_round")
     target["done_time"] = done_time
@@ -768,6 +786,11 @@ def replan(plan: dict, event: dict) -> dict:
              귀가편이면 그 승객들은 원래 출발 시각 이후 다음 차로 (호출형 합승이면 다시 합승 대기열로)
       {"type": "결행", "date": "2026-11-20", "round": "14:00", "route": "R1"(생략하면 전 노선)}
           -> 고정 회차 방식 전용: 그 귀가 회차 취소 (예: 폭설)
+      {"type": "취소", "reservation_id": "r005", "time": "07:30"(선택), "direction": "전체"(기본)|"오는편"}
+          -> 당일 취소. 전체: 가는 편·귀가 모두 빠짐 / 오는편: 병원에 갔지만 가족 차로 귀가 등
+      {"type": "안나오심", "reservation_id": "r005", "time": "07:52"(선택)}
+          -> 기사가 정류장에서 기다렸는데 안 나오심. 가는 편·귀가 모두 빠짐 (보호자에게 알림 필요)
+         두 경우 모두 다른 어르신의 탑승 시각·차량은 바뀌지 않는다 (이미 안내한 시각).
 
     반환: {"plan": 새 계획, "changes": [바뀐 승객], "affected": [예약번호], "message": 설명}
     """
@@ -816,6 +839,19 @@ def replan(plan: dict, event: dict) -> dict:
             cancelled.append({"date": event["date"], "round": event["round"], "route": event.get("route")})
             where = ROUTES[event["route"]] if event.get("route") else "전 노선"
             message = f"{event['date']} {event['round']} 귀가 회차 결행 ({where})"
+    elif kind in ("취소", "안나오심"):
+        r = by_id.get(event.get("reservation_id"))
+        if r is None or _check(r):
+            raise ValueError(f"배차된 예약이 아님: {event.get('reservation_id')}")
+        if kind == "취소" and event.get("direction") == "오는편":
+            r["return_cancelled"] = True
+            message = f"{r['reservation_id']} 귀가 차 취소 (가족 차 등)"
+        else:
+            r["absent"] = "안 나오심" if kind == "안나오심" else "취소"
+            message = f"{r['reservation_id']} {'정류장에 안 나오심' if kind == '안나오심' else '당일 취소'}"
+        if event.get("time"):
+            r["absent_time"] = event["time"]
+        r.pop("promised", None)
     else:
         raise ValueError(f"모르는 이벤트: {kind}")
 
