@@ -4,6 +4,7 @@ import '../../app_colors.dart';
 import '../../data/api.dart';
 import '../../data/auth_repository.dart';
 import '../../data/session.dart';
+import '../../widgets/common.dart';
 import 'auth_widgets.dart';
 
 /// 운영자: 가입 심사 (서류 대면 확인 체크 → 승인/반려) + 초대 코드 만들기
@@ -131,43 +132,51 @@ class _OperatorReviewScreenState extends State<OperatorReviewScreen> {
       'driver': '운전면허증 확인',
       'operator': '재직 확인',
     }[role]!;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SoftCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Text('${u['name']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                Flexible(
+                  child: Text('${u['name']}',
+                      style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: AppColors.ink)),
+                ),
                 const SizedBox(width: 8),
-                Chip(label: Text(item['type'] == 'add_role' ? '${roleKo[role]} 추가' : roleKo[role]!)),
+                Tag(
+                  text: item['type'] == 'add_role' ? '${roleKo[role]} 추가' : roleKo[role]!,
+                  background: AppColors.navyTint,
+                  foreground: AppColors.navy,
+                ),
               ],
             ),
-            Text(_detail(u), style: const TextStyle(fontSize: 15, color: AppColors.slate, height: 1.5)),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
+            const SizedBox(height: 4),
+            Text(_detail(u), style: const TextStyle(fontSize: 15, color: AppColors.sub, height: 1.5)),
+            const SizedBox(height: 12),
+            AuthCheck(
+              text: docs,
               value: _checked.contains(id),
-              onChanged: (v) => setState(() => v == true ? _checked.add(id) : _checked.remove(id)),
-              title: Text(docs, style: const TextStyle(fontSize: 16)),
+              onChanged: (v) => setState(() => v ? _checked.add(id) : _checked.remove(id)),
             ),
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
+                  child: WideButton(
+                    label: '반려',
+                    outlined: true,
+                    color: AppColors.red,
+                    height: 52,
                     onPressed: () => _reject(item),
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade800, minimumSize: const Size.fromHeight(48)),
-                    child: const Text('반려'),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: FilledButton(
+                  child: WideButton(
+                    label: '승인',
+                    height: 52,
                     onPressed: _checked.contains(id) ? () => _approve(item) : null,
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.pine, minimumSize: const Size.fromHeight(48)),
-                    child: const Text('승인'),
                   ),
                 ),
               ],
@@ -185,22 +194,31 @@ class _OperatorReviewScreenState extends State<OperatorReviewScreen> {
       children: [
         Row(
           children: [
-            Expanded(child: WideButton(label: '기사 초대 코드', outlined: true, onPressed: () => _invite('driver'))),
-            const SizedBox(width: 12),
-            Expanded(child: WideButton(label: '운영자 초대 코드', outlined: true, color: AppColors.slate, onPressed: () => _invite('operator'))),
+            Expanded(
+                child: WideButton(label: '기사 초대 코드', outlined: true, height: 52, onPressed: () => _invite('driver'))),
+            const SizedBox(width: 10),
+            Expanded(
+                child: WideButton(
+                    label: '운영자 초대 코드', outlined: true, height: 52, onPressed: () => _invite('operator'))),
           ],
         ),
         const SizedBox(height: 20),
         Row(
           children: [
-            Text('대기 ${_items.length}건', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            Text('심사 대기 ${_items.length}건',
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.ink)),
             const Spacer(),
-            TextButton(onPressed: _load, child: const Text('새로고침')),
+            TextButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh, color: AppColors.navy, size: 20),
+              label: const Text('새로고침',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.navy)),
+            ),
           ],
         ),
         const SizedBox(height: 8),
         if (_loading) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
-        if (!_loading && _items.isEmpty) const Text('심사할 신청이 없어요', style: TextStyle(fontSize: 17, color: AppColors.slate)),
+        if (!_loading && _items.isEmpty) const AuthEmptyText('심사할 신청이 없어요'),
         for (final item in _items) _card(item),
       ],
     );

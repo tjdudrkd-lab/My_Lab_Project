@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../app_colors.dart';
 import '../../data/session.dart';
 import '../../widgets/big_button.dart';
+import '../../widgets/logo.dart';
 import '../driver_screen.dart';
 import '../elder_screen.dart';
 import '../guardian_screen.dart';
@@ -43,17 +44,20 @@ class HubScreen extends StatelessWidget {
     return AuthPage(
       showBack: false,
       children: [
-        Text('${Session.name} 님, 안녕하세요', style: const TextStyle(fontSize: 18, color: AppColors.slate)),
+        const Align(alignment: Alignment.centerLeft, child: HangeoleumLogo()),
+        const SizedBox(height: 28),
+        Text('${Session.name} 님, 안녕하세요',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: AppColors.sub)),
         const SizedBox(height: 4),
         Text(roles.length > 1 ? '어느 화면으로 들어갈까요?' : '오늘도 한걸음',
-            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.ink)),
-        const SizedBox(height: 24),
+            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: AppColors.ink, letterSpacing: -1)),
+        const SizedBox(height: 22),
         if (roles.contains('elder')) ...[
           BigButton(
             label: '내 병원 셔틀',
             description: '서류를 찍고 차 타는 시간을 확인해요',
             icon: Icons.elderly,
-            color: AppColors.pine,
+            color: AppColors.navy,
             large: true,
             onTap: () => _go(context, const ElderScreen()),
           ),
@@ -62,7 +66,7 @@ class HubScreen extends StatelessWidget {
             label: '보호자 연결 번호',
             description: '가족에게 숫자 6개를 알려 주세요',
             icon: Icons.pin,
-            color: AppColors.pineLight,
+            color: Colors.white,
             onTap: () => _go(context, const LinkCodeScreen()),
           ),
           const SizedBox(height: 16),
@@ -72,7 +76,7 @@ class HubScreen extends StatelessWidget {
             label: '가족 일정 보기',
             description: '병원 일정과 탑승·귀가 알림을 봐요',
             icon: Icons.family_restroom,
-            color: AppColors.guardianBlue,
+            color: AppColors.yellow,
             onTap: () => _go(context, const GuardianScreen()),
           ),
           const SizedBox(height: 12),
@@ -80,7 +84,7 @@ class HubScreen extends StatelessWidget {
             label: '어르신 연결하기',
             description: '어르신 화면의 숫자 6개를 입력해요',
             icon: Icons.link,
-            color: AppColors.guardianBlue,
+            color: Colors.white,
             onTap: () => _go(context, const GuardianLinkScreen()),
           ),
           const SizedBox(height: 16),
@@ -90,7 +94,7 @@ class HubScreen extends StatelessWidget {
             label: '오늘 운행표',
             description: '승차 순서와 승객 특이사항을 봐요',
             icon: Icons.directions_bus,
-            color: AppColors.busAmber,
+            color: AppColors.navy,
             onTap: () => _go(context, const DriverScreen()),
           ),
           const SizedBox(height: 16),
@@ -100,7 +104,7 @@ class HubScreen extends StatelessWidget {
             label: '운행 계획 승인',
             description: '운행 계획과 확인할 예약을 봐요',
             icon: Icons.fact_check,
-            color: AppColors.slate,
+            color: AppColors.navy,
             onTap: () => _go(context, const OperatorScreen()),
           ),
           const SizedBox(height: 12),
@@ -108,7 +112,7 @@ class HubScreen extends StatelessWidget {
             label: '가입 심사 · 초대 코드',
             description: '가입 신청을 승인하고 기사 초대 코드를 만들어요',
             icon: Icons.how_to_reg,
-            color: AppColors.slate,
+            color: Colors.white,
             onTap: () => _go(context, const OperatorReviewScreen()),
           ),
           const SizedBox(height: 16),
@@ -120,10 +124,19 @@ class HubScreen extends StatelessWidget {
             child: WideButton(
               label: '${roleKo[r]} 이용 추가 신청',
               outlined: true,
+              height: 54,
               onPressed: () => _go(context, SignupFormScreen(role: r, addRole: true)),
             ),
           ),
-        WideButton(label: '로그아웃', outlined: true, color: AppColors.slate, onPressed: () => logoutAndGoLogin(context)),
+        const SizedBox(height: 8),
+        Center(
+          child: TextButton.icon(
+            onPressed: () => logoutAndGoLogin(context),
+            icon: const Icon(Icons.logout, color: AppColors.sub, size: 20),
+            label: const Text('로그아웃',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.sub)),
+          ),
+        ),
       ],
     );
   }

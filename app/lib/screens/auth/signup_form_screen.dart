@@ -133,14 +133,7 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
   }
 
   Widget _check(String text, bool value, ValueChanged<bool> onChanged) {
-    return CheckboxListTile(
-      contentPadding: EdgeInsets.zero,
-      controlAffinity: ListTileControlAffinity.leading,
-      activeColor: AppColors.pine,
-      value: value,
-      onChanged: (v) => setState(() => onChanged(v ?? false)),
-      title: Text(text, style: const TextStyle(fontSize: 17)),
-    );
+    return AuthCheck(text: text, value: value, onChanged: (v) => setState(() => onChanged(v)));
   }
 
   @override
@@ -156,6 +149,9 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
     return AuthPage(
       title: title,
       children: [
+        const Text('아래 칸을 채워 주세요',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: AppColors.sub)),
+        const SizedBox(height: 16),
         if (!widget.addRole) ...[
           LabeledField(label: '이름', controller: _name, hint: '홍길동'),
           LabeledField(
@@ -211,6 +207,7 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
             options: {for (final v in vehicles) v: '${v.substring(1)}호차'},
             onChanged: (v) => setState(() => _vehicle = v),
           ),
+        const SizedBox(height: 4),
         NoticeBox(docNotice),
         if (!widget.addRole) _check('(필수) 개인정보 수집·이용에 동의해요', _agreePrivacy, (v) => _agreePrivacy = v),
         if (_isElder) _check('(필수) 셔틀 승하차 기록 수집에 동의해요', _agreeRides, (v) => _agreeRides = v),
