@@ -144,10 +144,14 @@ def _role_fields(role, user_age, extra, consume_invite_for=None):
         if user_age >= ELDER_AGE:
             notices.append(f"만 {user_age}세이시네요. 셔틀을 직접 타시려면 어르신 이용도 함께 신청할 수 있어요.")
     elif role in ("driver", "operator"):
+        if role == "driver" and extra.get("location_consent") is not True:  # 초대 코드 쓰기 전에 확인
+            raise AuthError("운행 중 차량 위치 수집에 동의해 주세요")
         invite = _use_invite(extra.get("invite_code"), role, consume_invite_for)
         fields["org"] = invite["org"]
         if role == "driver":
             fields["vehicle"] = extra.get("vehicle") or None
+            fields["location_consent"] = True
+            fields["location_consent_at"] = now_iso()
     else:
         raise AuthError("없는 역할이에요")
     return fields, notices

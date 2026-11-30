@@ -33,6 +33,7 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
   bool _proxy = false;
   bool _agreePrivacy = false;
   bool _agreeRides = false;
+  bool _agreeLocation = false; // 기사: 운행 중 차량 위치
   bool _busy = false;
 
   String get _role => widget.role;
@@ -82,6 +83,7 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
     if (_isElder && !_agreeRides) return '승하차 기록 수집에 동의해 주세요';
     if (_role == 'guardian' && _relation == null) return '어르신과의 관계를 골라 주세요';
     if ((_role == 'driver' || _role == 'operator') && _invite.text.trim().isEmpty) return '초대 코드를 입력해 주세요';
+    if (_role == 'driver' && !_agreeLocation) return '운행 중 차량 위치 수집에 동의해 주세요';
     return null;
   }
 
@@ -90,6 +92,7 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
         'relation': _relation,
         'invite_code': _invite.text.trim().isEmpty ? null : _invite.text.trim(),
         'vehicle': _vehicle,
+        if (_role == 'driver') 'location_consent': _agreeLocation,
       };
 
   Future<void> _submit() async {
@@ -211,6 +214,11 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
         NoticeBox(docNotice),
         if (!widget.addRole) _check('(필수) 개인정보 수집·이용에 동의해요', _agreePrivacy, (v) => _agreePrivacy = v),
         if (_isElder) _check('(필수) 셔틀 승하차 기록 수집에 동의해요', _agreeRides, (v) => _agreeRides = v),
+        if (_role == 'driver') ...[
+          const NoticeBox('운행 중에만 차량 위치를 모아요. 가장 최근 위치 1개만 두고, 운행이 끝나면 지워요. '
+              '이 위치는 그 차에 타고 있는 어르신의 보호자만 볼 수 있어요.'),
+          _check('(필수) 운행 중 차량 위치 수집에 동의해요', _agreeLocation, (v) => _agreeLocation = v),
+        ],
         const SizedBox(height: 16),
         WideButton(label: widget.addRole ? '추가 신청하기' : '가입 신청하기', busy: _busy, onPressed: _submit),
       ],

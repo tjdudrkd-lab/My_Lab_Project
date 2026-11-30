@@ -2,7 +2,9 @@
 
 실행: backend 폴더에서  py test_operator_tools.py   (Firebase·AI 키 없이 돌아감)
 """
-import store
+import _fake_fastapi  # noqa: F401  (FastAPI 없는 컴퓨터에서도 시험되게, D 작성)
+
+import store  # noqa: E402
 
 store._store = store.LocalStore(store.BACKEND_DIR / "test_operator_data.json")
 store._store.path.unlink(missing_ok=True)

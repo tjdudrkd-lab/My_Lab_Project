@@ -77,6 +77,7 @@ class _DriverScreenState extends State<DriverScreen> {
     });
     final sender = LocationSender(
       vehicleId: _myVehicleId,
+      date: _date,
       sendToServer: _repo.isServer,
       currentTripId: _currentTripId,
       onStatus: (text) {

@@ -388,6 +388,12 @@ def _boarding_note(log, trip, stop, store):
         "sent": False,
         "created_at": now_iso(),
     })
+    # 보호자 휴대폰 푸시 (등록한 기기가 있을 때만. 실패해도 탑승 기록은 그대로)
+    import notify
+    guardians = [l["guardian_id"] for l in store.find("links", elder_id=log["user_id"]) if l.get("status") == "active"]
+    pushed, _ = notify.push(guardians, msg, data={"reservation_id": log["reservation_id"], "type": "탑승알림"})
+    if pushed:
+        store.update("notifications", f"{log['log_id']}_{log['event']}", {"pushed": pushed})
 
 
 def list_trip_logs(date=None, trip_id=None, reservation_id=None):

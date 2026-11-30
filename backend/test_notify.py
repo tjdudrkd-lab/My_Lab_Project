@@ -38,7 +38,7 @@ e = auth.signup("elder", "김말순", "01011112222", "123456", "19520314", {"pic
 g = auth.signup("guardian", "박민지", "01033334444", "guardian1", "19800602", {"relation": "자녀"}, today=TODAY)
 inv = auth.create_invite(OP, "driver")
 auth.signup("driver", "이정호", "01055556666", "driver123", "19750404",
-            {"invite_code": inv["code"], "vehicle": "V1"}, today=TODAY)
+            {"invite_code": inv["code"], "vehicle": "V1", "location_consent": True}, today=TODAY)
 for q in auth.list_requests(OP, today=TODAY):
     auth.review(OP, q["request_id"], True, docs_checked=True)
 ELDER = store.get_store().get("users", e["user"]["uid"])

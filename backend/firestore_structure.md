@@ -114,3 +114,13 @@ elder_id, expires_at, used
 
 ## links — 보호자 ↔ 어르신 연결 (문서 이름 = 어르신uid_보호자uid)
 elder_id, guardian_id, elder_name, guardian_name, relation, status(requested / active / ended)
+
+## vehicle_locations — 차량 위치 (문서 이름 = 차량 V1, **차 1대당 1개만**)
+vehicle, date, trip_id, leg(가는편/오는편), lat, lng, driver_id, updated_at
+- 기록을 쌓지 않음: 새 위치가 오면 덮어씀. 운행 끝(DELETE) 또는 20분 동안 새 위치가 없으면 삭제
+
+## push_tokens — 휴대폰 푸시 기기 (문서 이름 = 토큰의 sha256 앞 24자)
+uid, token, platform(web/android/ios), updated_at
+
+## users 에 추가된 칸 (기사)
+location_consent(true), location_consent_at — 가입 때 '운행 중 차량 위치 수집' 동의

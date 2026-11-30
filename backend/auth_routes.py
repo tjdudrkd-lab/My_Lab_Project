@@ -37,6 +37,7 @@ class SignupIn(BaseModel):
     relation: str | None = None     # 보호자: 자녀/배우자/손자녀/형제자매/요양보호사/기타 가족
     invite_code: str | None = None  # 기사·운영자
     vehicle: str | None = None      # 기사: V1~V3
+    location_consent: bool = False  # 기사: 운행 중 차량 위치 수집 동의 (필수)
 
     model_config = {"json_schema_extra": {"examples": [
         {"role": "elder", "name": "김말순", "phone": "01011112222", "password": "123456",
@@ -47,7 +48,8 @@ class SignupIn(BaseModel):
 
     def extra(self):
         return {"pickup_stop": self.pickup_stop, "proxy": self.proxy, "relation": self.relation,
-                "invite_code": self.invite_code, "vehicle": self.vehicle}
+                "invite_code": self.invite_code, "vehicle": self.vehicle,
+                "location_consent": self.location_consent}
 
 
 class LoginIn(BaseModel):
@@ -63,6 +65,7 @@ class AddRoleIn(BaseModel):
     relation: str | None = None
     invite_code: str | None = None
     vehicle: str | None = None
+    location_consent: bool = False
 
 
 class ReviewIn(BaseModel):
@@ -116,7 +119,8 @@ def logout(cred: HTTPAuthorizationCredentials | None = Depends(_bearer)):
 @router.post("/roles", summary="역할 추가 신청 (예: 보호자 → 어르신 이용)")
 def add_role(body: AddRoleIn, user=Depends(current_user)):
     extra = {"pickup_stop": body.pickup_stop, "relation": body.relation,
-             "invite_code": body.invite_code, "vehicle": body.vehicle}
+             "invite_code": body.invite_code, "vehicle": body.vehicle,
+             "location_consent": body.location_consent}
     return _call(auth.add_role, user, body.role, extra)
 
 

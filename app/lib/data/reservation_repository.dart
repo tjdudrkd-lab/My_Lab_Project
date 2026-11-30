@@ -217,11 +217,11 @@ class ReservationRepository {
     return trips;
   }
 
-  /// 보호자: 연결된 어르신이 탄 셔틀의 지금 위치 (서버 GET /locations/my-elder, C 작성 location.py)
+  /// 보호자: 연결된 어르신이 탄 셔틀의 지금 위치 (서버 GET /locations/my-elder/map, C guardian_map.py)
   /// 차에 '승차'한 동안만 riding=true 와 lat/lng 가 옴. 체험 모드는 null
   Future<Map<String, dynamic>?> getElderLocation(String elderName) async {
     if (!isServer) return null;
-    final res = await Api.get('/locations/my-elder') as Map;
+    final res = await Api.get('/locations/my-elder/map') as Map;
     final list = [
       for (final e in (res['elders'] as List? ?? const [])) Map<String, dynamic>.from(e as Map),
     ];

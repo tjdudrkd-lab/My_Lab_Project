@@ -12,6 +12,7 @@ AI 운영 매니저 계획(plan["manager"])은 매니저 승인(/manager/{날짜
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+import access
 import auth
 import service
 from auth_routes import current_user
@@ -54,8 +55,12 @@ def approved_trips(date, plan=None):
     return [i for i in ids if i in done]
 
 
-@router.get("/plans/{date}/approvals", summary="운영자: 운행별 승인 현황")
-def get_approvals(date: str):
+@router.get("/plans/{date}/approvals", summary="운행별 승인 현황 [로그인한 사람]")
+def get_approvals(date: str, user=Depends(current_user)):
+    try:
+        access.need_login(user)
+    except auth.AuthError as e:
+        raise HTTPException(e.status, e.message)
     plan = _plan(date)
     return {"date": date, "status": plan.get("status"), "approved_trips": approved_trips(date, plan)}
 
