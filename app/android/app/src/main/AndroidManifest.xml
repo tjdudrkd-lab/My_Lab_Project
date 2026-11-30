@@ -1,8 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 한걸음(C): 정식 APK에서도 서버에 연결하려면 꼭 필요 (개발용 설정에만 있었음) -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 한걸음(C): 기사 "운행 시작" 동안 차 위치 보내기 (geolocator) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
-        android:label="hangeoleum"
+        android:label="한걸음"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
+        <!-- usesCleartextTraffic: 시연 때 노트북 서버(http://192.168...)에 연결하려고 허용.
+             배포 주소가 https면 지워도 됨 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -40,6 +48,19 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- 한걸음(C): 탑승권 PDF·웹 지도, 카카오맵 앱, 기사님께 전화 열기 -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="kakaomap"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL"/>
+            <data android:scheme="tel"/>
         </intent>
     </queries>
 </manifest>

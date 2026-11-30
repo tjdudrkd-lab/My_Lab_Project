@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../data/api.dart';
+import '../data/location_sender.dart';
 import '../data/reservation_repository.dart';
+import '../data/stops.dart';
 import '../models/plan.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/open_link.dart';
 
 /// 기사: 오늘 운행표. 내 차의 운행(가는 편·귀가 편)을 시간 순서대로.
 /// 다른 호차는 조회만 가능.
@@ -26,15 +29,90 @@ class _DriverScreenState extends State<DriverScreen> {
   final Set<String> _boarded = {};
   final Set<String> _saving = {}; // 서버에 보내는 중인 승객 (연속 누름 방지)
 
+  // 운행 중 위치 보내기 (내 차만)
+  Plan? _loadedPlan;
+  LocationSender? _sender;
+  bool _starting = false;
+  String _locStatus = '';
+
   @override
   void initState() {
     super.initState();
     _plan = _load();
   }
 
+  @override
+  void dispose() {
+    _sender?.stop();
+    super.dispose();
+  }
+
+  /// 지금 하고 있는(없으면 다음) 내 차 운행 id. 위치와 함께 보내서 보호자 화면이 어느 운행인지 앎
+  String _currentTripId() {
+    final plan = _loadedPlan;
+    if (plan == null) return '';
+    final legs = plan.legs.where((l) => l.vehicle == _myVehicleId).toList();
+    final now = DateTime.now();
+    for (final l in legs) {
+      final start = dateTimeOf(plan.date, l.departTime);
+      final end = dateTimeOf(plan.date, l.arriveTime);
+      if (start == null || end == null) continue;
+      if (!now.isBefore(start.subtract(const Duration(minutes: 30))) &&
+          !now.isAfter(end)) {
+        return l.tripId;
+      }
+    }
+    for (final l in legs) {
+      final start = dateTimeOf(plan.date, l.departTime);
+      if (start != null && start.isAfter(now)) return l.tripId;
+    }
+    return legs.isEmpty ? '' : legs.last.tripId;
+  }
+
+  Future<void> _startDrive() async {
+    if (_starting || _sender != null) return;
+    setState(() {
+      _starting = true;
+      _locStatus = '위치를 확인하고 있어요…';
+    });
+    final sender = LocationSender(
+      vehicleId: _myVehicleId,
+      sendToServer: _repo.isServer,
+      currentTripId: _currentTripId,
+      onStatus: (text) {
+        if (mounted) setState(() => _locStatus = text);
+      },
+    );
+    try {
+      await sender.start();
+      if (mounted) {
+        setState(() => _sender = sender);
+      } else {
+        sender.stop();
+      }
+    } catch (e) {
+      sender.stop();
+      if (mounted) {
+        setState(() => _locStatus = '');
+        showNote(context, e is UserMessage ? e.message : '위치를 켤 수 없어요.');
+      }
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
+  }
+
+  void _stopDrive() {
+    _sender?.stop();
+    setState(() {
+      _sender = null;
+      _locStatus = '운행을 끝냈어요. 위치 보내기를 멈췄어요.';
+    });
+  }
+
   Future<Plan?> _load() async {
     _date = await _repo.pickServiceDate();
     final plan = await _repo.getPlan(_date);
+    _loadedPlan = plan;
     if (plan != null) {
       try {
         _boarded.addAll(await _repo.getBoarded(_date));
@@ -128,6 +206,16 @@ class _DriverScreenState extends State<DriverScreen> {
         CenterMessage(text: '${vehicleLabel(_selectedId)}는 이 날 운행이 없어요')
       else ...[
         _header(plan, vehicle, isMine),
+        if (isMine) ...[
+          const SizedBox(height: 12),
+          _DriveCard(
+            running: _sender != null,
+            busy: _starting,
+            status: _locStatus,
+            onStart: _startDrive,
+            onStop: _stopDrive,
+          ),
+        ],
         if (!plan.isApproved) ...[
           const SizedBox(height: 12),
           const _Notice(text: '운영자 승인 전이에요. 시간이 바뀔 수 있어요.'),
@@ -361,6 +449,20 @@ class _LegCard extends StatelessWidget {
               boarded: boarded,
               onToggle: onToggle,
             ),
+          if (out)
+            Row(
+              children: [
+                const Icon(Icons.local_hospital, color: AppColors.navy, size: 26),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${formatHm(leg.arriveTime)} ${hospital.name} 정문 도착',
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                _RouteButton(stopId: hospital.id, name: hospital.name),
+              ],
+            ),
         ],
       ),
     );
@@ -420,6 +522,7 @@ class _StopBlock extends StatelessWidget {
                   ),
                 ),
               ),
+              _RouteButton(stopId: stop.stopId, name: stop.name),
             ],
           ),
           for (final p in stop.passengers)
@@ -510,6 +613,88 @@ class _PassengerRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 카카오맵 길안내 버튼 (정류장·병원 좌표: data/stops.dart)
+class _RouteButton extends StatelessWidget {
+  final String stopId;
+  final String name;
+
+  const _RouteButton({required this.stopId, required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final place = stopId == hospital.id ? hospital : stopInfo(stopId);
+    if (place == null) return const SizedBox.shrink();
+    return TextButton.icon(
+      onPressed: () => openKakaoRoute(context, name, place.lat, place.lng),
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.navy,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        minimumSize: const Size(0, 40),
+      ),
+      icon: const Icon(Icons.navigation, size: 20),
+      label: const Text('길안내',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+    );
+  }
+}
+
+/// 운행 시작 / 운행 끝 (운행 중에만 위치를 서버로 보냄)
+class _DriveCard extends StatelessWidget {
+  final bool running;
+  final bool busy;
+  final String status;
+  final VoidCallback onStart;
+  final VoidCallback onStop;
+
+  const _DriveCard({
+    required this.running,
+    required this.busy,
+    required this.status,
+    required this.onStart,
+    required this.onStop,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftCard(
+      borderColor: running ? AppColors.navy : AppColors.line,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(running ? Icons.gps_fixed : Icons.gps_off,
+                  color: running ? AppColors.navy : AppColors.sub),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  running ? '운행 중 · 보호자에게 차 위치가 보여요' : '운행 전 · 위치를 보내지 않아요',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          if (status.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(status, style: const TextStyle(fontSize: 13, color: AppColors.sub)),
+          ],
+          const SizedBox(height: 12),
+          PillButton(
+            label: running ? '운행 끝' : (busy ? '위치 확인 중…' : '운행 시작'),
+            icon: running ? Icons.stop_circle_outlined : Icons.play_arrow,
+            background: running ? Colors.white : AppColors.navy,
+            foreground: running ? AppColors.red : Colors.white,
+            borderColor: running ? AppColors.red : null,
+            height: 54,
+            fontSize: 18,
+            onPressed: busy ? null : (running ? onStop : onStart),
+          ),
+        ],
       ),
     );
   }
