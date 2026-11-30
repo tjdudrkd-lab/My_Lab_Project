@@ -10,6 +10,8 @@ from fake_data import make_fake_reservations, pick_cases
 from planner import confirm_return, make_plan, ready_min, replan, to_min
 from travel import CONFIG
 from views import driver_view, josa, rider_view, vehicle_label
+from live import _sequence, rider_live, trip_live, trip_path
+from travel import STOPS
 
 DATE = "2026-11-20"
 
@@ -316,6 +318,67 @@ class Views(unittest.TestCase):
         self.assertEqual(vehicle_label("예비1"), "예비 차량")
         self.assertEqual(josa("1호차", "을를"), "1호차를")
         self.assertEqual(josa("예비 차량", "이가"), "예비 차량이")
+
+
+class Live(unittest.TestCase):
+    """실시간 위치 → 도착 예상 (보호자 지도)."""
+
+    def setUp(self):
+        self.plan = make_plan(make_fake_reservations())
+        self.out = next(t for t in self.plan["trips"]
+                        if t["direction"] == "가는편" and len(t["stops"]) >= 2)
+
+    def test_on_schedule_matches_plan(self):
+        # 계획대로 정류장에 있으면 도착 예상 = 계획 시각
+        for seed in (42, 1, 2):
+            plan = make_plan(make_fake_reservations(seed=seed))
+            for t in plan["trips"]:
+                seq = _sequence(t)
+                for i, p in enumerate(seq):
+                    r = trip_live(plan, t["trip_id"], p["lat"], p["lng"], p["planned"])
+                    self.assertEqual([q["eta"] for q in r["points"][i:]],
+                                     [q["planned"] for q in r["points"][i:]])
+                    self.assertEqual(r["delay_min"], 0)
+
+    def test_late_car_shows_delay(self):
+        first = self.out["stops"][0]
+        s = STOPS[first["stop"]]
+        late = f"{to_min(first['time']) + 20:d}"
+        now = f"{int(late) // 60:02d}:{int(late) % 60:02d}"
+        r = trip_live(self.plan, self.out["trip_id"], s["lat"], s["lng"], now)
+        self.assertEqual(r["delay_min"], 20)
+
+    def test_rider_status_flow(self):
+        a, b = self.out["stops"][0], self.out["stops"][1]
+        rid = b["riders"][0]["reservation_id"]
+        A, B = STOPS[a["stop"]], STOPS[b["stop"]]
+        mid = ((A["lat"] + B["lat"]) / 2, (A["lng"] + B["lng"]) / 2)
+        self.assertEqual(rider_live(self.plan, rid, *mid, a["time"])["status"], "차가 오는 중")
+        self.assertEqual(rider_live(self.plan, rid, B["lat"], B["lng"], b["time"],
+                                    passed=[a["stop"], b["stop"]])["status"], "병원 가는 중")
+        h = _sequence(self.out)[-1]
+        self.assertEqual(rider_live(self.plan, rid, h["lat"], h["lng"],
+                                    self.out["arrive_time"])["status"], "병원 도착")
+
+    def test_return_only_after_call(self):
+        rid = self.out["stops"][0]["riders"][0]["reservation_id"]
+        h = _sequence(self.out)[-1]
+        # 호출 전에는 가는 편 기준
+        self.assertEqual(rider_live(self.plan, rid, h["lat"], h["lng"], "15:00")["direction"], "가는편")
+        appt = next(r["appointment"] for s in self.out["stops"] for r in s["riders"]
+                    if r["reservation_id"] == rid)
+        done = to_min(appt) + 60
+        plan = confirm_return(self.plan, rid, f"{done // 60:02d}:{done % 60:02d}")["plan"]
+        ret = next(t for t in plan["trips"] if t["direction"] == "오는편"
+                   and any(r["reservation_id"] == rid for s in t["stops"] for r in s["riders"]))
+        r = rider_live(plan, rid, h["lat"], h["lng"], ret["depart_time"])
+        self.assertEqual((r["direction"], r["status"]), ("오는편", "출발 전"))
+
+    def test_path_starts_and_ends_at_points(self):
+        seq = _sequence(self.out)
+        line = trip_path(self.out)
+        self.assertEqual(line[0], [seq[0]["lat"], seq[0]["lng"]])
+        self.assertEqual(line[-1], [seq[-1]["lat"], seq[-1]["lng"]])
 
 
 if __name__ == "__main__":

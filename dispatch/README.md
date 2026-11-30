@@ -68,6 +68,30 @@ python test_planner.py  # 자동 테스트 29개, 호출·재계획은 데이터
 - 귀가 시각은 "진료 끝" 호출 전에는 **"13:30쯤"**(예상), 호출 후에는 **"13:30"**(약속)으로 표시
 - 호차 이름: V1 → "1호차", 예비1 → "예비 차량". 문장에 넣을 때는 `josa("1호차", "을를")` → "1호차를"
 
+## 실시간 위치 → 도착 예상 (`live.py`, 보호자 지도용)
+
+기사 휴대폰이 보낸 차 위치로 "집 도착 약 15분 뒤"를 계산한다. API를 부르지 않고 이동시간 표(카카오 실제 도로 시간)로 계산한다.
+
+| 함수 | 쓰는 곳 | 돌려주는 값 |
+|---|---|---|
+| `rider_live(plan, 예약번호, lat, lng, now, passed=None)` | D `GET /reservations/{예약}/live` → 보호자 지도 | `status`(차가 오는 중·병원 가는 중·병원 도착·출발 전·집 가는 중·도착), `message`(안내 문장), `eta`, `pickup_eta`, `min_left`, `vehicle_label`, `trip` |
+| `trip_live(plan, 운행id, lat, lng, now, passed=None)` | 기사 화면·운영자 | `next`(다음 정류장·남은 분), `points`(정류장별 `planned`·`eta`·`passed`·좌표), `delay_min`, `path` |
+| `trip_path(trip)` | 지도에 운행 선 그리기 | `[[위도, 경도], ...]` |
+
+- `now`는 위치를 받은 시각 `"HH:MM"`. `passed`는 이미 지난 정류장 id 목록 (탑승 기록 `trip_logs`가 있으면 넣으면 더 정확). 없으면 위치로 어느 구간인지 판단
+- 귀가 편은 "진료 끝" 호출로 **확정된 뒤에만** 보여준다 (그 전에는 가는 편 기준)
+- 가는 편에서 차가 약속보다 일찍 오면 "7:34쯤 먼저 와서 기다려요. 탑승은 7:55예요"처럼 탑승 시각을 같이 알려 준다
+- 계획대로 움직이면 도착 예상 = 계획 시각 (테스트로 확인), 늦으면 `delay_min`
+- 지도 선: `py make_travel_table.py --paths-only` 로 `data/route_paths.json`(구간별 도로 좌표)을 받으면 실제 도로 모양, 없으면 정류장 사이 곧은 선
+
+D 예시:
+```python
+from live import rider_live
+last = store.get_vehicle_location("V1")          # {"lat":..., "lng":..., "time": "13:05"}
+info = rider_live(plan, "r014", last["lat"], last["lng"], last["time"], passed=지난_정류장)
+# info["message"] → "집에 약 15분 뒤 도착해요 (1:20쯤)."
+```
+
 ## 입구 함수 (`planner.py`)
 | 함수 | 하는 일 | 누가 부르나 |
 |---|---|---|
@@ -97,7 +121,9 @@ python test_planner.py  # 자동 테스트 29개, 호출·재계획은 데이터
 | `data/travel_time.csv` | 이동시간(분). 지금은 거점→병원 대략값, `make_travel_table.py` 실행하면 카카오 실제 도로 시간(56개 경로) |
 | `data/config.json` | 조정값 (아래) |
 | `travel.py` | `get_travel_time()` — 표에서 찾고, 없으면 직선거리로 추정 |
-| `make_travel_table.py` | 카카오 길찾기로 이동시간 표 새로 만들기 (키는 `dispatch/.env`의 `KAKAO_REST_API_KEY`, 깃허브에 안 올라감) |
+| `live.py` | 실시간 위치 → 도착 예상, 지도 선 |
+| `data/route_paths.json` | 구간별 도로 좌표 (지도 선, `make_travel_table.py`가 만듦) |
+| `make_travel_table.py` | 카카오 길찾기로 이동시간 표·지도 선 새로 만들기 (키는 `dispatch/.env`의 `KAKAO_REST_API_KEY`, 깃허브에 안 올라감) |
 | `fake_data.py` | 가짜 예약 생성 (마을은 65세 이상 인구 비율대로) + 시연용 승객 고르기 `pick_cases()` |
 | `planner.py` | 배차 로직 + 입구 함수 |
 | `views.py` | 화면용 데이터 (`rider_view`, `driver_view`) |
