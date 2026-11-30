@@ -102,7 +102,7 @@ class _DriverScreenState extends State<DriverScreen> {
   }
 
   void _stopDrive() {
-    _sender?.stop();
+    _sender?.end();
     setState(() {
       _sender = null;
       _locStatus = '운행을 끝냈어요. 위치 보내기를 멈췄어요.';
@@ -216,9 +216,13 @@ class _DriverScreenState extends State<DriverScreen> {
             onStop: _stopDrive,
           ),
         ],
-        if (!plan.isApproved) ...[
+        if (vehicle.legs.any((l) => !plan.isLegApproved(l))) ...[
           const SizedBox(height: 12),
-          const _Notice(text: '운영자 승인 전이에요. 시간이 바뀔 수 있어요.'),
+          _Notice(
+            text: vehicle.legs.every((l) => !plan.isLegApproved(l))
+                ? '운영자 승인 전이에요. 시간이 바뀔 수 있어요.'
+                : '"승인 전" 표시된 운행은 시간이 바뀔 수 있어요.',
+          ),
         ],
         const SizedBox(height: 20),
         if (isMine)
@@ -230,6 +234,7 @@ class _DriverScreenState extends State<DriverScreen> {
         for (final leg in vehicle.legs) ...[
           _LegCard(
             leg: leg,
+            approved: plan.isLegApproved(leg),
             boarded: _boarded,
             onToggle: isMine ? _toggle : null,
           ),
@@ -395,11 +400,13 @@ class _HeaderStat extends StatelessWidget {
 /// 운행 1건 카드. 가는 편: 거점마다 타는 사람 → 병원 도착 / 귀가 편: 병원 출발 → 거점마다 내리는 사람
 class _LegCard extends StatelessWidget {
   final Leg leg;
+  final bool approved; // 운영자 승인된 운행인지 (운행별 선택 승인)
   final Set<String> boarded;
   final void Function(String key)? onToggle; // null이면 조회만
 
   const _LegCard({
     required this.leg,
+    required this.approved,
     required this.boarded,
     required this.onToggle,
   });
@@ -430,6 +437,12 @@ class _LegCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (!approved)
+                const Tag(
+                  text: '승인 전',
+                  background: AppColors.yellowTint,
+                  foreground: AppColors.amber,
+                ),
             ],
           ),
           const SizedBox(height: 8),

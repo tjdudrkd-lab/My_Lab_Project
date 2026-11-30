@@ -8,6 +8,7 @@ import '../models/trip.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/timeline.dart';
+import 'guardian_map_screen.dart';
 import 'notifications_screen.dart';
 import 'ticket_screen.dart';
 
@@ -204,6 +205,23 @@ class _GuardianScreenState extends State<GuardianScreen> {
         ),
       ),
       const SizedBox(height: 12),
+      PillButton(
+        label: '지금 셔틀 위치 보기',
+        icon: Icons.location_on,
+        background: Colors.white,
+        foreground: AppColors.navy,
+        borderColor: AppColors.line,
+        height: 60,
+        fontSize: 17,
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => GuardianMapScreen(
+                elderName: trip.elderName, relation: trip.relation),
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
       SoftCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,20 +317,61 @@ class _NowTile extends StatelessWidget {
             ),
           ),
           const Spacer(),
-          Text(
-            trip.nowStatus.replaceFirst(' ', '\n'),
-            maxLines: 2,
-            style: const TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-              height: 1.2,
-              letterSpacing: -1,
-            ),
-          ),
+          _FitStatus(text: trip.nowStatus),
         ],
       ),
     );
+  }
+}
+
+/// 지금 상황 큰 글자: 한 줄에 들어가면 한 줄, 안 들어가면 띄어쓰기에서 두 줄로 나눔.
+/// 두 줄로도 넘치면 글자를 칸에 맞게 줄임 (어떤 상태 글자가 와도 칸 밖으로 안 나감)
+class _FitStatus extends StatelessWidget {
+  final String text;
+
+  const _FitStatus({required this.text});
+
+  static const _style = TextStyle(
+    fontSize: 32,
+    fontWeight: FontWeight.w900,
+    color: Colors.white,
+    height: 1.2,
+    letterSpacing: -1,
+  );
+
+  /// 두 줄로 나눌 때 두 줄 길이가 가장 비슷해지는 띄어쓰기에서 자름
+  static String _twoLines(String t) {
+    final words = t.split(' ');
+    if (words.length < 2) return t;
+    var best = 1, bestDiff = t.length;
+    for (var i = 1; i < words.length; i++) {
+      final diff = (words.take(i).join(' ').length - words.skip(i).join(' ').length).abs();
+      if (diff < bestDiff) {
+        best = i;
+        bestDiff = diff;
+      }
+    }
+    return '${words.take(best).join(' ')}\n${words.skip(best).join(' ')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final scale = MediaQuery.textScalerOf(context);
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: _style),
+        textDirection: TextDirection.ltr,
+        textScaler: scale,
+        maxLines: 1,
+      )..layout();
+      final oneLine = painter.width <= box.maxWidth;
+      painter.dispose();
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(oneLine ? text : _twoLines(text), style: _style, maxLines: 2),
+      );
+    });
   }
 }
 
@@ -341,27 +400,35 @@ class _HomeTile extends StatelessWidget {
                 color: AppColors.ink),
           ),
           const Spacer(),
+          // "14:30 예정" 한 줄. 칸이 좁으면 글자를 같이 줄여서 한 줄 유지
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              trip.hasReturn ? formatHm(trip.homeTime) : '진료 후',
-              style: const TextStyle(
-                fontSize: 34,
-                fontWeight: FontWeight.w900,
-                color: AppColors.ink,
-                height: 1,
-                letterSpacing: -1.5,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
+            alignment: Alignment.centerLeft,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  trip.hasReturn ? formatHm(trip.homeTime) : '진료 후',
+                  style: const TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.ink,
+                    height: 1,
+                    letterSpacing: -1.5,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  trip.hasReturn ? '예정' : '알려 드려요',
+                  style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.ink),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            trip.hasReturn ? '쯤 예정' : '알려 드려요',
-            style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink),
           ),
         ],
       ),
@@ -379,8 +446,10 @@ class _EventText extends StatelessWidget {
     final color = event.isNow
         ? AppColors.red
         : (event.isDone ? AppColors.ink : AppColors.sub);
+    // 시각을 제목 글자와 같은 줄 높이(글자 밑선)에 맞춤
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
       children: [
         Expanded(
           child: Column(
@@ -405,6 +474,7 @@ class _EventText extends StatelessWidget {
         Text(
           formatHm(event.time),
           style: TextStyle(
+            fontFeatures: const [FontFeature.tabularFigures()],
             fontSize: 14,
             fontWeight: event.isNow ? FontWeight.w700 : FontWeight.w500,
             color: event.isNow ? AppColors.red : AppColors.sub,

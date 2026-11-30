@@ -541,7 +541,10 @@ class _ElderScreenState extends State<ElderScreen> {
           dotColor: AppColors.navy,
           lineBelow: AppColors.navy,
           child: _NowCard(
-            title: '${trip.pickupPoint}에서\n차를 타세요',
+            // 줄을 억지로 나누지 않고 한 문장으로. 길면 띄어쓰기에서만 자연스럽게 넘어감
+            title: keepWords(trip.pickupPoint.trim().isEmpty
+                ? '정해진 곳에서 차를 타세요'
+                : '${trip.pickupPoint.trim()}에서 차를 타세요'),
             sub: trip.pickupHint,
           ),
         )
@@ -555,7 +558,7 @@ class _ElderScreenState extends State<ElderScreen> {
           dotColor: AppColors.navy,
           lineBelow: AppColors.navy,
           child: _NowCard(
-            title: '차 타는 시간은\n곧 알려 드려요',
+            title: keepWords('차 타는 시간은 곧 알려 드려요'),
             sub: '운행 계획이 나오면 ${trip.pickupPoint}에서 타는 시간을 알려 드려요',
           ),
         ),
