@@ -13,6 +13,7 @@ Trip tripFromPlan({
   Map<String, dynamic>? plan,
   required String name,
   String relation = '',
+  Map<String, dynamic> drivers = const {}, // 차량별 기사 연락처 (서버 GET /drivers)
 }) {
   final r = reservation;
   var pickupTime = '';
@@ -81,7 +82,7 @@ Trip tripFromPlan({
     elderName: name,
     relation: relation,
     vehicleId: vehicle,
-    driverPhone: '',
+    driverPhone: _str(_map(drivers[vehicle])['phone']),
     reservation: r,
     pickupPoint: pickupPoint,
     pickupTime: pickupTime,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../app_colors.dart';
 import '../data/api.dart';
 import '../data/reservation_repository.dart';
@@ -35,6 +36,23 @@ class _GuardianScreenState extends State<GuardianScreen> {
     if (e is UserMessage) return e.message;
     if (e is ApiException) return e.message;
     return '서버에 연결할 수 없어요. 백엔드가 켜져 있는지 확인해 주세요.';
+  }
+
+  /// 기사님께 전화: 서버(GET /drivers)에서 받은 그 차 기사 번호로. 없으면 운영센터 안내
+  Future<void> _callDriver(Trip trip) async {
+    if (trip.driverPhone.isEmpty) {
+      showNote(context, '기사님 연락처가 아직 없어요. 운영센터 033-000-0000');
+      return;
+    }
+    var ok = false;
+    try {
+      ok = await launchUrl(Uri(scheme: 'tel', path: trip.driverPhone));
+    } catch (_) {
+      // 전화 앱이 없는 기기(PC 등): 번호만 보여줌
+    }
+    if (!ok && mounted) {
+      showNote(context, '${vehicleLabel(trip.vehicleId)} 기사님 ${trip.driverPhone}');
+    }
   }
 
   void _openNotifications() {
@@ -80,14 +98,9 @@ class _GuardianScreenState extends State<GuardianScreen> {
                   icon: Icons.call,
                   background: AppColors.night,
                   foreground: AppColors.yellow,
-                  height: 58,
-                  fontSize: 16,
-                  // 나중에: url_launcher로 전화 걸기
-                  onPressed: () => showNote(
-                      context,
-                      trip.driverPhone.isEmpty
-                          ? '기사님 연락처는 아직 연결 전이에요. 운영센터 033-000-0000'
-                          : '${vehicleLabel(trip.vehicleId)} 기사님 ${trip.driverPhone} · 전화 연결은 준비 중이에요'),
+                  height: 66,
+                  fontSize: 17,
+                  onPressed: () => _callDriver(trip),
                 ),
               ),
               const SizedBox(width: 10),
@@ -97,8 +110,8 @@ class _GuardianScreenState extends State<GuardianScreen> {
                   background: Colors.white,
                   foreground: AppColors.ink,
                   borderColor: AppColors.line,
-                  height: 58,
-                  fontSize: 16,
+                  height: 66,
+                  fontSize: 17,
                   onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -180,7 +193,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
     final events = trip.events;
     return [
       SizedBox(
-        height: 156,
+        height: 170,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -198,7 +211,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
             Text(
               '${formatShortDate(r.date)} 다녀오는 길',
               style: const TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: FontWeight.w800,
                 color: AppColors.sub,
               ),
@@ -212,6 +225,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
                 lineBelow:
                     i == events.length - 1 ? null : _lineColor(events[i + 1]),
                 dotTop: 2,
+                dotSize: 18,
                 bottomGap: i == events.length - 1 ? 0 : 16,
                 child: _EventText(event: events[i]),
               ),
@@ -227,7 +241,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
               const Text(
                 '챙겨 주세요',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 14,
                   fontWeight: FontWeight.w800,
                   color: AppColors.sub,
                 ),
@@ -268,10 +282,10 @@ class _NowTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.navy,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -279,8 +293,8 @@ class _NowTile extends StatelessWidget {
           Text(
             '지금 ${trip.relation}${josa(trip.relation, '은', '는')}',
             style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
               color: Colors.white,
             ),
           ),
@@ -289,10 +303,11 @@ class _NowTile extends StatelessWidget {
             trip.nowStatus.replaceFirst(' ', '\n'),
             maxLines: 2,
             style: const TextStyle(
-              fontSize: 28,
+              fontSize: 32,
               fontWeight: FontWeight.w900,
               color: Colors.white,
-              height: 1.15,
+              height: 1.2,
+              letterSpacing: -1,
             ),
           ),
         ],
@@ -310,17 +325,20 @@ class _HomeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
       decoration: BoxDecoration(
         color: AppColors.yellow,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(28),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             '집 도착',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink),
           ),
           const Spacer(),
           FittedBox(
@@ -328,9 +346,11 @@ class _HomeTile extends StatelessWidget {
             child: Text(
               trip.hasReturn ? formatHm(trip.homeTime) : '진료 후',
               style: const TextStyle(
-                fontSize: 32,
+                fontSize: 34,
                 fontWeight: FontWeight.w900,
+                color: AppColors.ink,
                 height: 1,
+                letterSpacing: -1.5,
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
@@ -338,7 +358,10 @@ class _HomeTile extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             trip.hasReturn ? '쯤 예정' : '알려 드려요',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink),
           ),
         ],
       ),
@@ -366,15 +389,15 @@ class _EventText extends StatelessWidget {
               Text(
                 event.title,
                 style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
+                  fontSize: 17,
+                  fontWeight: event.isNow ? FontWeight.w900 : FontWeight.w700,
                   color: color,
                 ),
               ),
               if (event.place.isNotEmpty)
                 Text(
                   event.place,
-                  style: const TextStyle(fontSize: 12, color: AppColors.sub),
+                  style: const TextStyle(fontSize: 13, color: AppColors.sub),
                 ),
             ],
           ),
@@ -382,8 +405,8 @@ class _EventText extends StatelessWidget {
         Text(
           formatHm(event.time),
           style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
+            fontSize: 14,
+            fontWeight: event.isNow ? FontWeight.w700 : FontWeight.w500,
             color: event.isNow ? AppColors.red : AppColors.sub,
           ),
         ),
@@ -413,7 +436,7 @@ class _Bullet extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
         ],

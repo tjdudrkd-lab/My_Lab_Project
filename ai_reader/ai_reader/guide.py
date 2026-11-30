@@ -155,6 +155,9 @@ def _template_guardian(f: dict) -> str:
 
 
 def _template_driver(f: dict) -> str:
+    """형식: "07:38 거점 이름(마을) → 병원 진료과 10:30 · 특이사항"
+    ※ C 앱이 "→" 바로 앞 낱말을 승객 이름으로 읽어요. 바꾸기 전에 C에 알려 주세요.
+       (tests/test_c_requests.py DriverGuideFormat이 지켜 줌)"""
     tags = []
     if f["need_companion"]:
         tags.append("동행 필요")
@@ -200,8 +203,12 @@ def _check(target: str, text: str, f: dict) -> list[str]:
             problems.append("한 줄이 아님")
         if f["need_companion"] and "동행" not in text:
             problems.append("동행 필요 표시 없음")
-        if f["pickup_hm"] and f["pickup_hm"] not in text:
-            problems.append("탑승 시각 없음")
+        if f["pickup_hm"] and not text.startswith(f["pickup_hm"]):
+            problems.append("탑승 시각으로 시작하지 않음")
+        # C 앱이 "→" 바로 앞 낱말(괄호 뺀 것)을 이름으로 읽어요. 이 형식을 바꾸면 C에 먼저 알리기.
+        head = text.split("→")[0].split()
+        if "→" not in text or not head or re.sub(r"\(.*\)", "", head[-1]) != f["name"]:
+            problems.append("'시각 장소 이름 → 병원' 형식이 아님")
     return problems
 
 

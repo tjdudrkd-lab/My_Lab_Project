@@ -5,11 +5,14 @@
 3. 영수증: 진료 끝난 시각 -> B confirm_return() -> plans 갱신 -> 바뀐 사람 안내문 다시
 4. 재계획: 추가검사·지연·결행 -> B replan() -> plans 갱신 -> 바뀐 사람 안내문 다시
 5. 안내물: 계획 -> A make_guide() / make_ticket_pdf() / make_voice() -> notifications, files/
+6. 운행 기록: 기사 탑승 확인 -> trip_logs + 보호자 탑승 알림(notifications)
 
 FastAPI 없이도 이 파일만으로 돌릴 수 있다 (test_flow.py 참고).
 """
+import re
 import sys
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,6 +66,8 @@ def _backend_checks(r, store):
         reasons.append("등록되지 않은 탑승 거점")
     if r.get("date"):
         for old in store.find("reservations", date=r["date"], user_id=r["user_id"]):
+            if old.get("reservation_id") == r.get("reservation_id"):
+                continue  # 고치는 중인 자기 자신
             if old.get("hospital") == r.get("hospital") and old.get("status") != "취소":
                 reasons.append(f"같은 날 같은 병원 중복 예약 ({old['reservation_id']})")
                 break
@@ -118,6 +123,34 @@ def set_reservation_status(reservation_id, status, operator_id="operator"):
     return store.get("reservations", reservation_id)
 
 
+EDITABLE = ("date", "time", "prep", "need_companion", "need_fasting", "stay_hours", "doc_type", "pickup_stop")
+
+
+def update_reservation(reservation_id, fields, operator_id="operator"):
+    """운영자가 '확인 필요' 예약을 원본 서류와 비교해 고친 뒤 확정.
+
+    고칠 수 있는 칸만(EDITABLE) 바꾼다. 진료과·진료 이름은 저장하지 않으므로 받지 않음.
+    백엔드 검사(거점·중복·병원)에 걸리면 ValueError → 저장하지 않음.
+    """
+    store = get_store()
+    old = store.get("reservations", reservation_id)
+    if old is None:
+        return None
+    changes = {k: fields[k] for k in EDITABLE if fields.get(k) is not None}
+    if "date" in changes and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(changes["date"])):
+        raise ValueError(f"날짜 모양이 틀려요: {changes['date']} (예: 2026-11-20)")
+    if "time" in changes and not re.fullmatch(r"\d{2}:\d{2}", str(changes["time"])):
+        raise ValueError(f"시각 모양이 틀려요: {changes['time']} (예: 10:30)")
+    new = {**old, **changes}
+    problems = _backend_checks(new, store)
+    if problems:
+        raise ValueError("고친 내용으로 확정할 수 없어요: " + ", ".join(problems))
+    new.update(status="확정", check_reasons=[], checked_by=operator_id, checked_at=now_iso(),
+               edited_fields=sorted(changes))
+    store.put("reservations", reservation_id, new)
+    return new
+
+
 # ---------- 2. 운행 계획 ----------
 def create_plan(date):
     """그날 예약으로 운행 계획을 만들고 plans/{date} 에 '승인 대기'로 저장."""
@@ -130,6 +163,32 @@ def create_plan(date):
 
 def get_plan(date):
     return get_store().get("plans", date)
+
+
+def plan_for_view(date):
+    """화면용 운행 계획: 탑승자마다 이름(name)을 붙여서 돌려준다. 창고의 계획은 그대로 둔다."""
+    plan = get_plan(date)
+    if plan is None:
+        return None
+    store = get_store()
+    names = {}
+    for t in plan.get("trips", []):
+        for s in t.get("stops", []):
+            for rd in s.get("riders", []):
+                uid = rd.get("user_id")
+                if uid and uid not in names:
+                    names[uid] = (store.get("users", uid) or {}).get("name", "")
+                rd["name"] = names.get(uid, "")
+    return plan
+
+
+def driver_contacts():
+    """차량별 기사 연락처 {V1: {name, phone}}. 승인된 기사 중 차량을 고른 사람만."""
+    out = {}
+    for u in get_store().find("users"):
+        if (u.get("roles") or {}).get("driver") == "approved" and u.get("vehicle"):
+            out[u["vehicle"]] = {"name": u.get("name", ""), "phone": u.get("phone", "")}
+    return out
 
 
 def approve_plan(date, operator_id="operator"):
@@ -262,6 +321,77 @@ def make_guides(date, only=None, kind="전날안내", today=None, use_llm=True):
 
 def list_notifications(date=None, reservation_id=None, target=None):
     return get_store().find("notifications", date=date, reservation_id=reservation_id, target=target)
+
+
+# ---------- 6. 운행 기록 (기사 탑승 확인) ----------
+LOG_EVENTS = ("승차", "하차", "미탑승", "취소")
+KST = timezone(timedelta(hours=9))
+
+
+def add_trip_log(date, trip_id, reservation_id, event, driver_id="driver"):
+    """기사가 승객을 눌러 탑승 확인 → trip_logs 저장 + 보호자 알림(승차·하차).
+
+    한 운행·한 승객당 문서 1개 (마지막 상태만 남김). 잘못 눌러 되돌리면 event="취소".
+    """
+    if event not in LOG_EVENTS:
+        raise ValueError(f"event 는 {', '.join(LOG_EVENTS)} 중 하나예요: {event}")
+    store = get_store()
+    plan = _need_plan(date)
+    trip = next((t for t in plan.get("trips", []) if t.get("trip_id") == trip_id), None)
+    if trip is None:
+        raise LookupError(f"{date} 계획에 없는 운행: {trip_id}")
+    found = next(((s, rd) for s in trip.get("stops", []) for rd in s.get("riders", [])
+                  if rd.get("reservation_id") == reservation_id), None)
+    if found is None:
+        raise LookupError(f"이 운행에 없는 승객: {reservation_id}")
+    stop, rider = found
+    log_id = f"{date}_{trip_id}_{reservation_id}"
+    doc = {
+        "log_id": log_id,
+        "date": date,
+        "trip_id": trip_id,
+        "reservation_id": reservation_id,
+        "user_id": rider.get("user_id"),
+        "event": event,
+        "leg": trip.get("direction"),
+        "place": stop.get("stop_name"),
+        "vehicle": trip.get("vehicle"),
+        "driver_id": driver_id,
+        "time": now_iso(),
+    }
+    store.put("trip_logs", log_id, doc)
+    if event in ("승차", "하차"):
+        _boarding_note(doc, trip, stop, store)
+    return doc
+
+
+def _boarding_note(log, trip, stop, store):
+    """보호자에게 '차 타셨어요 / 내리셨어요' 알림 (notifications, type=탑승알림)."""
+    name = (store.get("users", log["user_id"]) or {}).get("name", "어르신")
+    hm = datetime.now(KST).strftime("%H:%M")
+    car = f"{str(log['vehicle']).lstrip('V')}호차" if str(log["vehicle"]).startswith("V") else log["vehicle"]
+    if log["event"] == "하차":
+        msg = f"{name} 님이 {hm}에 {stop.get('stop_name')}에서 내리셨어요."
+    elif log["leg"] == "가는편":
+        msg = f"{name} 님이 {hm}에 {stop.get('stop_name')}에서 병원 가는 차({car})를 타셨어요."
+    else:
+        msg = f"{name} 님이 {hm}에 병원에서 집에 오는 차({car})를 타셨어요. {stop.get('time')}쯤 {stop.get('stop_name')}에 내려요."
+    store.put("notifications", f"{log['log_id']}_{log['event']}", {
+        "reservation_id": log["reservation_id"],
+        "date": log["date"],
+        "target_user_id": log["user_id"],
+        "target": "guardian",
+        "type": "탑승알림",
+        "message": msg,
+        "written_by": "template",
+        "file_url": "",
+        "sent": False,
+        "created_at": now_iso(),
+    })
+
+
+def list_trip_logs(date=None, trip_id=None, reservation_id=None):
+    return get_store().find("trip_logs", date=date, trip_id=trip_id, reservation_id=reservation_id)
 
 
 def make_ticket(date, reservation_id, today=None, voice=True):

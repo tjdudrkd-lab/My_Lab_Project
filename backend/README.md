@@ -94,6 +94,33 @@ py -m uvicorn main:app --reload
 - B 규칙: "진료 끝" 호출(영수증) **전에는 귀가 시각을 안내문에 넣지 않음**. 영수증 뒤 약속된 시각으로 다시 안내(변경안내)
 - 시험: `py -3.12 test_manager.py` → `모두 통과 ✅`
 
+## 11/28 추가: 앱 연결 마무리
+| 주소 | 하는 일 | 앱 화면 |
+|---|---|---|
+| `POST /reservations/{id}/edit` `{"date", "time", "prep", "need_companion", "stay_hours", ...}` | '확인 필요' 예약 고친 뒤 **확정**. 거점·중복·병원 검사에 걸리면 400 | 운영자 → 확인 필요 → 수정 |
+| `GET /plans/{date}` | 이제 탑승자마다 `riders[].name` 이 붙어서 나감 (창고의 계획은 그대로) | 기사·운영자 운행표 |
+| `GET /drivers` (로그인 필요) | 차량별 기사 `{V1: {name, phone}}` — 승인된 기사 + 차량 고른 사람만 | 보호자 → 기사님께 전화 |
+| `POST /trip-logs` `{"date", "trip_id", "reservation_id", "event": "승차"}` | 기사 탑승 확인 → `trip_logs` 저장 + 보호자 알림(`notifications`, type `탑승알림`). 되돌리기는 `"취소"` | 기사 → 승객 누르기 |
+| `GET /trip-logs?date=` | 그날 탑승 기록 | 기사 화면 다시 열 때 |
+| `POST /plans/{date}/events` (원래 있던 주소) | 진료 지연·추가 검사·결행 → B replan | 운영자 → "지연·추가 검사·결행 생겼어요" (새 화면) |
+
+- 시험: `py -3.12 test_connect.py` → `모두 통과 ✅ (18개 확인)`
+
+
+## 사진 판독 · 안내문 발송 (11/28, A 요청)
+| 주소 / 파일 | 하는 일 |
+|---|---|
+| `POST /reservations/photo` (form: `file`, `user_id`, `pickup_stop`) | 예약 문자·안내지 사진 → A `image_to_text` → 글자 판독 → 저장 |
+| `POST /receipts/photo` (form: `file`, `reservation_id` 또는 `user_id`, `done_time`) | 영수증 사진 → 진료 확인 → 귀가 확정 → 다음 예약 등록 |
+| `notify.py` `send_notification(note)` | 매니저 승인 때 안내문 발송 (앱 알림함) |
+
+- 사진은 **`ANTHROPIC_API_KEY` 가 있어야** 동작. 없으면 422 + "사진 판독이 아직 켜져 있지 않아요. \"글자로 입력\"을 써 주세요." (앱은 그대로 보여 주기)
+- 사진 업로드에 `python-multipart` 필요 (`requirements.txt` 에 추가됨 → `py -3.12 -m pip install -r requirements.txt` 다시)
+- 발송 대상: 어르신 본인 / **연결이 활성인 보호자** / **그 차량을 맡은 기사 계정**. 받을 사람이 없으면 `실패` + 이유 (예: "연결된 보호자가 없어요 (운영센터에서 전화로 안내해 주세요)")
+- 앱 보호자 알림 목록은 `send_status` 가 "보냄"이거나 없는 것(탑승알림·변경안내)만 보여 줌 → **승인 전 안내문이 미리 보이지 않음**
+- 휴대폰 푸시(FCM)·문자는 아직 없음. 붙일 때 `send_notification` 안에서 recipients 에게 보내면 됨
+- 시험: `py -3.12 test_notify.py` → `모두 통과 ✅`
+
 ## 로그인·회원가입 (`auth.py`, `auth_routes.py`)
 | 누가 | 가입 | 승인 |
 |---|---|---|
@@ -111,7 +138,8 @@ py -m uvicorn main:app --reload
 
 ## 정해야 할 것 / 다음 할 일
 - [ ] FCM 알림 1건 테스트 (`notifications` 의 `sent`)
-- [ ] 앱에서 `user_id`·`pickup_stop` 을 `Session.uid`·`Session.pickupStop` 으로 보내기
+- [x] 앱에서 `user_id`·`pickup_stop` 을 `Session.uid`·`Session.pickupStop` 으로 보내기
+- [ ] 사진 예약 주소 (`POST /reservations/photo`): A의 `read_document` 가 아직 가짜 결과만 줌 → A의 OCR 붙으면 연결
 - [ ] 기존 주소에 역할 확인 붙이기 (어르신은 자기 예약만, 운영자만 승인 등)
 - [ ] 탑승권·음성은 지금 서버 폴더(`backend/files/`)에 저장. 배포할 때 Storage(유료) 쓸지 결정
 - [ ] 영수증·재계획 후 운행 계획을 운영자가 다시 승인해야 하는지 (지금은 승인 상태 유지 + history 기록)

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>5 보호자</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F1F4F9; font-family: 'Noto Sans KR', sans-serif; color: #0B1F3A; display: flex; flex-direction: column; padding: 28px 20px 24px; gap: 16px">
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <div style="display: flex; gap: 8px">
+      <button style="cursor: pointer; border: none; background: #0B1F3A; color: #FFC800; border-radius: 999px; height: 44px; padding: 0 18px; font-size: 16px; font-weight: 800">어머니</button>
+      <button style="cursor: pointer; border: 2px solid #D5DDE8; background: #FFFFFF; color: #0B1F3A; border-radius: 999px; height: 44px; padding: 0 18px; font-size: 16px; font-weight: 700">아버지</button>
+    </div>
+    <button aria-label="알림" style="cursor: pointer; border: 2px solid #D5DDE8; background: #FFFFFF; width: 44px; height: 44px; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: #0B1F3A">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg>
+    </button>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 3fr 2fr; gap: 10px">
+    <div style="background: #0B3D91; color: #FFFFFF; border-radius: 28px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; min-height: 170px">
+      <span style="font-size: 15px; font-weight: 700">지금 어머니는</span>
+      <span style="font-size: 32px; font-weight: 900; letter-spacing: -1px; line-height: 1.2">진료<br>받는 중</span>
+    </div>
+    <div style="background: #FFC800; border-radius: 28px; padding: 20px 16px; display: flex; flex-direction: column; justify-content: space-between">
+      <span style="font-size: 15px; font-weight: 700">집 도착</span>
+      <span style="display: flex; flex-direction: column"><span style="font-size: 34px; font-weight: 900; letter-spacing: -1.5px; line-height: 1">14:30</span><span style="font-size: 14px; font-weight: 700">쯤 예정</span></span>
+    </div>
+  </div>
+
+  <div style="background: #FFFFFF; border-radius: 28px; padding: 20px; display: flex; flex-direction: column; border: 2px solid #D5DDE8">
+    <span style="font-size: 14px; font-weight: 700; color: #4A5568; padding-bottom: 14px">11월 20일 (금) 다녀오는 길</span>
+    <div style="display: flex; gap: 14px">
+      <span style="display: flex; flex-direction: column; align-items: center; width: 18px"><span style="width: 18px; height: 18px; border-radius: 999px; background: #0B3D91"></span><span style="flex: 1; width: 3px; background: #0B3D91"></span></span>
+      <span style="flex: 1; display: flex; justify-content: space-between; padding-bottom: 16px"><span style="display: flex; flex-direction: column"><span style="font-size: 17px; font-weight: 700">차에 탔어요</span><span style="font-size: 13px; color: #4A5568">부론면 마을회관</span></span><span style="font-size: 14px; color: #4A5568">9:02</span></span>
+    </div>
+    <div style="display: flex; gap: 14px">
+      <span style="display: flex; flex-direction: column; align-items: center; width: 18px"><span style="width: 18px; height: 18px; border-radius: 999px; background: #0B3D91"></span><span style="flex: 1; width: 3px; background: #D5DDE8"></span></span>
+      <span style="flex: 1; display: flex; justify-content: space-between; padding-bottom: 16px"><span style="font-size: 17px; font-weight: 700">병원 도착</span><span style="font-size: 14px; color: #4A5568">10:01</span></span>
+    </div>
+    <div style="display: flex; gap: 14px">
+      <span style="display: flex; flex-direction: column; align-items: center; width: 18px"><span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 999px; background: #FFFFFF; border: 5px solid #B3261E"></span><span style="flex: 1; width: 3px; background: #D5DDE8"></span></span>
+      <span style="flex: 1; display: flex; justify-content: space-between; padding-bottom: 16px"><span style="font-size: 17px; font-weight: 900; color: #B3261E">진료 중</span><span style="font-size: 14px; font-weight: 700; color: #B3261E">10:30~</span></span>
+    </div>
+    <div style="display: flex; gap: 14px">
+      <span style="display: flex; flex-direction: column; align-items: center; width: 18px"><span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 999px; background: #FFFFFF; border: 3px solid #A9B6C8"></span></span>
+      <span style="flex: 1; display: flex; justify-content: space-between"><span style="font-size: 17px; font-weight: 700; color: #4A5568">귀가 차 출발</span><span style="font-size: 14px; color: #4A5568">13:30</span></span>
+    </div>
+  </div>
+
+  <div style="flex: 1"></div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <button style="cursor: pointer; border: none; background: #0B1F3A; color: #FFC800; border-radius: 24px; height: 66px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 800">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>기사님께 전화
+    </button>
+    <button style="cursor: pointer; border: 2px solid #D5DDE8; background: #FFFFFF; color: #0B1F3A; border-radius: 24px; height: 66px; font-size: 17px; font-weight: 800">탑승권 보기</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

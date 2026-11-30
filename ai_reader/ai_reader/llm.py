@@ -48,6 +48,17 @@ def call_llm(system: str, user: str, max_tokens: int = 1200) -> str:
     return "".join(b.get("text", "") for b in data.get("content", []))
 
 
+def call_llm_content(system: str, content: list, max_tokens: int = 2000, model: str | None = None) -> str:
+    """사진처럼 글자가 아닌 입력용. content = [{"type": "image", ...}, {"type": "text", ...}]"""
+    data = _post({
+        "model": model or config.LLM_MODEL,
+        "max_tokens": max_tokens,
+        "system": system,
+        "messages": [{"role": "user", "content": content}],
+    })
+    return "".join(b.get("text", "") for b in data.get("content", []))
+
+
 def call_messages(system: str, messages: list, tools: list, max_tokens: int = 2000) -> dict:
     """함수 호출(tool use)용. 응답 전체를 돌려줌: {"content": [...], "stop_reason": ...}"""
     return _post({

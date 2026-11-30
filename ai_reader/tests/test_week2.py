@@ -148,9 +148,11 @@ class Manager(unittest.TestCase):
 
     def test_approve(self):
         manager.run_manager("내일 운행 계획 만들어줘", today=date(2026, 11, 19), use_llm=False)
-        out = manager.approve(DAY, today=date(2026, 11, 19))
+        # D가 backend/notify.py 를 만들었으므로, 발송 함수가 없는 경우는 일부러 없앤 상태로 시험 (D, 11/28)
+        with mock.patch.object(bridge, "sender", return_value=None):
+            out = manager.approve(DAY, today=date(2026, 11, 19))
         self.assertEqual(self.svc.get_plan(DAY)["status"], "승인됨")
-        self.assertEqual(set(out["result"]), {"발송 기능 없음"})                        # D 발송 함수 아직 없음
+        self.assertEqual(set(out["result"]), {"발송 기능 없음"})                        # 발송 함수 없을 때
         with self.assertRaises(ValueError):
             manager.approve(DAY, today=date(2026, 11, 19))
 
