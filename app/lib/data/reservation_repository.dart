@@ -217,11 +217,11 @@ class ReservationRepository {
     return trips;
   }
 
-  /// 보호자: 연결된 어르신이 탄 셔틀의 지금 위치 (서버 GET /locations/my-elder, C 작성 location.py)
+  /// 보호자: 연결된 어르신이 탄 셔틀의 지금 위치 (서버 GET /locations/my-elder/map, C guardian_map.py)
   /// 차에 '승차'한 동안만 riding=true 와 lat/lng 가 옴. 체험 모드는 null
   Future<Map<String, dynamic>?> getElderLocation(String elderName) async {
     if (!isServer) return null;
-    final res = await Api.get('/locations/my-elder') as Map;
+    final res = await Api.get('/locations/my-elder/map') as Map;
     final list = [
       for (final e in (res['elders'] as List? ?? const [])) Map<String, dynamic>.from(e as Map),
     ];
@@ -308,11 +308,31 @@ class ReservationRepository {
 
   /// 날짜별 운행 계획. 서버에 아직 없으면 null. 승객 이름은 서버가 riders[].name 으로 넣어 줌
   Future<Plan?> getPlan(String date) async {
-    if (!isServer) return Plan.fromJson(fakePlanJson, names: fakeUserNames);
+    if (!isServer) {
+      final plan = Plan.fromJson(fakePlanJson, names: fakeUserNames);
+      final done = _fakeApproved[plan.date];
+      return done == null ? plan : plan.withApprovedTrips(done);
+    }
     final json = await _serverPlanJson(date);
     if (json == null) return null;
-    return Plan.fromJson(json);
+    final plan = Plan.fromJson(json);
+    return plan.withApprovedTrips(await _approvedTrips(date));
   }
+
+  /// 운행별 승인 현황. 못 받으면(서버가 옛 버전 등) 빈 칸 = 계획 전체 상태만 봄
+  Future<Set<String>> _approvedTrips(String date) async {
+    try {
+      final res = await Api.get('/plans/$date/approvals') as Map;
+      return {for (final t in (res['approved_trips'] as List? ?? const [])) t.toString()};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  // 체험(가짜 데이터) 모드에서 앱이 켜져 있는 동안만 기억하는 값
+  static final Map<String, Set<String>> _fakeApproved = {};
+  static final Map<String, String> _fakeGuideEdits = {}; // "날짜|예약|대상" → 고친 글
+  static final Map<String, String> _fakeMemos = {}; // "날짜|예약" → 메모
 
   /// 운영자: 그날 예약으로 운행 계획 만들기 (B make_plan) → 승인 대기
   Future<Plan> createPlan(String date) async {
@@ -377,19 +397,71 @@ class ReservationRepository {
   /// 직접 만든 계획은 승인 후 안내 문구 만들기
   Future<void> approvePlan(Plan plan) async {
     if (!isServer) {
-      await Future.delayed(const Duration(milliseconds: 600));
+      await approveTrips(plan, [for (final l in plan.legs) l.tripId]);
       return;
     }
-    final op = Uri.encodeQueryComponent(Session.uid ?? 'operator');
     if (plan.byManager) {
+      final op = Uri.encodeQueryComponent(Session.uid ?? 'operator');
       await Api.post('/manager/${plan.date}/approve?operator_id=$op');
     } else {
-      await Api.post('/plans/${plan.date}/approve?operator_id=$op');
-      // 안내문은 부를 때마다 새로 쌓이니까, 아직 없을 때만 만들기
-      final existing =
-          await Api.get('/notifications', query: {'date': plan.date}) as List;
-      if (existing.isEmpty) await Api.post('/plans/${plan.date}/guides');
+      // 남은 운행 모두 승인 = 계획 승인. 아직 안내문이 없는 탑승자만 안내문을 만듦 (고친 글은 그대로)
+      await approveTrips(plan, [for (final l in plan.legs) l.tripId]);
     }
+  }
+
+  /// 운영자: 고른 운행만 승인 (서버 POST /plans/{날짜}/approve-trips, C operator_tools.py)
+  /// 돌려주는 값: 승인된 운행 id 전체
+  Future<Set<String>> approveTrips(Plan plan, List<String> tripIds) async {
+    if (!isServer) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      final done = _fakeApproved.putIfAbsent(plan.date, () => {})..addAll(tripIds);
+      return {...done};
+    }
+    final res = await Api.post('/plans/${plan.date}/approve-trips', {'trip_ids': tripIds}) as Map;
+    return {for (final t in (res['approved_trips'] as List? ?? const [])) t.toString()};
+  }
+
+  /// 운영자: 안내문 글 고치기 (보내기 전만). 서버가 처음 글을 따로 보관함
+  Future<Guide> editGuide(Guide guide, String message) async {
+    final text = message.trim();
+    if (text.isEmpty) throw const UserMessage('안내문 내용이 비어 있어요.');
+    if (!isServer) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      _fakeGuideEdits['${guide.date}|${guide.reservationId}|${guide.target}'] = text;
+      return guide.withMessage(text);
+    }
+    final res = await Api.post(
+        '/guides/${guide.date}/${Uri.encodeComponent(guide.reservationId)}/${guide.target}/edit',
+        {'message': text}) as Map;
+    return Guide.fromJson(Map<String, dynamic>.from(res));
+  }
+
+  /// 운영자 메모 (운영자끼리만 봄). 예약 번호 → 메모
+  Future<Map<String, String>> getMemos(String date) async {
+    if (!isServer) {
+      return {
+        for (final e in _fakeMemos.entries)
+          if (e.key.startsWith('$date|')) e.key.substring(date.length + 1): e.value,
+      };
+    }
+    final res = await Api.get('/guides/$date/memos') as Map;
+    return {
+      for (final e in res.entries) e.key.toString(): ((e.value as Map)['memo'] ?? '').toString(),
+    };
+  }
+
+  /// 운영자 메모 저장. 빈 글이면 지움
+  Future<void> setMemo(String date, String reservationId, String memo) async {
+    if (!isServer) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      if (memo.trim().isEmpty) {
+        _fakeMemos.remove('$date|$reservationId');
+      } else {
+        _fakeMemos['$date|$reservationId'] = memo.trim();
+      }
+      return;
+    }
+    await Api.post('/guides/$date/${Uri.encodeComponent(reservationId)}/memo', {'memo': memo});
   }
 
   /// 운영자: 그날 안내문 전체 (어르신·보호자·기사). 같은 사람·대상은 가장 최근 것만
@@ -403,7 +475,13 @@ class ReservationRepository {
           if ((e as Map)['type'] != '탑승알림') Guide.fromJson(Map<String, dynamic>.from(e)),
       ];
     } else {
-      all = _fakeGuides(Plan.fromJson(fakePlanJson, names: fakeUserNames));
+      all = [
+        for (final g in _fakeGuides(Plan.fromJson(fakePlanJson, names: fakeUserNames)))
+          if (_fakeGuideEdits['${g.date}|${g.reservationId}|${g.target}'] case final text?)
+            g.withMessage(text)
+          else
+            g,
+      ];
     }
     final latest = <String, Guide>{};
     for (final g in all) {
@@ -437,7 +515,7 @@ class ReservationRepository {
                 type: '전날안내',
                 message: message,
                 writtenBy: 'template',
-                sent: plan.isApproved,
+                sent: false, // 체험 모드는 실제로 보내지 않음 (서버도 발송 기능 전엔 false)
                 createdAt: '${plan.date}T00:00:00',
               );
           final name = p.displayName;

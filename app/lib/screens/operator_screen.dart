@@ -30,6 +30,7 @@ class _OperatorScreenState extends State<OperatorScreen> {
   List<Reservation>? _checks;
   bool _loaded = false;
   bool _working = false; // 버튼 연속 누름 방지
+  final Set<String> _selected = {}; // 골라서 승인할 운행 id
   String? _error;
   int _tab = 0; // 0: 운행 계획, 1: 확인 필요
 
@@ -185,9 +186,42 @@ class _OperatorScreenState extends State<OperatorScreen> {
       ),
     );
     if (ok != true) return;
-    await _run(() => _repo.approvePlan(plan),
-        done: '승인했어요.', local: () => _plan = plan.withStatus('승인됨'));
+    await _run(() async {
+      await _repo.approvePlan(plan);
+      _selected.clear();
+    }, done: '승인했어요.', local: () => _plan = plan.withApprovedTrips({for (final l in plan.legs) l.tripId}));
   }
+
+  /// 고른 운행만 승인. 그 운행 탑승자 안내문이 만들어지고, 나머지는 승인 대기로 남음
+  Future<void> _approveSelected(Plan plan) async {
+    final ids = [for (final l in plan.legs) if (_selected.contains(l.tripId) && !plan.isLegApproved(l)) l.tripId];
+    if (ids.isEmpty) return;
+    final rest = plan.legs.length - plan.approvedLegCount - ids.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('고른 운행 ${ids.length}개를 승인할까요?'),
+        content: Text(rest > 0
+            ? '이 운행 탑승자에게 안내문이 만들어져요.\n나머지 $rest개 운행은 승인 대기로 남아요.'
+            : '이번에 고른 운행까지 승인하면 계획 전체가 승인돼요.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('승인')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    Set<String> done = {};
+    await _run(() async {
+      done = await _repo.approveTrips(plan, ids);
+      _selected.clear();
+    }, done: rest > 0 ? '운행 ${ids.length}개를 승인했어요.' : '계획 전체가 승인됐어요.',
+        local: () => _plan = plan.withApprovedTrips(done));
+  }
+
+  void _toggleLeg(String tripId) => setState(() {
+        if (!_selected.remove(tripId)) _selected.add(tripId);
+      });
 
   Future<void> _reject(Plan plan) =>
       _run(() => _repo.rejectPlan(plan, '운영자 반려'), done: '반려했어요.');
@@ -245,13 +279,28 @@ class _OperatorScreenState extends State<OperatorScreen> {
             const SizedBox(width: 8),
           ],
           Expanded(
-            child: PillButton(
-              label: plan.isApproved ? '승인 완료' : '운행 계획 승인',
-              icon: plan.isApproved ? Icons.check_circle : Icons.check,
-              height: 60,
-              fontSize: 19,
-              onPressed: (plan.isApproved || _working) ? null : () => _approve(plan),
-            ),
+            child: Builder(builder: (context) {
+              final picked = plan.legs
+                  .where((l) => _selected.contains(l.tripId) && !plan.isLegApproved(l))
+                  .length;
+              return PillButton(
+                label: plan.isApproved
+                    ? '승인 완료'
+                    : picked > 0
+                        ? '고른 운행 $picked개 승인'
+                        : plan.isPartlyApproved
+                            ? '남은 운행 모두 승인'
+                            : '운행 계획 전체 승인',
+                icon: plan.isApproved ? Icons.check_circle : Icons.check,
+                height: 60,
+                fontSize: 19,
+                onPressed: (plan.isApproved || _working)
+                    ? null
+                    : picked > 0
+                        ? () => _approveSelected(plan)
+                        : () => _approve(plan),
+              );
+            }),
           ),
         ],
       );
@@ -312,7 +361,9 @@ class _OperatorScreenState extends State<OperatorScreen> {
                 ? '승인됨'
                 : plan.isRejected
                     ? '반려'
-                    : '승인 대기',
+                    : plan.isPartlyApproved
+                        ? '일부 승인 ${plan.approvedLegCount}/${plan.legs.length}'
+                        : '승인 대기',
             background: plan.isApproved ? AppColors.navyTint : AppColors.yellowTint,
             foreground: plan.isApproved ? AppColors.navy : AppColors.amber,
           ),
@@ -479,8 +530,21 @@ class _OperatorScreenState extends State<OperatorScreen> {
         ),
       ],
       const SizedBox(height: 16),
+      // 운행별 선택 승인: AI 매니저 계획·반려·전체 승인된 계획은 고를 수 없음
+      if (!plan.isApproved && !plan.isRejected && !plan.byManager) ...[
+        const Text('운행을 눌러 고르면 그 운행만 먼저 승인할 수 있어요',
+            style: TextStyle(fontSize: 13, color: AppColors.sub)),
+        const SizedBox(height: 8),
+      ],
       for (final v in vehicles) ...[
-        _VehicleCard(vehicle: v),
+        _VehicleCard(
+          vehicle: v,
+          plan: plan,
+          selected: _selected,
+          onToggle: (plan.isApproved || plan.isRejected || plan.byManager || _working)
+              ? null
+              : _toggleLeg,
+        ),
         const SizedBox(height: 12),
       ],
       if (_repo.isServer && !plan.isApproved) ...[
@@ -551,8 +615,29 @@ class _WarnLine extends StatelessWidget {
 /// 차량 한 대의 하루: 운행마다 한 줄 (가는 편 / 귀가 편)
 class _VehicleCard extends StatelessWidget {
   final Vehicle vehicle;
+  final Plan plan; // 운행별 승인 여부 확인용
+  final Set<String> selected; // 운영자가 고른 운행
+  final void Function(String tripId)? onToggle; // null 이면 고르기 없음
 
-  const _VehicleCard({required this.vehicle});
+  const _VehicleCard({
+    required this.vehicle,
+    required this.plan,
+    required this.selected,
+    required this.onToggle,
+  });
+
+  /// 운행 줄 앞 표시: 승인됨 ✔ / 고름 ☑ / 안 고름 ☐ / 고르기 없음
+  Widget _mark(Leg leg) {
+    if (plan.isLegApproved(leg)) {
+      return const Icon(Icons.check_circle, color: AppColors.navy, size: 22);
+    }
+    if (onToggle == null) return const SizedBox(width: 22);
+    return Icon(
+      selected.contains(leg.tripId) ? Icons.check_box : Icons.check_box_outline_blank,
+      color: selected.contains(leg.tripId) ? AppColors.navy : AppColors.faint,
+      size: 22,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -581,11 +666,16 @@ class _VehicleCard extends StatelessWidget {
           ),
           const Divider(height: 22, color: AppColors.line),
           for (final leg in v.legs)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: (onToggle == null || plan.isLegApproved(leg)) ? null : () => onToggle!(leg.tripId),
+              child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  _mark(leg),
+                  const SizedBox(width: 6),
                   SizedBox(
                     width: 52,
                     child: Text(
@@ -606,6 +696,7 @@ class _VehicleCard extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
             ),
         ],
       ),

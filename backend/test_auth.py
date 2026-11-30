@@ -106,13 +106,15 @@ check(auth.my_links(GUARD)["elders"][0]["elder_name"] == "김말순", "보호자
 
 print("\n⑧ 기사 가입 (초대 코드)")
 expect_error(auth.signup, "driver", "이정호", "010-3000-0001", "driver123", "1975-04-04",
-             {"invite_code": "HG-0000-00"}, today=TODAY, contains="초대 코드")
+             {"invite_code": "HG-0000-00", "location_consent": True}, today=TODAY, contains="초대 코드")
 inv = auth.create_invite(OP, "driver")
+expect_error(auth.signup, "driver", "이정호", "010-3000-0001", "driver123", "1975-04-04",
+             {"invite_code": inv["code"], "vehicle": "V1"}, today=TODAY, contains="위치 수집에 동의")
 d = auth.signup("driver", "이정호", "010-3000-0001", "driver123", "1975-04-04",
-                {"invite_code": inv["code"].lower(), "vehicle": "V1"}, today=TODAY)
+                {"invite_code": inv["code"].lower(), "vehicle": "V1", "location_consent": True}, today=TODAY)
 check(d["user"]["org"] == "원주시 노인복지관" and d["user"]["vehicle"] == "V1", "초대 코드로 소속 기관 자동 입력")
 expect_error(auth.signup, "driver", "또기사", "010-3000-0002", "driver123", "1975-04-04",
-             {"invite_code": inv["code"]}, today=TODAY, contains="이미 사용된")
+             {"invite_code": inv["code"], "location_consent": True}, today=TODAY, contains="이미 사용된")
 expect_error(auth.signup, "operator", "가짜운영자", "010-3000-0003", "operator1", "1990-01-01",
              {"invite_code": auth.create_invite(OP, "driver")["code"]}, today=TODAY, contains="기사용 초대 코드")
 

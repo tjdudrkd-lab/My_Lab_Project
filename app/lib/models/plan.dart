@@ -11,6 +11,8 @@ class Plan {
   final List<Excluded> excluded; // 배차에서 빠진 예약 ('확인 필요' 등)
   final List<String> warnings;
   final bool byManager; // AI 운영 매니저가 만든 계획인지 (승인 주소가 다름)
+  /// 운영자가 따로 승인한 운행 id (운행별 선택 승인, 서버 GET /plans/{날짜}/approvals)
+  final Set<String> approvedTrips;
 
   const Plan({
     required this.date,
@@ -19,6 +21,7 @@ class Plan {
     this.excluded = const [],
     this.warnings = const [],
     this.byManager = false,
+    this.approvedTrips = const {},
   });
 
   /// names: user_id → 이름 (운행 계획에는 이름이 없어서 따로 받아 채움)
@@ -51,9 +54,31 @@ class Plan {
         excluded: excluded,
         warnings: warnings,
         byManager: byManager,
+        approvedTrips: approvedTrips,
       );
 
+  /// 승인된 운행만 바꾼 사본. 운행이 다 승인되면 계획도 '승인됨'
+  Plan withApprovedTrips(Set<String> trips) {
+    final all = legs.isNotEmpty && legs.every((l) => trips.contains(l.tripId));
+    return Plan(
+      date: date,
+      status: (all && !isRejected) ? '승인됨' : status,
+      legs: legs,
+      excluded: excluded,
+      warnings: warnings,
+      byManager: byManager,
+      approvedTrips: trips,
+    );
+  }
+
   bool get isApproved => status == '승인됨';
+
+  /// 이 운행이 승인됐는지 (계획 전체 승인이면 모두 승인)
+  bool isLegApproved(Leg leg) => isApproved || approvedTrips.contains(leg.tripId);
+  int get approvedLegCount => legs.where(isLegApproved).length;
+
+  /// 일부 운행만 승인된 상태
+  bool get isPartlyApproved => !isApproved && approvedLegCount > 0;
   bool get isRejected => status == '반려';
 
   /// 차량별로 묶기: V1, V2, V3, 예비1 순서

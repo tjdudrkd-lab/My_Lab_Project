@@ -6,11 +6,12 @@ import 'api.dart';
 import 'reservation_repository.dart';
 
 /// 기사 "운행 시작" ~ "운행 끝" 동안 정해진 간격으로 차 위치를 서버에 보냄.
-/// 서버: POST /vehicles/{차량}/location  {lat, lng, time, trip_id}  (backend/location.py, C 작성)
-/// 운행 끝: POST /vehicles/{차량}/location/end → 서버가 저장된 위치를 지움 (보호자 지도에서 사라짐)
-/// 서버 코드: backend/location.py (C 작성)
+/// 서버 (D backend/location.py): POST /vehicles/{차량}/location  {date, trip_id, lat, lng}
+///   오늘·승인된 계획·내 차 운행·위치 수집 동의한 기사만 받음. 최근 1건만 저장
+/// 운행 끝: DELETE /vehicles/{차량}/location → 저장된 위치 지움 (깜빡해도 20분 지나면 서버가 지움)
 class LocationSender {
   final String vehicleId;
+  final String date; // 운행 날짜 "2026-11-30" (서버는 오늘 운행만 받음)
   final Duration every;
   final bool sendToServer; // 체험(가짜 데이터) 모드면 위치만 잡고 보내지 않음
   final String Function() currentTripId; // 지금 하고 있는 운행 id (없으면 '')
@@ -21,6 +22,7 @@ class LocationSender {
 
   LocationSender({
     required this.vehicleId,
+    required this.date,
     required this.currentTripId,
     required this.onStatus,
     this.sendToServer = true,
@@ -54,7 +56,7 @@ class LocationSender {
     stop();
     if (!sendToServer) return;
     try {
-      await Api.post('/vehicles/${Uri.encodeComponent(vehicleId)}/location/end');
+      await Api.delete('/vehicles/${Uri.encodeComponent(vehicleId)}/location');
     } catch (_) {
       // 못 지워도 10분 지나면 서버가 오래된 위치로 보고 보호자에게 안 보여 줌
     }
@@ -73,10 +75,10 @@ class LocationSender {
         return;
       }
       await Api.post('/vehicles/${Uri.encodeComponent(vehicleId)}/location', {
+        'date': date,
+        'trip_id': currentTripId(),
         'lat': p.latitude,
         'lng': p.longitude,
-        'time': now.toIso8601String(),
-        'trip_id': currentTripId(),
       });
       onStatus('$hm 위치 보냄');
     } on ApiException catch (e) {

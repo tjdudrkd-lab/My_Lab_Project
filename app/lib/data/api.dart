@@ -43,6 +43,10 @@ class Api {
     return _handle(await http.post(_uri(path), headers: _headers, body: jsonEncode(body ?? {})));
   }
 
+  static Future<dynamic> delete(String path) async {
+    return _handle(await http.delete(_uri(path), headers: _headers));
+  }
+
   /// 파일 + 폼 값 보내기 (사진 예약·영수증 사진). FastAPI UploadFile = 'file'
   static Future<dynamic> upload(
     String path, {

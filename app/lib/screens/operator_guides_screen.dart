@@ -10,6 +10,8 @@ import '../widgets/open_link.dart';
 
 /// 운영자: 그날 만들어진 안내문 확인 (어르신·보호자·기사별)
 /// AI 운영 매니저 계획은 승인 전에 안내문이 이미 있어서, 승인 전에 여기서 검토함
+/// 보내기 전 안내문은 글을 고칠 수 있고(처음 글은 서버가 보관), 사람마다 운영자 메모를 남길 수 있음
+/// (메모는 운영자끼리만 봄. 서버: backend/operator_tools.py)
 class OperatorGuidesScreen extends StatefulWidget {
   final Plan plan;
 
@@ -34,11 +36,118 @@ class _OperatorGuidesScreenState extends State<OperatorGuidesScreen> {
   late Future<List<Guide>> _guides;
   String _filter = 'all'; // all / senior / guardian / driver
   bool _working = false;
+  Map<String, String> _memos = {}; // 예약 번호 → 운영자 메모
 
   @override
   void initState() {
     super.initState();
     _guides = _repo.getGuides(widget.plan.date);
+    _loadMemos();
+  }
+
+  Future<void> _loadMemos() async {
+    try {
+      final m = await _repo.getMemos(widget.plan.date);
+      if (mounted) setState(() => _memos = m);
+    } catch (_) {
+      // 메모를 못 불러와도 안내문은 보여줌
+    }
+  }
+
+  /// 여러 줄 글 고치기 창. 저장 누르면 글, 취소면 null
+  Future<String?> _textDialog({
+    required String title,
+    required String initial,
+    required String hint,
+    String? note,
+    int lines = 8,
+  }) {
+    final ctrl = TextEditingController(text: initial);
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (note != null) ...[
+                Text(note, style: const TextStyle(fontSize: 13, color: AppColors.sub)),
+                const SizedBox(height: 8),
+              ],
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                minLines: 3,
+                maxLines: lines,
+                decoration: InputDecoration(
+                  hintText: hint,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('저장')),
+        ],
+      ),
+    ); // 창 닫히는 동안에도 글 칸이 쓰므로 controller 는 바로 버리지 않음
+  }
+
+  Future<void> _editGuide(Guide g) async {
+    final text = await _textDialog(
+      title: '${g.targetLabel} 안내문 고치기',
+      initial: g.message,
+      hint: '안내문 내용',
+      note: '고친 글로 보내져요. 처음 글은 따로 보관돼요.',
+      lines: 12,
+    );
+    if (text == null || text.trim() == g.message.trim() || !mounted) return;
+    try {
+      await _repo.editGuide(g, text);
+      if (!mounted) return;
+      showNote(context, '안내문을 고쳤어요.');
+      _reload();
+    } catch (e) {
+      if (mounted) showNote(context, _errorText(e));
+    }
+  }
+
+  Future<void> _editMemo(String reservationId, String name) async {
+    final old = _memos[reservationId] ?? '';
+    final text = await _textDialog(
+      title: '$name 운영자 메모',
+      initial: old,
+      hint: '예) 보호자 통화 완료, 휠체어 필요',
+      note: '운영자끼리만 보는 메모예요. 어르신·보호자에게는 안 보내져요. 비우고 저장하면 지워져요.',
+      lines: 5,
+    );
+    if (text == null || text.trim() == old || !mounted) return;
+    try {
+      await _repo.setMemo(widget.plan.date, reservationId, text);
+      if (!mounted) return;
+      showNote(context, text.trim().isEmpty ? '메모를 지웠어요.' : '메모를 저장했어요.');
+      await _loadMemos();
+    } catch (e) {
+      if (mounted) showNote(context, _errorText(e));
+    }
+  }
+
+  void _showOriginal(Guide g) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${g.targetLabel} 안내문 처음 글'),
+        content: SingleChildScrollView(
+          child: SelectableText(g.originalMessage, style: const TextStyle(fontSize: 14, height: 1.55)),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기'))],
+      ),
+    );
   }
 
   void _reload() {
@@ -159,6 +268,7 @@ class _OperatorGuidesScreenState extends State<OperatorGuidesScreen> {
 
     final aiCount = guides.where((g) => g.byAi).length;
     final changed = guides.where((g) => g.type == '변경안내').length;
+    final edited = guides.where((g) => g.edited).length;
 
     return [
       // 요약
@@ -181,6 +291,7 @@ class _OperatorGuidesScreenState extends State<OperatorGuidesScreen> {
               [
                 aiCount > 0 ? 'AI 작성 $aiCount건' : '정해진 틀로 작성',
                 if (changed > 0) '변경 안내 $changed건',
+                if (edited > 0) '운영자가 고침 $edited건',
                 widget.plan.isApproved ? '승인됨' : '승인 전 (아직 안 보냄)',
               ].join(' · '),
               style: const TextStyle(
@@ -212,6 +323,10 @@ class _OperatorGuidesScreenState extends State<OperatorGuidesScreen> {
       for (final id in ids) ...[
         _GuideCard(
           rider: riders[id],
+          memo: _memos[id] ?? '',
+          onMemo: () => _editMemo(id, riders[id]?.name ?? '이 예약'),
+          onEdit: _editGuide,
+          onOriginal: _showOriginal,
           guides: [
             for (final t in Guide.targets)
               if ((_filter == 'all' || _filter == t) && byRes[id]![t] != null)
@@ -228,11 +343,19 @@ class _OperatorGuidesScreenState extends State<OperatorGuidesScreen> {
 /// 한 사람의 안내문 묶음
 class _GuideCard extends StatelessWidget {
   final _Rider? rider;
+  final String memo; // 운영자 메모 (없으면 빈 칸)
+  final VoidCallback onMemo;
+  final void Function(Guide) onEdit;
+  final void Function(Guide) onOriginal;
   final List<Guide> guides;
   final VoidCallback? onTicket;
 
   const _GuideCard({
     required this.rider,
+    required this.memo,
+    required this.onMemo,
+    required this.onEdit,
+    required this.onOriginal,
     required this.guides,
     required this.onTicket,
   });
@@ -265,6 +388,44 @@ class _GuideCard extends StatelessWidget {
               '${formatHm(r.time)} ${r.stop} 승차',
               style: const TextStyle(fontSize: 14, color: AppColors.sub),
             ),
+          const SizedBox(height: 8),
+          // 운영자 메모 (운영자끼리만)
+          if (memo.isNotEmpty)
+            InkWell(
+              onTap: onMemo,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: BoxDecoration(
+                  color: AppColors.yellowTint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.sticky_note_2_outlined, size: 18, color: AppColors.amber),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text('운영자 메모 · $memo',
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.4)),
+                    ),
+                    const Icon(Icons.edit, size: 16, color: AppColors.amber),
+                  ],
+                ),
+              ),
+            )
+          else
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: onMemo,
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                icon: const Icon(Icons.add, size: 18, color: AppColors.amber),
+                label: const Text('운영자 메모',
+                    style: TextStyle(color: AppColors.amber, fontWeight: FontWeight.w800)),
+              ),
+            ),
           for (final g in guides) ...[
             const SizedBox(height: 12),
             Row(
@@ -279,10 +440,34 @@ class _GuideCard extends StatelessWidget {
                   foreground: AppColors.ink,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  [g.type, g.byAi ? 'AI 작성' : '정해진 틀', if (g.sent) '보냄'].join(' · '),
-                  style: const TextStyle(fontSize: 12, color: AppColors.sub),
+                Expanded(
+                  child: Text(
+                    [
+                      g.type,
+                      g.byAi ? 'AI 작성' : '정해진 틀',
+                      if (g.edited) '운영자가 고침',
+                      if (!g.canEdit) '보냄',
+                    ].join(' · '),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: g.edited ? AppColors.navy : AppColors.sub,
+                        fontWeight: g.edited ? FontWeight.w800 : FontWeight.w400),
+                  ),
                 ),
+                if (g.edited && g.originalMessage.isNotEmpty)
+                  TextButton(
+                    onPressed: () => onOriginal(g),
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                    child: const Text('처음 글', style: TextStyle(fontSize: 12, color: AppColors.sub)),
+                  ),
+                if (g.canEdit)
+                  TextButton.icon(
+                    onPressed: () => onEdit(g),
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                    icon: const Icon(Icons.edit, size: 16, color: AppColors.navy),
+                    label: const Text('고치기',
+                        style: TextStyle(fontSize: 13, color: AppColors.navy, fontWeight: FontWeight.w800)),
+                  ),
               ],
             ),
             const SizedBox(height: 6),

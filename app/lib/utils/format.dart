@@ -112,3 +112,11 @@ String dayLabel(String date) {
   if (diff == 1) return '내일은';
   return '${formatShortDate(date)}은';
 }
+
+
+/// 한글 문장이 줄바꿈될 때 낱말 중간("행정복지센\n터")이 아니라 띄어쓰기에서만 넘어가게 함.
+/// 낱말 안 글자 사이에 보이지 않는 '붙임 글자'(U+2060)를 넣는 방법
+String keepWords(String text) => text
+    .split(' ')
+    .map((w) => w.runes.map(String.fromCharCode).join('\u2060'))
+    .join(' ');
