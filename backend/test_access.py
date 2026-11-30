@@ -5,48 +5,11 @@
 FastAPI 가 없는 컴퓨터에서도 돌도록, 없으면 흉내 낸 FastAPI 를 씀 (주소 함수만 부르니까 충분).
 """
 import os
-import sys
-import types
 from datetime import date
 
 os.environ.pop("ANTHROPIC_API_KEY", None)
 
-try:
-    import fastapi  # noqa: F401
-except ImportError:  # ---------- FastAPI 흉내 (이 시험에서만) ----------
-    class HTTPException(Exception):
-        def __init__(self, status_code, detail=None):
-            super().__init__(detail)
-            self.status_code, self.detail = status_code, detail
-
-    class _App:
-        def __init__(self, *a, **k):
-            pass
-
-        def _deco(self, *a, **k):
-            return lambda f: f
-
-        get = post = put = delete = _deco
-
-        def include_router(self, *a, **k):
-            pass
-
-        add_middleware = mount = include_router
-
-    fa = types.ModuleType("fastapi")
-    fa.FastAPI, fa.APIRouter, fa.HTTPException = _App, _App, HTTPException
-    fa.Depends = lambda *a, **k: None
-    fa.File = fa.Form = lambda *a, **k: None
-    fa.UploadFile = object
-    sec = types.ModuleType("fastapi.security")
-    sec.HTTPBearer = lambda *a, **k: None
-    sec.HTTPAuthorizationCredentials = object
-    cors = types.ModuleType("fastapi.middleware.cors")
-    cors.CORSMiddleware = object
-    st = types.ModuleType("fastapi.staticfiles")
-    st.StaticFiles = lambda *a, **k: None
-    sys.modules.update({"fastapi": fa, "fastapi.security": sec, "fastapi.middleware": types.ModuleType("m"),
-                        "fastapi.middleware.cors": cors, "fastapi.staticfiles": st})
+import _fake_fastapi  # noqa: F401,E402  (FastAPI 가 없으면 흉내 낸 것으로)
 
 import store  # noqa: E402
 
@@ -90,7 +53,7 @@ e1 = auth.signup("elder", "김말순", "01011112222", "123456", "19520314", {"pi
 e2 = auth.signup("elder", "최영자", "01011113333", "123456", "19500101", {"pickup_stop": "S3"}, today=TODAY)
 g = auth.signup("guardian", "박민지", "01033334444", "guardian1", "19800602", {"relation": "자녀"}, today=TODAY)
 d = auth.signup("driver", "이정호", "01055556666", "driver123", "19750404",
-                {"invite_code": auth.create_invite(OP, "driver")["code"], "vehicle": "V1"}, today=TODAY)
+                {"invite_code": auth.create_invite(OP, "driver")["code"], "vehicle": "V1", "location_consent": True}, today=TODAY)
 pending = auth.signup("elder", "심사중", "01077778888", "123456", "19500505", {"pickup_stop": "S1"}, today=TODAY)
 for q in auth.list_requests(OP, today=TODAY):
     if q["uid"] != pending["user"]["uid"]:

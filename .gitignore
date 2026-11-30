@@ -229,3 +229,5 @@ backend/test_auth_data.json
 backend/test_manager_data.json
 backend/test_notify_data.json
 backend/test_access_data.json
+backend/.file_secret
+backend/test_d_final_data.json

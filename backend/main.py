@@ -8,11 +8,14 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 import access
 import auth
+import files_link
+import location
+import notify
 import service
 from auth_routes import current_user, router as auth_router
 from store import get_store
@@ -23,9 +26,9 @@ app.include_router(auth_router)  # 회원가입·로그인 (/auth/...)
 # C의 Flutter 웹 앱이 이 서버를 부를 수 있게 허용 (개발용)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
-# 탑승권 PDF·음성 파일 내려받기 (Firebase Storage 대신)
+# 탑승권 PDF·음성 파일은 backend/files 폴더에 (Firebase Storage 대신).
+# 아무나 못 열게, 권한 확인 뒤 1시간짜리 서명 주소로만 내려줌 (files_link.py)
 service.FILES_DIR.mkdir(exist_ok=True)
-app.mount("/files", StaticFiles(directory=service.FILES_DIR), name="files")
 
 
 def _not_found(e):
@@ -225,16 +228,37 @@ def guides(date: str, user=Depends(current_user)):
 def notifications(date: str | None = None, reservation_id: str | None = None, target: str | None = None,
                   user=Depends(current_user)):
     rows = service.list_notifications(date=date, reservation_id=reservation_id, target=target)
-    return _guard(access.filter_notifications, user, rows)
+    rows = _guard(access.filter_notifications, user, rows)
+    return [_signed(n, "file_url", "voice_url") for n in rows]
+
+
+def _signed(doc, *keys):
+    """파일 주소 칸에 서명 붙이기 (원본은 그대로 두고 복사본에)."""
+    out = dict(doc)
+    for k in keys:
+        if out.get(k):
+            out[k] = files_link.sign(out[k])
+    return out
 
 
 @app.post("/plans/{date}/tickets/{reservation_id}", summary="탑승권 PDF·음성 만들기 (A) [본인·가족·운영자]")
 def ticket(date: str, reservation_id: str, user=Depends(current_user)):
     _guard(access.need_reservation, user, reservation_id)
     try:
-        return service.make_ticket(date, reservation_id)
+        return _signed(service.make_ticket(date, reservation_id), "ticket_url", "voice_url")
     except LookupError as e:
         _not_found(e)
+
+
+@app.get("/files/{date}/{reservation_id}/{name}", summary="탑승권·음성 파일 열기 (서명 주소만, 1시간)")
+def open_file(date: str, reservation_id: str, name: str, exp: str | None = None, sig: str | None = None):
+    path, err = files_link.check(date, reservation_id, name, exp, sig)
+    if err:
+        raise HTTPException(*err)
+    real = service.FILES_DIR / date / reservation_id / name
+    if not real.is_file():
+        raise HTTPException(404, "파일이 아직 없어요. 탑승권 만들기를 먼저 눌러 주세요")
+    return FileResponse(real)
 
 
 # ---------- ⑥ 운행 기록 (기사 탑승 확인) ----------
@@ -261,6 +285,53 @@ def trip_logs(date: str | None = None, trip_id: str | None = None, reservation_i
 def drivers(user=Depends(current_user)):
     _guard(access.need_login, user)
     return service.driver_contacts()
+
+
+# ---------- 휴대폰 푸시 기기 등록 (notify.py) ----------
+class PushTokenIn(BaseModel):
+    token: str                # 앱이 Firebase Messaging 에서 받은 기기 토큰
+    platform: str = "web"     # web / android / ios
+
+
+@app.post("/push-tokens", summary="앱: 이 기기로 푸시 받기 등록 (로그인 필요)")
+def push_token_add(body: PushTokenIn, user=Depends(current_user)):
+    _guard(access.need_login, user)
+    try:
+        return notify.register_token(user, body.token, body.platform)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/push-tokens", summary="앱: 로그아웃할 때 이 기기 푸시 끄기")
+def push_token_remove(body: PushTokenIn, user=Depends(current_user)):
+    _guard(access.need_login, user)
+    return notify.unregister_token(user, body.token)
+
+
+# ---------- 차량 위치 (location.py: 최근 1건만 · 운행 끝나면 삭제) ----------
+class LocationIn(BaseModel):
+    date: str        # 오늘 2026-11-30
+    trip_id: str     # 지금 하는 운행
+    lat: float       # 위도 37.34
+    lng: float       # 경도 127.92
+
+    model_config = {"json_schema_extra": {"examples": [
+        {"date": "2026-11-30", "trip_id": "2026-11-30_H1_A_out_1", "lat": 37.3422, "lng": 127.9202}]}}
+
+
+@app.post("/vehicles/{vehicle}/location", summary="기사: 지금 차 위치 보내기 (운행 중만, 최근 1건 덮어쓰기) [그 차 기사]")
+def vehicle_location(vehicle: str, body: LocationIn, user=Depends(current_user)):
+    return _guard(location.save, user, vehicle, body.date, body.trip_id, body.lat, body.lng)
+
+
+@app.delete("/vehicles/{vehicle}/location", summary="기사: 운행 끝 → 차 위치 지우기 [그 차 기사·운영자]")
+def vehicle_location_end(vehicle: str, user=Depends(current_user)):
+    return _guard(location.end, user, vehicle)
+
+
+@app.get("/locations/my-elder", summary="보호자: 연결된 어르신이 지금 탄 차 위치 (탄 경우만) [보호자]")
+def my_elder_location(user=Depends(current_user)):
+    return _guard(location.my_elder, user)
 
 
 # ---------- A 2주차: AI 운영 매니저 · 영수증 판독 ----------

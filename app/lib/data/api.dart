@@ -12,7 +12,8 @@ class Api {
   /// - 크롬(웹)·윈도우 앱으로 실행: http://127.0.0.1:8000
   /// - 안드로이드 에뮬레이터: http://10.0.2.2:8000
   /// - 실제 휴대폰: 노트북의 내부 IP (예: http://192.168.0.12:8000), 서버는 --host 0.0.0.0 으로 켜기
-  static String baseUrl = 'http://127.0.0.1:8000';
+  /// - 배포한 서버: flutter run -d chrome --dart-define=API_BASE=https://배포주소
+  static String baseUrl = const String.fromEnvironment('API_BASE', defaultValue: 'http://127.0.0.1:8000');
 
   /// 로그인하면 Session 이 채워 줌. 비어 있으면 로그인 없이 호출.
   static String? token;

@@ -26,7 +26,11 @@ A·B의 함수를 불러서 결과를 창고(Firestore)에 넣어 주는 통로.
 | `main.py` | 서버 (FastAPI). 주소 목록 |
 | `service.py` | 통로 5개의 실제 동작 |
 | `store.py` | 저장소. 열쇠 파일이 있으면 Firestore, 없으면 `local_data.json` |
-| `test_flow.py` | 서버 없이 ①~⑤를 한 번에 시험 |
+| `access.py` | 누가 무엇을 볼 수 있는지 (주소 잠그기) |
+| `files_link.py` | 탑승권·음성 파일 서명 주소 (1시간) |
+| `location.py` | 차량 위치 (최근 1건만, 운행 끝나면 삭제) |
+| `notify.py` | 안내문 발송: 앱 알림함 + 휴대폰 푸시(FCM) |
+| `test_*.py` | 서버 없이 시험 (아래 '시험 한 번에') |
 | `firestore_structure.md` | 창고 구조 |
 | `requirements.txt` | 설치할 패키지 목록 |
 
@@ -122,7 +126,7 @@ py -m uvicorn main:app --reload
 - `operator_id`, `driver_id` 처럼 **보낸 값은 무시하고 로그인한 사람**으로 기록
 - 예약을 넣을 때 `user_id` 를 비우면 본인, `pickup_stop` 을 비우면 가입 때 고른 곳
 - 앱은 로그인하면 열쇠를 자동으로 보내서 그대로 동작. "로그인 없이 둘러보기"는 가짜 데이터라 영향 없음
-- 탑승권 파일 주소(`/files/...`)는 아직 열려 있음 (예약 번호가 무작위라 추측은 어려움). 배포 전 검토
+- 탑승권 파일 주소(`/files/...`)도 잠금 → 아래 '파일 잠그기'
 - 시험: `py -3.12 test_access.py` → `모두 통과 ✅ (35개 확인)`
 
 ### `/docs` 에서 시험할 때 (잠근 뒤부터)
@@ -141,7 +145,7 @@ py -m uvicorn main:app --reload
 - 사진 업로드에 `python-multipart` 필요 (`requirements.txt` 에 추가됨 → `py -3.12 -m pip install -r requirements.txt` 다시)
 - 발송 대상: 어르신 본인 / **연결이 활성인 보호자** / **그 차량을 맡은 기사 계정**. 받을 사람이 없으면 `실패` + 이유 (예: "연결된 보호자가 없어요 (운영센터에서 전화로 안내해 주세요)")
 - 앱 보호자 알림 목록은 `send_status` 가 "보냄"이거나 없는 것(탑승알림·변경안내)만 보여 줌 → **승인 전 안내문이 미리 보이지 않음**
-- 휴대폰 푸시(FCM)·문자는 아직 없음. 붙일 때 `send_notification` 안에서 recipients 에게 보내면 됨
+- 휴대폰 푸시(FCM)도 같이 보냄 → 아래 '휴대폰 푸시'. 문자(SMS)는 없음
 - 시험: `py -3.12 test_notify.py` → `모두 통과 ✅`
 
 ## 로그인·회원가입 (`auth.py`, `auth_routes.py`)
@@ -156,13 +160,65 @@ py -m uvicorn main:app --reload
 - 보호자 연결: 어르신 6자리 번호(10분) → 보호자 입력 → 어르신 [예]
 - 서류 사진은 저장하지 않음 (Storage 유료) → 운영자가 대면 확인 후 체크해야 승인 가능
 - 로그인한 요청은 `Authorization: Bearer <토큰>` (앱은 `api.dart` 가 자동). `/docs` 에서는 오른쪽 위 **Authorize**
-- 시험: `py -3.12 test_auth.py` → `모두 통과 ✅ (32개 확인)`
-- ⚠️ 아직 기존 예약·계획 주소(`/reservations`, `/plans`)는 로그인 없이 열려 있음 → 앱 연결이 끝나면 역할 확인을 붙일 것
+- 시험: `py -3.12 test_auth.py` → `모두 통과 ✅ (36개 확인)`
+- 기사는 가입할 때 **운행 중 차량 위치 수집 동의**가 필수 (`location_consent: true`)
+
+## 파일 잠그기 · 차량 위치 · 휴대폰 푸시 (11/30)
+
+### 파일 잠그기 (`files_link.py`)
+- 앱이 탑승권을 **브라우저 새 탭**으로 열어서 로그인 열쇠를 못 보냄 → 서버가 권한 확인 뒤 **1시간짜리 서명 주소**를 줌
+  `/files/2026-11-30/r001/ticket.pdf?exp=…&sig=…`
+- 서명이 없거나, 주소를 바꾸거나, 1시간이 지나면 403. 앱에서 다시 누르면 새 주소가 나옴 (앱 수정 필요 없음)
+- 열 수 있는 파일 이름은 `ticket.pdf`, `ticket.html`, `voice.mp3` 만
+- 서명용 비밀값: 환경변수 `HANGEOREUM_FILE_SECRET`, 없으면 `backend/.file_secret` 자동 생성 (GitHub 에 안 올라감)
+
+### 차량 위치 (`location.py`)
+| 주소 | 누가 | 하는 일 |
+|---|---|---|
+| `POST /vehicles/{차량}/location` `{"date", "trip_id", "lat", "lng"}` | **그 차 기사** | 지금 위치 1건 저장 (앞의 것 덮어씀) |
+| `DELETE /vehicles/{차량}/location` | 그 차 기사 · 운영자 | **운행 끝** → 위치 지움 |
+| `GET /locations/my-elder` | **보호자** | 연결된 어르신이 **지금 그 차에 타 있으면** 차 위치, 아니면 "지금은 탑승 중이 아니에요" |
+
+개인정보 규칙
+- 운행 중에만 받음: **오늘 · 승인된 계획 · 그 차의 운행 · 그 차 기사 본인 · 위치 동의한 기사**
+- 기록을 쌓지 않음: `vehicle_locations/{차량}` 문서 **1개**만 계속 덮어씀
+- 운행 끝(DELETE)에 지움. 깜빡해도 **20분** 새 위치가 없으면 볼 때 지움
+- 보호자는 어르신의 오늘 마지막 탑승 기록(`trip_logs`)이 **그 운행의 '승차'** 일 때만 봄. 내리시면(하차) 안 보임
+- 위도·경도는 우리나라 범위만 받음 (뒤바뀐 값 막기)
+
+앱(C)에서 할 것: 기사 화면에서 운행 시작하면 1분마다 `POST`, [운행 끝]에 `DELETE` · 보호자 화면에서 `GET` 해서 지도에 표시.
+가입 화면 기사 위치 동의 체크는 넣어 둠 (`signup_form_screen.dart`).
+
+### 휴대폰 푸시 (`notify.py`)
+| 주소 | 하는 일 |
+|---|---|
+| `POST /push-tokens` `{"token", "platform": "web"}` | 앱: 로그인 뒤 이 기기로 푸시 받기 등록 |
+| `DELETE /push-tokens` `{"token"}` | 앱: 로그아웃할 때 끄기 |
+
+- 매니저 승인 안내문(`send_notification`)과 **탑승 알림(승차·하차)** 을 등록된 기기로 푸시
+- **Firebase 열쇠로 켰을 때만** 실제 발송 (연습 모드는 건너뜀). 푸시가 실패해도 앱 알림함 발송은 성공으로 기록
+- 앱을 지운 기기 토큰은 FCM 이 알려 주면 바로 지움
+- 앱(C)에서 할 것: `firebase_messaging` 패키지로 토큰 받기 → `POST /push-tokens`. 웹은 Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → **웹 푸시 인증서(VAPID 키)** 필요
+- 1건 시험: 보호자 계정으로 앱에서 알림 허락 → 기사 계정으로 그 어르신 [승차] → 보호자 휴대폰(또는 브라우저)에 "…타셨어요" 알림
+
+### 시험 한 번에 (backend 폴더에서)
+```
+py -3.12 test_auth.py
+py -3.12 test_flow.py
+py -3.12 test_connect.py
+py -3.12 test_manager.py
+py -3.12 test_notify.py
+py -3.12 test_access.py
+py -3.12 test_d_final.py
+```
+모두 `모두 통과 ✅` 이면 성공. 배포는 `../docs/배포_안내.md`.
 
 ## 정해야 할 것 / 다음 할 일
-- [ ] FCM 알림 1건 테스트 (`notifications` 의 `sent`)
+- [x] FCM 서버 쪽 (`/push-tokens`, 승인 안내문·탑승 알림 푸시) → [ ] 앱 쪽 토큰 등록(C) 후 1건 실제 발송
 - [x] 앱에서 `user_id`·`pickup_stop` 을 `Session.uid`·`Session.pickupStop` 으로 보내기
 - [ ] 사진 예약 주소 (`POST /reservations/photo`): A의 `read_document` 가 아직 가짜 결과만 줌 → A의 OCR 붙으면 연결
-- [ ] 기존 주소에 역할 확인 붙이기 (어르신은 자기 예약만, 운영자만 승인 등)
-- [ ] 탑승권·음성은 지금 서버 폴더(`backend/files/`)에 저장. 배포할 때 Storage(유료) 쓸지 결정
-- [ ] 영수증·재계획 후 운행 계획을 운영자가 다시 승인해야 하는지 (지금은 승인 상태 유지 + history 기록)
+- [x] 기존 주소에 역할 확인 붙이기 (`access.py`)
+- [x] 탑승권·음성 저장 위치: **서버 폴더 유지** (Storage 유료 안 씀). 누를 때마다 다시 만들어서 서버가 재시작돼도 문제 없음
+- [x] 차량 위치 주소 + 개인정보 규칙 + 기사 위치 동의
+- [ ] 서버 배포 (`docs/배포_안내.md`)
+- [ ] 재승인 여부 (제안: 결행·차량 변경처럼 **차가 바뀌는 재계획만** 운영자 재승인, 지연·영수증 귀가 확정은 지금처럼 바로 반영 + history 기록) → 팀 결정
