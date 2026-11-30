@@ -19,17 +19,22 @@ class RoleSelectScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // 화면이 길면 역할 카드를 아래에 붙이고, 짧으면 스크롤 (넘침 빗금 방지)
       body: SafeArea(
         child: PhoneFrame(
-          child: CustomScrollView(
-            slivers: [
-              SliverFillRemaining(
-                hasScrollBody: false,
+          child: LayoutBuilder(
+            builder: (context, viewport) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: viewport.maxHeight),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                     Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                       Row(
                         children: [
                           const HangeoleumLogo(),
@@ -82,7 +87,11 @@ class RoleSelectScreen extends StatelessWidget {
                           color: AppColors.sub,
                         ),
                       ),
-                      const Spacer(),
+                      ],
+                     ),
+                     Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                       const SizedBox(height: 32),
                       _ElderCard(
                           onTap: () => _go(context, const ElderScreen())),
@@ -118,11 +127,13 @@ class RoleSelectScreen extends StatelessWidget {
                           style: TextStyle(fontSize: 13, color: AppColors.sub),
                         ),
                       ),
+                      ],
+                     ),
                     ],
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
