@@ -40,7 +40,7 @@ cd dispatch
 python run_demo.py      # 운행 계획 → "진료 끝" 호출 3건 → 재계획 4건
 python simulate.py      # 귀가 방식 비교 (고정 회차 vs 호출형 15·30·45·60분)
 python api_example.py   # D(백엔드) 연결 예제: 언제 무엇을 부르고 저장·알림하나
-python test_planner.py  # 자동 테스트 29개, 호출·재계획은 데이터 6세트에서 확인 (코드를 고친 뒤 전부 OK인지)
+python test_planner.py  # 자동 테스트 39개, 호출·재계획은 데이터 6세트에서 확인 (코드를 고친 뒤 전부 OK인지)
 ```
 결과: 터미널 출력 + `output/` 폴더 (`plan_example.json` → `plan_after_calls.json` → `plan_after_replan.json`, `simulation_result.csv`)
 
@@ -111,6 +111,15 @@ info = rider_live(plan, "r014", last["lat"], last["lng"], last["time"], passed=�
 | 진료 지연 | `{"type": "진료지연", "minutes": 40, "reservation_ids": ["r005"]}` (ids 생략 = 호출 안 한 전원) |
 | 운행 결행 (고장 등) | `{"type": "결행", "trip_id": "..."}` → 귀가 차면 그 승객은 다음 차로, 가는 차면 대체 수단 필요 |
 | 회차 결행 | `{"type": "결행", "date": ..., "round": "14:00"}` → 고정 회차 방식 전용 |
+| 당일 취소 | `{"type": "취소", "reservation_id": "r005"}` → 가는 편·귀가 모두 뺌. `"direction": "오는편"`이면 귀가만 뺌 (가족 차로 귀가 등) |
+| 안 나오심 | `{"type": "안나오심", "reservation_id": "r005", "time": "07:52"}` → 가는 편·귀가 모두 뺌 |
+
+**당일 취소·안 나오심 규칙**
+- 다른 어르신의 **탑승 시각·차량·약속된 귀가 출발은 바뀌지 않는다** (이미 안내한 시각). 빠진 사람도 시각 계산에는 그대로 두고 명단에서만 뺀다
+- 그 정류장에 남은 사람이 없으면 들르지 않고, 운행 전체가 비면 운행을 없앤다 (차가 비게 됨)
+- `affected`는 본인만 → D가 보호자에게 "정류장에 안 나오셔서 차가 먼저 출발했어요" 알림
+- plan의 `absent`에 `[{"reservation_id", "type", "direction", "time"}]`로 남고, `rider_view` 상태는 `"취소"` / `"안 나오심"`
+- 연결 예: 기사가 탑승 확인에서 가는 편 **미탑승**을 누르면 D가 `replan(plan, {"type": "안나오심", ...})`을 부름
 
 ## 파일
 | 파일 | 내용 |

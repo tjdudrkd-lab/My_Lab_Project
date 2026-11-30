@@ -76,7 +76,7 @@ def rider_view(plan: dict, reservation_id: str) -> dict:
       "reservation_id": "r011", "date": "2026-11-20", "date_label": "11월 20일 (금)",
       "hospital": "원주세브란스기독병원", "appointment": "10:30",
       "prep": ["전날 밤 9시 이후 금식"], "need_companion": true,
-      "status": "정상" | "대체 수단 필요" | "배차 제외",
+      "status": "정상" | "대체 수단 필요" | "배차 제외" | "취소" | "안 나오심",
       "outbound": {"vehicle_label": "1호차", "pickup_time": "09:00", "pickup_stop": "부론면 ...",
                    "hospital_arrive": "10:00"},
       "return":   {"return_time": "13:30", "return_confirmed": false, "time_text": "13:30쯤",
@@ -111,6 +111,12 @@ def rider_view(plan: dict, reservation_id: str) -> dict:
     excluded = next((e for e in plan["excluded"] if e["reservation_id"] == reservation_id), None)
     if excluded:
         view.update(status="배차 제외", message=f"배차 전 확인이 필요해요 ({excluded['reason']})")
+        return view
+
+    if res.get("absent"):
+        view.update(status=res["absent"],
+                    message="정류장에 나오지 않으셔서 차가 먼저 출발했어요. 운영센터로 연락해 주세요."
+                    if res["absent"] == "안 나오심" else "오늘 병원 가는 일정이 취소됐어요.")
         return view
 
     fb = [f for f in plan["fallback"] if f["reservation_id"] == reservation_id]

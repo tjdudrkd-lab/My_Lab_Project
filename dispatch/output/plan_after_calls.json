@@ -1440,6 +1440,7 @@
     "vehicle_shortage": 0,
     "delayed_departures": 2,
     "vehicles_needed": 4,
+    "absent": 0,
     "return_wait_avg_min": 49.5,
     "return_wait_max_min": 65,
     "idle_wait_avg_min": 19.5,
@@ -2051,5 +2052,6 @@
       "status": "확인 필요"
     }
   ],
-  "cancelled": []
+  "cancelled": [],
+  "absent": []
 }

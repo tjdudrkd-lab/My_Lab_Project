@@ -393,5 +393,74 @@ class Live(unittest.TestCase):
         self.assertEqual(line[-1], [seq[-1]["lat"], seq[-1]["lng"]])
 
 
+class SameDayCancel(unittest.TestCase):
+    """당일 취소·안 나오심, 같은 시각을 약속받은 여러 명."""
+
+    @staticmethod
+    def _called(seed, n=4):
+        plan = make_plan(make_fake_reservations(seed=seed))
+        ids = [r["reservation_id"] for t in plan["trips"] if t["direction"] == "가는편"
+               for s in t["stops"] for r in s["riders"]]
+        for rid in ids[:n]:
+            res = next(r for r in plan["reservations"] if r["reservation_id"] == rid)
+            d = to_min(res["time"]) + 60
+            plan = confirm_return(plan, rid, f"{d // 60:02d}:{d % 60:02d}")["plan"]
+        return plan, ids
+
+    @staticmethod
+    def _seats(plan):
+        return [(t["direction"], r["reservation_id"]) for t in plan["trips"]
+                for s in t["stops"] for r in s["riders"]]
+
+    @staticmethod
+    def _outbound(plan, skip):
+        return {r["reservation_id"]: (s["time"], t["vehicle"]) for t in plan["trips"]
+                if t["direction"] == "가는편" for s in t["stops"] for r in s["riders"]
+                if r["reservation_id"] != skip}
+
+    def test_no_rider_twice(self):
+        # 같은 노선에서 같은 출발을 약속받은 사람이 여럿이어도 한 번씩만 탄다 (버그 수정 확인)
+        for seed in (42, 1, 2, 3, 4, 5):
+            plan, _ = self._called(seed)
+            seats = self._seats(plan)
+            self.assertEqual(len(seats), len(set(seats)), seed)
+
+    def test_cancel_and_no_show_keep_others(self):
+        for seed in (42, 1, 2, 3):
+            plan, ids = self._called(seed)
+            promised = {r["reservation_id"]: r["promised"] for r in plan["reservations"] if r.get("promised")}
+            for kind, rid in (("안나오심", ids[5]), ("취소", ids[0]), ("취소", ids[-1])):
+                out = replan(plan, {"type": kind, "reservation_id": rid})
+                new = out["plan"]
+                self.assertEqual(self._outbound(plan, rid), self._outbound(new, rid))      # 다른 사람 탑승 시각·차 그대로
+                self.assertNotIn(rid, {x[1] for x in self._seats(new)})                   # 본인은 어디에도 없음
+                self.assertEqual(out["affected"], [rid])                                  # 다시 안내는 본인(보호자)만
+                for other, when in promised.items():
+                    if other != rid:
+                        deps = [t["depart_time"] for t in new["trips"] if t["direction"] == "오는편"
+                                for s in t["stops"] for r in s["riders"] if r["reservation_id"] == other]
+                        self.assertEqual(deps, [when])                                    # 약속 그대로
+                self.assertIn(rider_view(new, rid)["status"], ("취소", "안 나오심"))
+                self.assertEqual(new["absent"][0]["reservation_id"], rid)
+
+    def test_whole_trip_cancelled(self):
+        plan = make_plan(make_fake_reservations())
+        t0 = next(t for t in plan["trips"] if t["direction"] == "가는편")
+        for s in t0["stops"]:
+            for r in s["riders"]:
+                plan = replan(plan, {"type": "취소", "reservation_id": r["reservation_id"]})["plan"]
+        self.assertNotIn(t0["trip_id"], [t["trip_id"] for t in plan["trips"]])
+
+    def test_return_only_cancel(self):
+        plan = make_plan(make_fake_reservations())
+        rid = plan["trips"][0]["stops"][0]["riders"][0]["reservation_id"]
+        new = replan(plan, {"type": "취소", "reservation_id": rid, "direction": "오는편"})["plan"]
+        seats = self._seats(new)
+        self.assertIn(("가는편", rid), seats)
+        self.assertNotIn(("오는편", rid), seats)
+        with self.assertRaises(ValueError):
+            confirm_return(new, rid, "12:00")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
