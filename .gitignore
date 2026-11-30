@@ -228,3 +228,4 @@ backend/files/
 backend/test_auth_data.json
 backend/test_manager_data.json
 backend/test_notify_data.json
+backend/test_access_data.json
