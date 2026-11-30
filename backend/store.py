@@ -17,7 +17,9 @@ LOCAL_PATH = BACKEND_DIR / "local_data.json"
 
 COLLECTIONS = ("users", "reservations", "plans", "notifications", "trip_logs",
                # 로그인·가입 (auth.py)
-               "sessions", "signup_requests", "invite_codes", "link_codes", "links")
+               "sessions", "signup_requests", "invite_codes", "link_codes", "links",
+               # 차 위치 → 보호자 지도 (location.py, C 작성)
+               "vehicle_locations")
 
 
 def now_iso():

@@ -102,7 +102,7 @@ class _DriverScreenState extends State<DriverScreen> {
   }
 
   void _stopDrive() {
-    _sender?.stop();
+    _sender?.end();
     setState(() {
       _sender = null;
       _locStatus = '운행을 끝냈어요. 위치 보내기를 멈췄어요.';

@@ -217,6 +217,19 @@ class ReservationRepository {
     return trips;
   }
 
+  /// 보호자: 연결된 어르신이 탄 셔틀의 지금 위치 (서버 GET /locations/my-elder, C 작성 location.py)
+  /// 차에 '승차'한 동안만 riding=true 와 lat/lng 가 옴. 체험 모드는 null
+  Future<Map<String, dynamic>?> getElderLocation(String elderName) async {
+    if (!isServer) return null;
+    final res = await Api.get('/locations/my-elder') as Map;
+    final list = [
+      for (final e in (res['elders'] as List? ?? const [])) Map<String, dynamic>.from(e as Map),
+    ];
+    if (list.isEmpty) return null;
+    return list.firstWhere((e) => e['elder_name'] == elderName,
+        orElse: () => list.firstWhere((e) => e['riding'] == true, orElse: () => list.first));
+  }
+
   /// 보호자 알림 (최신순). 서버: 가족 예약마다 보호자용 안내문 (notifications, target=guardian)
   Future<List<AppNotification>> getNotifications() async {
     if (!isServer) {

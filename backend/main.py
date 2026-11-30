@@ -19,6 +19,10 @@ from store import get_store
 app = FastAPI(title="한걸음 백엔드", description="글자 입력 → AI 판독 → 저장 → 운행 계획 → 안내물")
 app.include_router(auth_router)  # 회원가입·로그인 (/auth/...)
 
+# 차 위치 → 보호자 지도 (C 작성, location.py): /vehicles/{차량}/location, /locations/my-elder, /map
+from location import router as location_router  # noqa: E402
+app.include_router(location_router)
+
 # C의 Flutter 웹 앱이 이 서버를 부를 수 있게 허용 (개발용)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
