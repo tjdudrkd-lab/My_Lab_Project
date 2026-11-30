@@ -14,6 +14,9 @@
   py make_travel_table.py            → 56개 경로를 물어보고 travel_time.csv 덮어쓰기
   py make_travel_table.py --check    → 저장 안 하고 지금 표와 비교만
   py make_travel_table.py --time 08:00   → 오전 8시 출발 기준 (출퇴근 정체 반영, 미래 길찾기)
+  py make_travel_table.py --paths-only   → 시간표는 그대로 두고 지도용 도로 선만 받기
+
+도로 선은 data/route_paths.json 에 같이 저장된다 (live.py 의 trip_path 가 지도 선으로 씀).
 """
 import argparse
 import csv
@@ -33,6 +36,7 @@ from travel import DATA_DIR, HOSPITALS, STOPS, get_travel_time
 URL_NOW = "https://apis-navi.kakaomobility.com/v1/directions"
 URL_FUTURE = "https://apis-navi.kakaomobility.com/v1/future/directions"
 CSV_PATH = DATA_DIR / "travel_time.csv"
+PATHS_PATH = DATA_DIR / "route_paths.json"
 
 
 def load_key():
@@ -71,11 +75,42 @@ def ask(key, a, b, depart=None):
         if e.code in (401, 403):
             sys.exit(f"키가 거절됐어요 ({e.code}). REST API 키가 맞는지, 앱에서 카카오모빌리티 사용이 켜져 있는지 확인해 주세요.\n{body}")
         raise RuntimeError(f"HTTP {e.code}: {body}")
+    except urllib.error.URLError as e:          # 인터넷 연결 문제면 56번 다 실패하니까 바로 멈춤
+        sys.exit(f"카카오 서버에 연결하지 못했어요: {e.reason}\n인터넷 연결(학교·회사 와이파이 차단 등)을 확인해 주세요.")
     route = data["routes"][0]
     if route.get("result_code") != 0:
         raise RuntimeError(route.get("result_msg", "길찾기 실패"))
     s = route["summary"]
-    return math.ceil(s["duration"] / 60), round(s["distance"] / 1000, 1)
+    pts = []                                    # 도로 좌표: vertexes = [경도, 위도, 경도, 위도, ...]
+    for sec in route.get("sections", []):
+        for road in sec.get("roads", []):
+            v = road.get("vertexes", [])
+            pts += [[round(v[i + 1], 5), round(v[i], 5)] for i in range(0, len(v) - 1, 2)]
+    return math.ceil(s["duration"] / 60), round(s["distance"] / 1000, 1), simplify(pts)
+
+
+def simplify(pts, tol=0.0002):
+    """지도 선 점 줄이기 (더글러스-포이커). tol 0.0002도 ≈ 20m. 모양은 거의 그대로."""
+    if len(pts) < 3:
+        return pts
+    keep = [False] * len(pts)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        (y1, x1), (y2, x2) = pts[a], pts[b]
+        best, far = 0.0, None
+        for i in range(a + 1, b):
+            y, x = pts[i]
+            num = abs((x2 - x1) * (y1 - y) - (x1 - x) * (y2 - y1))
+            den = math.hypot(x2 - x1, y2 - y1) or 1e-12
+            d = num / den if (x1, y1) != (x2, y2) else math.hypot(x - x1, y - y1)
+            if d > best:
+                best, far = d, i
+        if far is not None and best > tol:
+            keep[far] = True
+            stack += [(a, far), (far, b)]
+    return [p for p, k in zip(pts, keep) if k]
 
 
 def next_weekday_at(hhmm):
@@ -89,13 +124,14 @@ def main():
     ap = argparse.ArgumentParser(description="카카오 길찾기로 이동시간 표 만들기")
     ap.add_argument("--check", action="store_true", help="저장하지 않고 비교만")
     ap.add_argument("--time", help="출발 시각 HH:MM (다음 평일 기준, 정체 반영)")
+    ap.add_argument("--paths-only", action="store_true", help="시간표는 그대로, 지도 선만 저장")
     args = ap.parse_args()
 
     key = load_key()
     depart = next_weekday_at(args.time) if args.time else None
     pl = places()
     ids = list(pl)
-    rows, fails = [], []
+    rows, fails, paths = [], [], {}
     print(f"{len(ids)}곳 → {len(ids) * (len(ids) - 1)}개 경로 물어보는 중"
           + (f" (출발 {depart[:8]} {args.time})" if depart else " (지금 교통 기준)"))
     for a in ids:
@@ -103,18 +139,26 @@ def main():
             if a == b:
                 continue
             try:
-                minutes, km = ask(key, pl[a], pl[b], depart)
+                minutes, km, line = ask(key, pl[a], pl[b], depart)
             except Exception as e:                       # 한 경로가 실패해도 나머지는 계속
                 fails.append(f"{a}→{b}: {e}")
                 continue
             old = get_travel_time(a, b)
             rows.append({"from": a, "to": b, "minutes": minutes, "km": km, "source": "kakao"})
+            if line:
+                paths[f"{a}>{b}"] = line
             mark = "" if abs(minutes - old) < 5 else f"  (전 {old}분)"
             print(f"  {pl[a][0]} → {pl[b][0]}: {minutes}분 {km}km{mark}")
             time.sleep(0.1)                              # 너무 빨리 부르지 않기
 
     if fails:
         print("\n실패한 경로 (예전 값/추정값을 그대로 씀):\n  " + "\n  ".join(fails))
+    if paths and not args.check:
+        PATHS_PATH.write_text(json.dumps(paths, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"\n지도 선 저장: data/route_paths.json ({len(paths)}개 구간, 점 {sum(map(len, paths.values()))}개)")
+    if args.paths_only:
+        print("시간표(travel_time.csv)는 그대로 둠 (--paths-only)")
+        return
     if args.check or not rows:
         print("\n저장 안 함" + (" (--check)" if args.check else ""))
         return

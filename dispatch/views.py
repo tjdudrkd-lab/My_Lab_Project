@@ -13,9 +13,19 @@ C(앱)는 plan 전체를 뒤질 필요 없이 이 결과를 그대로 화면에 
 """
 from datetime import date as _date
 
-from travel import HOSPITAL_BY_NAME
+from travel import HOSPITAL_BY_NAME, STOPS
 
 WEEKDAYS = "월화수목금토일"
+
+
+def _hosp_xy(name):
+    h = HOSPITAL_BY_NAME[name]
+    return {"lat": h["lat"], "lng": h["lng"]}
+
+
+def _stop_xy(stop_id):
+    s = STOPS[stop_id]
+    return {"lat": s["lat"], "lng": s["lng"]}
 
 
 def vehicle_label(v):
@@ -114,6 +124,7 @@ def rider_view(plan: dict, reservation_id: str) -> dict:
             "vehicle_label": vehicle_label(t["vehicle"]),
             "pickup_time": s["time"],
             "pickup_stop": s["stop_name"],
+            "pickup_xy": _stop_xy(s["stop"]),      # 지도·길안내용 좌표
             "hospital_arrive": t["arrive_time"],
         }
         view["timeline"] += [
@@ -137,6 +148,7 @@ def rider_view(plan: dict, reservation_id: str) -> dict:
             "board_at": board_at,
             "home_arrive": s["time"],            # 예상값 (화면에는 '쯤'을 붙여 표시)
             "home_stop": s["stop_name"],
+            "home_xy": _stop_xy(s["stop"]),
         }
         view["timeline"] += [
             {"time": f"{short_time(t['depart_time'])}{mark}", "title": "돌아오는 차 타기",
@@ -155,7 +167,7 @@ def driver_view(plan: dict, vehicle: str, date: str | None = None) -> dict:
       "runs": [
         {"trip_id": ..., "direction": "가는편", "route_name": "남부 (신림·귀래)",
          "start": "06:42", "end": "08:30", "passengers": 5,
-         "stops": [{"time": "07:17", "place": "귀래면 ...", "action": "승차", "count": 1,
+         "stops": [{"time": "07:17", "place": "귀래면 ...", "lat": 37.17, "lng": 127.88, "action": "승차", "count": 1,
                     "riders": ["r001"], "notes": ["r018 동행 필요"]}, ...,
                    {"time": "08:30", "place": "원주세브란스기독병원", "action": "하차", "count": 5}]},
         ...
@@ -168,11 +180,13 @@ def driver_view(plan: dict, vehicle: str, date: str | None = None) -> dict:
         stops = []
         if t["direction"] == "오는편":
             stops.append({"time": t["depart_time"], "place": t["hospital"], "action": "승차",
-                          "count": t["passenger_count"], "riders": [], "notes": []})
+                          "count": t["passenger_count"], "riders": [], "notes": [],
+                          **_hosp_xy(t["hospital"])})
         for s in t["stops"]:
             stops.append({
                 "time": s["time"],
                 "place": s["stop_name"],
+                **_stop_xy(s["stop"]),                 # 정류장 좌표 (길안내·지도용)
                 "action": "승차" if t["direction"] == "가는편" else "하차",
                 "count": len(s["riders"]),
                 "riders": [rd["reservation_id"] for rd in s["riders"]],
@@ -182,7 +196,8 @@ def driver_view(plan: dict, vehicle: str, date: str | None = None) -> dict:
             })
         if t["direction"] == "가는편":
             stops.append({"time": t["arrive_time"], "place": t["hospital"], "action": "하차",
-                          "count": t["passenger_count"], "riders": [], "notes": []})
+                          "count": t["passenger_count"], "riders": [], "notes": [],
+                          **_hosp_xy(t["hospital"])})
         then = None
         if t.get("chained_to"):
             nxt = next(o for o in plan["trips"] if o["trip_id"] == t["chained_to"])
