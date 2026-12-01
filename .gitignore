@@ -232,3 +232,4 @@ backend/test_access_data.json
 backend/.file_secret
 backend/test_d_final_data.json
 backend/test_labels_data.json
+backend/test_reset_data.json
