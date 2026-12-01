@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../data/session.dart';
 import '../screens/auth/hub_screen.dart';
-import '../screens/role_select_screen.dart';
+import '../screens/auth/login_screen.dart';
 
 /// 노란 원 + 파란 원이 겹친 한걸음 로고.
-/// 누르면 홈으로: 로그인했으면 내 화면 모음(허브), 안 했으면 첫 화면(역할 고르기)
+/// 누르면 홈으로: 로그인했으면 내 화면 모음(허브), 안 했으면 로그인 화면
 class HangeoleumLogo extends StatelessWidget {
   final double size;
 
@@ -22,7 +22,7 @@ class HangeoleumLogo extends StatelessWidget {
       goHome(context);
     } else {
       Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const RoleSelectScreen()), (_) => false);
+          MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
     }
   }
 

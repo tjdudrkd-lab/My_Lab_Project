@@ -9,7 +9,10 @@ import 'signup_type_screen.dart';
 
 /// 앱 첫 화면: 휴대폰 번호 + 비밀번호
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  /// 위에 띄울 안내 (예: 로그인 만료, 서버 연결 실패). 없으면 안 보임
+  final String? notice;
+
+  const LoginScreen({super.key, this.notice});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -40,7 +43,9 @@ class _LoginScreenState extends State<LoginScreen> {
     } on ApiException catch (e) {
       if (mounted) showMessage(context, e.message);
     } catch (_) {
-      if (mounted) showMessage(context, '서버에 연결할 수 없어요. 백엔드가 켜져 있는지 확인해 주세요');
+      if (mounted) {
+        showMessage(context, '서버에 연결할 수 없어요. 서버가 깨어나는 중이면 1분 뒤 다시 눌러 주세요');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -53,6 +58,7 @@ class _LoginScreenState extends State<LoginScreen> {
       children: [
         const Align(alignment: Alignment.centerLeft, child: HangeoleumLogo()),
         const SizedBox(height: 32),
+        if (widget.notice != null) NoticeBox(widget.notice!),
         // 첫 화면(역할 고르기)과 같은 큰 제목
         const Text.rich(
           TextSpan(

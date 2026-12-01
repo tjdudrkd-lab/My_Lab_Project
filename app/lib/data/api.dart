@@ -8,16 +8,18 @@ import 'package:http/http.dart' as http;
 ///   final r = await Api.post('/reservations/text', {'text': '...', 'user_id': 'u001', 'pickup_stop': 'S1'});
 ///   final list = await Api.get('/reservations', query: {'date': '2026-11-20'});
 class Api {
-  /// 백엔드 주소. 실행·빌드할 때 --dart-define=API_BASE=주소 로 바꿈 (없으면 내 컴퓨터)
-  /// - 크롬(웹)·윈도우 앱으로 실행: 그냥 실행 (http://127.0.0.1:8000)
-  /// - 안드로이드 에뮬레이터: --dart-define=API_BASE=http://10.0.2.2:8000
-  /// - 실제 휴대폰: 노트북의 내부 IP (예: --dart-define=API_BASE=http://192.168.0.12:8000),
-  ///   서버는 --host 0.0.0.0 으로 켜기
-  /// - 배포 후: --dart-define=API_BASE=https://배포주소
-  static String baseUrl = const String.fromEnvironment(
-    'API_BASE',
-    defaultValue: 'http://127.0.0.1:8000',
-  );
+  /// 배포 서버 (Render, D 배포 안내 docs/배포_안내.md). 무료라 15분 쉬면 잠들고, 깨우는 데 1분쯤 걸림
+  static const deployedUrl = 'https://my-lab-project.onrender.com';
+
+  /// 백엔드 주소. 아무것도 안 붙이고 실행·빌드하면 배포 서버에 붙음.
+  /// 다른 서버에 붙이려면 실행·빌드할 때 --dart-define=API_BASE=주소
+  /// - 내 컴퓨터 서버로 시험: --dart-define=API_BASE=http://127.0.0.1:8000
+  /// - 안드로이드 에뮬레이터 + 내 컴퓨터 서버: --dart-define=API_BASE=http://10.0.2.2:8000
+  /// - 실제 휴대폰 + 노트북 서버: --dart-define=API_BASE=http://노트북내부IP:8000 (서버는 --host 0.0.0.0)
+  static String baseUrl = const String.fromEnvironment('API_BASE', defaultValue: deployedUrl);
+
+  /// 로그인한 상태에서 서버가 401(로그인 만료·로그아웃됨)을 돌려주면 부름 → 로그인 화면으로 (main.dart 에서 정함)
+  static void Function()? onLoginExpired;
 
   /// 로그인하면 Session 이 채워 줌. 비어 있으면 로그인 없이 호출.
   static String? token;
@@ -65,10 +67,16 @@ class Api {
 
   static dynamic _handle(http.Response res) {
     final text = utf8.decode(res.bodyBytes); // 한글 깨짐 방지
-    final data = text.isEmpty ? null : jsonDecode(text);
+    dynamic data;
+    try {
+      data = text.isEmpty ? null : jsonDecode(text);
+    } on FormatException {
+      data = null; // 서버가 깨어나는 중 등 JSON 이 아닌 답 (Render 대기 화면)
+    }
     if (res.statusCode >= 200 && res.statusCode < 300) return data;
     // FastAPI 오류는 {"detail": "..."} 모양
     final detail = data is Map && data['detail'] != null ? data['detail'].toString() : '서버 오류 (${res.statusCode})';
+    if (res.statusCode == 401 && token != null) onLoginExpired?.call();
     throw ApiException(detail, res.statusCode);
   }
 }

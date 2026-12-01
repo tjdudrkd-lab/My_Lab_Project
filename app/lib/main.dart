@@ -1,8 +1,23 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
-import 'screens/role_select_screen.dart';
+import 'data/api.dart';
+import 'data/session.dart';
+import 'screens/auth/login_screen.dart';
+import 'screens/start_screen.dart';
+
+/// 어느 화면에서든 로그인 화면으로 보낼 때 씀 (로그인 만료)
+final navigatorKey = GlobalKey<NavigatorState>();
 
 void main() {
+  // 쓰는 중에 서버가 "로그인 만료(401)"라고 하면: 저장된 로그인 지우고 로그인 화면으로
+  Api.onLoginExpired = () async {
+    if (!Session.loggedIn) return;
+    await Session.clear();
+    navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen(notice: '로그인이 만료됐어요. 다시 로그인해 주세요.')),
+      (_) => false,
+    );
+  };
   runApp(const HangeoleumApp());
 }
 
@@ -12,6 +27,7 @@ class HangeoleumApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navigatorKey,
       title: '한걸음',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -67,7 +83,8 @@ class HangeoleumApp extends StatelessWidget {
         progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.navy),
         dividerTheme: const DividerThemeData(color: AppColors.line, thickness: 1.5),
       ),
-      home: const RoleSelectScreen(),
+      // 첫 화면: 저장된 로그인 확인 → 내 화면 또는 로그인 화면
+      home: const StartScreen(),
     );
   }
 }
