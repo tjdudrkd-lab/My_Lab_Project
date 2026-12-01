@@ -3,8 +3,6 @@
 실행 (backend 폴더에서):  py -m uvicorn main:app --reload
 테스트 화면:               http://127.0.0.1:8000/docs
 """
-import sys
-from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -165,17 +163,6 @@ def edit_reservation(reservation_id: str, body: EditIn, user=Depends(current_use
     if r is None:
         raise HTTPException(404, "없는 예약이에요.")
     return labels.readable(r)
-
-
-@app.post("/reservations/fake", summary="테스트용: B의 가짜 예약 30명 넣기 [운영자]")
-def add_fake(n: int = 30, user=Depends(current_user)):
-    _guard(access.need_role, user, "operator")
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "dispatch"))
-    from fake_data import make_fake_reservations
-
-    rows = make_fake_reservations(n)
-    service.add_fake_users([r["user_id"] for r in rows] + ["u_test"])
-    return {"added": service.add_reservations(rows)}
 
 
 # ---------- ② 운행 계획 ----------

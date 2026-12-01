@@ -3,7 +3,6 @@ import '../../app_colors.dart';
 import '../../data/api.dart';
 import '../../data/session.dart';
 import '../../widgets/logo.dart';
-import '../role_select_screen.dart';
 import 'auth_widgets.dart';
 import 'hub_screen.dart';
 import 'signup_type_screen.dart';
@@ -98,14 +97,6 @@ class _LoginScreenState extends State<LoginScreen> {
           outlined: true,
           color: AppColors.navy,
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupTypeScreen())),
-        ),
-        const SizedBox(height: 16),
-        // 시연용: 로그인 없이 가짜 데이터로 둘러보기
-        TextButton(
-          onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => const RoleSelectScreen()), (_) => false),
-          child: const Text('로그인 없이 체험하기 (가짜 데이터)',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.sub)),
         ),
       ],
     );

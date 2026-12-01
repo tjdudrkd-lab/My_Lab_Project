@@ -73,7 +73,7 @@ py -m uvicorn main:app --reload
 
 추천 순서:
 1. `GET /` → `"store": "firestore"` 면 Firebase 연결 성공
-2. `POST /reservations/fake` → B의 가짜 예약 30명 + 가짜 이름
+2. (가짜 예약 넣기 주소는 12/1 삭제. 실제 서버에는 실제 가입·예약만 들어감. 시험 데이터는 `test_*.py` 가 따로 만듦)
 3. `POST /reservations/text` → 예시 문장 그대로 Execute
 4. `POST /plans/{date}` → date 칸에 `2026-11-20`
 5. `POST /plans/{date}/guides` → 안내 문구 만들기
