@@ -35,7 +35,7 @@ app.include_router(operator_tools_router)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 # 탑승권 PDF·음성 파일은 backend/files 폴더에 (Firebase Storage 대신).
-# 아무나 못 열게, 권한 확인 뒤 1시간짜리 서명 주소로만 내려줌 (files_link.py)
+# 아무나 못 열게, 권한 확인 뒤 24시간짜리 서명 주소로만 내려줌 (files_link.py)
 service.FILES_DIR.mkdir(exist_ok=True)
 
 
@@ -258,7 +258,7 @@ def ticket(date: str, reservation_id: str, user=Depends(current_user)):
         _not_found(e)
 
 
-@app.get("/files/{date}/{reservation_id}/{name}", summary="탑승권·음성 파일 열기 (서명 주소만, 1시간)")
+@app.get("/files/{date}/{reservation_id}/{name}", summary="탑승권·음성 파일 열기 (서명 주소만, 24시간)")
 def open_file(date: str, reservation_id: str, name: str, exp: str | None = None, sig: str | None = None):
     path, err = files_link.check(date, reservation_id, name, exp, sig)
     if err:
