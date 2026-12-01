@@ -556,6 +556,112 @@ def _pool_returns(date, hosp, riders, fleet, trips, warnings):
         trips.append(t)
 
 
+
+# ---------- 운영자 알림 (차량 부족·지연 등) ----------
+_LEVELS = {"긴급": 0, "주의": 1, "참고": 2}
+
+
+def _ids(t):
+    return [r["reservation_id"] for s in t["stops"] for r in s["riders"]]
+
+
+def _busy_windows(trips, total):
+    """차량 total대가 모두 운행 중인 시간대 [(시작, 끝)] (분)."""
+    points = []
+    for t in trips:
+        if t["vehicle"]:
+            a, b = map(to_min, t["vehicle_busy"])
+            points += [(a, 1), (b, -1)]
+    out, cur, start = [], 0, None
+    for m, d in sorted(points):              # 같은 시각이면 끝(-1) 먼저
+        cur += d
+        if cur >= total and start is None:
+            start = m
+        elif cur < total and start is not None:
+            if m > start:
+                out.append((start, m))
+            start = None
+    merged = []                               # 10분 안에 다시 꽉 차면 한 덩어리로
+    for a, b in out:
+        if merged and a - merged[-1][1] <= 10:
+            merged[-1] = (merged[-1][0], b)
+        else:
+            merged.append((a, b))
+    return [(a, b) for a, b in merged if b - a >= 10]   # 10분 미만은 알릴 필요 없음
+
+
+def _alerts(trips, fallback, rows):
+    """운영자가 바로 알아보고 움직일 수 있는 알림 목록.
+
+    [{"level": "긴급"|"주의"|"참고", "type", "date", "time", "message", "action",
+      "trip_id"(있으면), "reservation_ids"}]  긴급 → 주의 → 참고, 같은 등급은 시각 순
+    """
+    by_id = {r.get("reservation_id"): r for r in rows}
+    total = CONFIG["vehicles"] + CONFIG.get("spare_vehicles", 0)
+    if CONFIG.get("route_vehicles"):
+        total = sum(CONFIG["route_vehicles"].values()) + CONFIG.get("spare_vehicles", 0)
+    out = []
+
+    def add(level, kind, date, time, message, action, trip=None, ids=()):
+        out.append({"level": level, "type": kind, "date": date, "time": time, "message": message,
+                    "action": action, "trip_id": trip["trip_id"] if trip else None,
+                    "reservation_ids": list(ids)})
+
+    for t in trips:
+        n = t["passenger_count"]
+        when = t["depart_time"]
+        what = f"{t['route_name']} {'병원 가는 차' if t['direction'] == '가는편' else '귀가 차'}"
+        if t["vehicle"] is None:
+            add("긴급", "차량 부족", t["date"], when,
+                f"{when} {what}에 배정할 차가 없어요 (어르신 {n}명, {t['vehicle_busy'][0]}~{t['vehicle_busy'][1]})",
+                "차를 1대 더 구하거나, 어르신께 연락해 시간을 바꾸거나 대체 이동을 안내하세요", t, _ids(t))
+            continue
+        if t["direction"] != "오는편":
+            continue
+        broken = [i for i in _ids(t) if by_id.get(i, {}).get("promised")
+                  and by_id[i]["promised"] != t["depart_time"]]
+        if broken:
+            add("긴급", "약속 지연", t["date"], when,
+                f"안내한 귀가 출발 시각을 못 지켜요: {what} {when} 출발 (어르신 {len(broken)}명)",
+                "어르신·보호자에게 바뀐 출발 시각을 바로 알려 주세요", t, broken)
+        elif t.get("delay_min", 0) > 0:
+            planned = to_hhmm(to_min(when) - t["delay_min"])
+            add("주의" if t["delay_min"] >= 15 else "참고", "출발 지연", t["date"], planned,
+                f"차가 모두 운행 중이라 {what}가 {t['delay_min']}분 늦게 출발해요 ({planned} → {when}, 어르신 {n}명)",
+                "예비 기사님을 미리 대기시키면 줄일 수 있어요", t, _ids(t))
+
+    for date in sorted({t["date"] for t in trips if t["vehicle"] is None}):
+        day = [t for t in trips if t["date"] == date]
+        need = _vehicles_needed(day)
+        add("긴급", "차량 대수", date, None,
+            f"이 날은 동시에 차가 최대 {need}대 필요한데 지금 {total}대예요 ({need - total}대 부족)",
+            f"차를 {need - total}대 더 구하거나 예약 시간을 나눠 주세요")
+
+    spare = [t for t in trips if t["vehicle"] and t["vehicle"].startswith("예비")]
+    for date in sorted({t["date"] for t in spare}):
+        ts = [t for t in spare if t["date"] == date]
+        times = ", ".join(t["depart_time"] for t in ts)
+        add("참고", "예비 차량", date, ts[0]["depart_time"],
+            f"예비 차량이 {len(ts)}번 운행해요 ({times})",
+            "예비 기사님께 출근 시간을 미리 알려 주세요", None,
+            [i for t in ts for i in _ids(t)])
+
+    for date in sorted({t["date"] for t in trips}):
+        for a, b in _busy_windows([t for t in trips if t["date"] == date], total):
+            add("참고", "혼잡 시간", date, to_hhmm(a),
+                f"{to_hhmm(a)}~{to_hhmm(b)} 차 {total}대가 모두 운행 중이에요",
+                "이때 진료가 끝나는 어르신은 귀가 차를 더 기다릴 수 있어요")
+
+    fb = [f for f in fallback if f.get("reservation_id")]
+    if fb:
+        add("긴급", "대체 이동", by_id.get(fb[0]["reservation_id"], {}).get("date"), None,
+            f"셔틀로 모실 수 없는 어르신 {len(fb)}명 (" + "; ".join(sorted({f["reason"] for f in fb})) + ")",
+            "보호자에게 연락해 가족 차·택시 등 대체 이동을 안내하세요", None,
+            [f["reservation_id"] for f in fb])
+
+    out.sort(key=lambda x: (_LEVELS[x["level"]], x["date"] or "", x["time"] or "99:99"))
+    return out
+
 # ---------- 입구 함수 ----------
 def make_plan(reservations: list[dict]) -> dict:
     return _build(reservations, cancelled=[])
@@ -653,6 +759,7 @@ def _build(reservations, cancelled):
         t.pop("_busy", None)
     trips.sort(key=lambda t: (t["date"], t["direction"] != "가는편", t["depart_time"], t["route"]))
 
+    alerts = _alerts(trips, fallback, rows)
     rets = [t for t in trips if t["direction"] == "오는편"]
     riders_out = [rd for t in rets for s in t["stops"] for rd in s["riders"]]
     waits = [rd["wait_min"] for rd in riders_out]
@@ -674,6 +781,7 @@ def _build(reservations, cancelled):
         "delayed_departures": sum(1 for t in rets if t.get("delay_min", 0) > 0),
         "vehicles_needed": _vehicles_needed([t for t in trips if t["vehicle"]]),
         "absent": sum(1 for r in ok if r.get("absent") or r.get("return_cancelled")),
+        "alerts_urgent": sum(1 for a in alerts if a["level"] == "긴급"),
         "return_wait_avg_min": round(sum(waits) / len(waits), 1) if waits else 0,   # 진료 끝 ~ 출발
         "return_wait_max_min": max(waits) if waits else 0,
         "idle_wait_avg_min": round(sum(idle) / len(idle), 1) if idle else 0,        # 약 받은 뒤 순수 대기
@@ -685,6 +793,7 @@ def _build(reservations, cancelled):
         "excluded": excluded,
         "fallback": fallback,
         "warnings": warnings,
+        "alerts": alerts,                 # 운영자용 알림 (긴급·주의·참고, 할 일 포함)
         "summary": summary,
         "reservations": rows,
         "cancelled": deepcopy(cancelled),

@@ -35,6 +35,7 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
   bool _agreeRides = false;
   bool _agreeLocation = false; // 기사: 운행 중 차량 위치
   bool _busy = false;
+  bool _showPassword = false; // 첫 비밀번호 칸 눈 아이콘: 입력한 글자 보기/가리기
 
   String get _role => widget.role;
   bool get _isElder => _role == 'elder';
@@ -174,10 +175,22 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
           LabeledField(
             label: _isElder ? '비밀번호 (숫자 6자리)' : '비밀번호 (8자 이상)',
             controller: _password,
+            obscure: !_showPassword,
+            keyboard: _isElder ? TextInputType.number : null,
+            digits: _isElder ? 6 : null,
+            suffix: IconButton(
+              tooltip: _showPassword ? '비밀번호 가리기' : '비밀번호 보기',
+              icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility, color: AppColors.sub),
+              onPressed: () => setState(() => _showPassword = !_showPassword),
+            ),
+          ),
+          LabeledField(
+            label: '비밀번호 한 번 더',
+            controller: _password2,
             obscure: true,
             keyboard: _isElder ? TextInputType.number : null,
+            digits: _isElder ? 6 : null,
           ),
-          LabeledField(label: '비밀번호 한 번 더', controller: _password2, obscure: true, keyboard: _isElder ? TextInputType.number : null),
         ],
         if (_isElder) ...[
           LabeledDropdown(

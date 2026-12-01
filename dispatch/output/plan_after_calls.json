@@ -1424,6 +1424,71 @@
     "차량 대기로 출발 2분 지연: 2026-11-20_WJSV_R1_ret_1332_4",
     "차량 대기로 출발 5분 지연: 2026-11-20_WJSV_R2_ret_1335_3"
   ],
+  "alerts": [
+    {
+      "level": "참고",
+      "type": "예비 차량",
+      "date": "2026-11-20",
+      "time": "11:30",
+      "message": "예비 차량이 3번 운행해요 (11:30, 13:00, 16:00)",
+      "action": "예비 기사님께 출근 시간을 미리 알려 주세요",
+      "trip_id": null,
+      "reservation_ids": [
+        "r008",
+        "r010",
+        "r006",
+        "r005",
+        "r024",
+        "r025"
+      ]
+    },
+    {
+      "level": "참고",
+      "type": "혼잡 시간",
+      "date": "2026-11-20",
+      "time": "13:00",
+      "message": "13:00~14:02 차 4대가 모두 운행 중이에요",
+      "action": "이때 진료가 끝나는 어르신은 귀가 차를 더 기다릴 수 있어요",
+      "trip_id": null,
+      "reservation_ids": []
+    },
+    {
+      "level": "참고",
+      "type": "출발 지연",
+      "date": "2026-11-20",
+      "time": "13:30",
+      "message": "차가 모두 운행 중이라 서부 (부론·문막·흥업) 귀가 차가 2분 늦게 출발해요 (13:30 → 13:32, 어르신 3명)",
+      "action": "예비 기사님을 미리 대기시키면 줄일 수 있어요",
+      "trip_id": "2026-11-20_WJSV_R1_ret_1332_4",
+      "reservation_ids": [
+        "r019",
+        "r020",
+        "r017"
+      ]
+    },
+    {
+      "level": "참고",
+      "type": "출발 지연",
+      "date": "2026-11-20",
+      "time": "13:30",
+      "message": "차가 모두 운행 중이라 남부 (신림·귀래) 귀가 차가 5분 늦게 출발해요 (13:30 → 13:35, 어르신 1명)",
+      "action": "예비 기사님을 미리 대기시키면 줄일 수 있어요",
+      "trip_id": "2026-11-20_WJSV_R2_ret_1335_3",
+      "reservation_ids": [
+        "r014"
+      ]
+    },
+    {
+      "level": "참고",
+      "type": "혼잡 시간",
+      "date": "2026-11-20",
+      "time": "16:00",
+      "message": "16:00~16:12 차 4대가 모두 운행 중이에요",
+      "action": "이때 진료가 끝나는 어르신은 귀가 차를 더 기다릴 수 있어요",
+      "trip_id": null,
+      "reservation_ids": []
+    }
+  ],
   "summary": {
     "reservations_in": 36,
     "planned": 34,
@@ -1441,6 +1506,7 @@
     "delayed_departures": 2,
     "vehicles_needed": 4,
     "absent": 0,
+    "alerts_urgent": 0,
     "return_wait_avg_min": 49.5,
     "return_wait_max_min": 65,
     "idle_wait_avg_min": 19.5,

@@ -1368,6 +1368,91 @@
     }
   ],
   "warnings": [],
+  "alerts": [
+    {
+      "level": "긴급",
+      "type": "대체 이동",
+      "date": "2026-11-20",
+      "time": null,
+      "message": "셔틀로 모실 수 없는 어르신 1명 (가는 편 결행 - 예약 변경 또는 대체 이동 필요)",
+      "action": "보호자에게 연락해 가족 차·택시 등 대체 이동을 안내하세요",
+      "trip_id": null,
+      "reservation_ids": [
+        "r023"
+      ]
+    },
+    {
+      "level": "참고",
+      "type": "예비 차량",
+      "date": "2026-11-20",
+      "time": "12:00",
+      "message": "예비 차량이 3번 운행해요 (12:00, 13:30, 15:30)",
+      "action": "예비 기사님께 출근 시간을 미리 알려 주세요",
+      "trip_id": null,
+      "reservation_ids": [
+        "r007",
+        "r011",
+        "r021",
+        "r022",
+        "r019",
+        "r020",
+        "r017",
+        "r027",
+        "r026",
+        "r034"
+      ]
+    },
+    {
+      "level": "참고",
+      "type": "혼잡 시간",
+      "date": "2026-11-20",
+      "time": "12:00",
+      "message": "12:00~12:14 차 4대가 모두 운행 중이에요",
+      "action": "이때 진료가 끝나는 어르신은 귀가 차를 더 기다릴 수 있어요",
+      "trip_id": null,
+      "reservation_ids": []
+    },
+    {
+      "level": "참고",
+      "type": "혼잡 시간",
+      "date": "2026-11-20",
+      "time": "12:40",
+      "message": "12:40~13:05 차 4대가 모두 운행 중이에요",
+      "action": "이때 진료가 끝나는 어르신은 귀가 차를 더 기다릴 수 있어요",
+      "trip_id": null,
+      "reservation_ids": []
+    },
+    {
+      "level": "참고",
+      "type": "혼잡 시간",
+      "date": "2026-11-20",
+      "time": "13:30",
+      "message": "13:30~13:45 차 4대가 모두 운행 중이에요",
+      "action": "이때 진료가 끝나는 어르신은 귀가 차를 더 기다릴 수 있어요",
+      "trip_id": null,
+      "reservation_ids": []
+    },
+    {
+      "level": "참고",
+      "type": "혼잡 시간",
+      "date": "2026-11-20",
+      "time": "15:30",
+      "message": "15:30~15:40 차 4대가 모두 운행 중이에요",
+      "action": "이때 진료가 끝나는 어르신은 귀가 차를 더 기다릴 수 있어요",
+      "trip_id": null,
+      "reservation_ids": []
+    },
+    {
+      "level": "참고",
+      "type": "혼잡 시간",
+      "date": "2026-11-20",
+      "time": "16:00",
+      "message": "16:00~16:12 차 4대가 모두 운행 중이에요",
+      "action": "이때 진료가 끝나는 어르신은 귀가 차를 더 기다릴 수 있어요",
+      "trip_id": null,
+      "reservation_ids": []
+    }
+  ],
   "summary": {
     "reservations_in": 36,
     "planned": 33,
@@ -1385,6 +1470,7 @@
     "delayed_departures": 0,
     "vehicles_needed": 4,
     "absent": 0,
+    "alerts_urgent": 1,
     "return_wait_avg_min": 51.7,
     "return_wait_max_min": 128,
     "idle_wait_avg_min": 19.6,

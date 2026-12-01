@@ -221,3 +221,16 @@ def driver_view(plan: dict, vehicle: str, date: str | None = None) -> dict:
         })
     return {"vehicle": vehicle, "vehicle_label": vehicle_label(vehicle),
             "date": date or (trips[0]["date"] if trips else None), "runs": runs}
+
+
+def operator_alerts(plan: dict) -> dict:
+    """운영자 화면 맨 위에 보여줄 알림 묶음.
+
+    반환 {"headline": "긴급 2건 · 주의 1건", "counts": {"긴급": 2, "주의": 1, "참고": 3},
+          "items": plan["alerts"]}  (긴급 → 주의 → 참고 순, 각 항목에 message·action)
+    """
+    items = plan.get("alerts", [])
+    counts = {lv: sum(1 for a in items if a["level"] == lv) for lv in ("긴급", "주의", "참고")}
+    shown = [f"{lv} {n}건" for lv, n in counts.items() if n and lv != "참고"]
+    headline = " · ".join(shown) if shown else "급한 일 없음"
+    return {"headline": headline, "counts": counts, "items": items}

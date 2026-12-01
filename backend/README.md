@@ -27,7 +27,7 @@ A·B의 함수를 불러서 결과를 창고(Firestore)에 넣어 주는 통로.
 | `service.py` | 통로 5개의 실제 동작 |
 | `store.py` | 저장소. 열쇠 파일이 있으면 Firestore, 없으면 `local_data.json` |
 | `access.py` | 누가 무엇을 볼 수 있는지 (주소 잠그기) |
-| `files_link.py` | 탑승권·음성 파일 서명 주소 (1시간) |
+| `files_link.py` | 탑승권·음성 파일 서명 주소 (24시간) |
 | `location.py` | 차량 위치 (최근 1건만, 운행 끝나면 삭제) |
 | `notify.py` | 안내문 발송: 앱 알림함 + 휴대폰 푸시(FCM) |
 | `test_*.py` | 서버 없이 시험 (아래 '시험 한 번에') |
@@ -73,7 +73,7 @@ py -m uvicorn main:app --reload
 
 추천 순서:
 1. `GET /` → `"store": "firestore"` 면 Firebase 연결 성공
-2. `POST /reservations/fake` → B의 가짜 예약 30명 + 가짜 이름
+2. (가짜 예약 넣기 주소는 12/1 삭제. 실제 서버에는 실제 가입·예약만 들어감. 시험 데이터는 `test_*.py` 가 따로 만듦)
 3. `POST /reservations/text` → 예시 문장 그대로 Execute
 4. `POST /plans/{date}` → date 칸에 `2026-11-20`
 5. `POST /plans/{date}/guides` → 안내 문구 만들기
@@ -166,9 +166,9 @@ py -m uvicorn main:app --reload
 ## 파일 잠그기 · 차량 위치 · 휴대폰 푸시 (11/30)
 
 ### 파일 잠그기 (`files_link.py`)
-- 앱이 탑승권을 **브라우저 새 탭**으로 열어서 로그인 열쇠를 못 보냄 → 서버가 권한 확인 뒤 **1시간짜리 서명 주소**를 줌
+- 앱이 탑승권을 **브라우저 새 탭**으로 열어서 로그인 열쇠를 못 보냄 → 서버가 권한 확인 뒤 **24시간짜리 서명 주소**를 줌
   `/files/2026-11-30/r001/ticket.pdf?exp=…&sig=…`
-- 서명이 없거나, 주소를 바꾸거나, 1시간이 지나면 403. 앱에서 다시 누르면 새 주소가 나옴 (앱 수정 필요 없음)
+- 서명이 없거나, 주소를 바꾸거나, 24시간이 지나면 403. 앱에서 다시 누르면 새 주소가 나옴 (앱 수정 필요 없음)
 - 열 수 있는 파일 이름은 `ticket.pdf`, `ticket.html`, `voice.mp3` 만
 - 서명용 비밀값: 환경변수 `HANGEOREUM_FILE_SECRET`, 없으면 `backend/.file_secret` 자동 생성 (GitHub 에 안 올라감)
 

@@ -135,6 +135,9 @@ class LabeledField extends StatelessWidget {
   /// 숫자만 받는 칸이면 최대 자릿수 (휴대폰 11, 생년월일 8). - 는 입력 안 됨
   final int? digits;
 
+  /// 칸 오른쪽 끝에 붙는 버튼 (예: 비밀번호 보기 눈 아이콘)
+  final Widget? suffix;
+
   const LabeledField({
     super.key,
     required this.label,
@@ -145,6 +148,7 @@ class LabeledField extends StatelessWidget {
     this.keyboard,
     this.onChanged,
     this.digits,
+    this.suffix,
   });
 
   @override
@@ -165,7 +169,7 @@ class LabeledField extends StatelessWidget {
                 : null,
             onChanged: onChanged,
             style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: AppColors.ink),
-            decoration: authInputDecoration(hint: hint, helper: helper),
+            decoration: authInputDecoration(hint: hint, helper: helper).copyWith(suffixIcon: suffix),
           ),
         ],
       ),
