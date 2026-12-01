@@ -14,6 +14,7 @@ from pydantic import BaseModel
 import access
 import auth
 import files_link
+import labels  # 경고 문구 속 번호 → 사람이 읽는 말 (화면으로 보낼 때만)
 import location
 import notify
 import service
@@ -133,12 +134,12 @@ def home():
 @app.post("/reservations/text", summary="① 글자로 예약 등록 (A 판독 → 저장) [어르신·보호자·운영자]")
 def add_by_text(body: TextIn, user=Depends(current_user)):
     uid = _guard(access.user_id_for_write, user, body.user_id)
-    return service.add_reservation_from_text(body.text, uid, _pickup_for(uid, body.pickup_stop))
+    return labels.readable(service.add_reservation_from_text(body.text, uid, _pickup_for(uid, body.pickup_stop)))
 
 
 @app.get("/reservations", summary="예약 목록 (날짜·상태로 거르기) [운영자·기사: 전체 / 어르신·보호자: 내 가족]")
 def list_reservations(date: str | None = None, status: str | None = None, user=Depends(current_user)):
-    return _guard(access.filter_reservations, user, service.list_reservations(date=date, status=status))
+    return labels.readable(_guard(access.filter_reservations, user, service.list_reservations(date=date, status=status)))
 
 
 @app.post("/reservations/{reservation_id}/status",
@@ -150,7 +151,7 @@ def set_status(reservation_id: str, body: StatusIn, user=Depends(current_user)):
     r = service.set_reservation_status(reservation_id, body.status, user["uid"])
     if r is None:
         raise HTTPException(404, "없는 예약이에요.")
-    return r
+    return labels.readable(r)
 
 
 @app.post("/reservations/{reservation_id}/edit", summary="운영자: 예약 내용 고친 뒤 확정 (날짜·시각·준비물·동행 등) [운영자]")
@@ -163,7 +164,7 @@ def edit_reservation(reservation_id: str, body: EditIn, user=Depends(current_use
         raise HTTPException(400, str(e))
     if r is None:
         raise HTTPException(404, "없는 예약이에요.")
-    return r
+    return labels.readable(r)
 
 
 @app.post("/reservations/fake", summary="테스트용: B의 가짜 예약 30명 넣기 [운영자]")
@@ -181,7 +182,7 @@ def add_fake(n: int = 30, user=Depends(current_user)):
 @app.post("/plans/{date}", summary="② 그날 운행 계획 만들기 (B make_plan) [운영자]")
 def create_plan(date: str, user=Depends(current_user)):
     _guard(access.need_role, user, "operator")
-    return service.create_plan(date)
+    return labels.readable(service.create_plan(date))
 
 
 @app.get("/plans/{date}", summary="운행 계획 보기 [운영자·기사: 전체(이름 포함) / 어르신·보호자: 내 가족 운행만]")
@@ -190,7 +191,7 @@ def get_plan(date: str, user=Depends(current_user)):
     plan = service.plan_for_view(date)
     if plan is None:
         raise HTTPException(404, "그 날짜의 운행 계획이 없어요. 먼저 POST /plans/{date} 를 실행하세요.")
-    return access.plan_view(user, plan)
+    return labels.readable(access.plan_view(user, plan))
 
 
 @app.post("/plans/{date}/approve", summary="운영자 승인 [운영자]")
@@ -199,7 +200,7 @@ def approve_plan(date: str, operator_id: str = "operator", user=Depends(current_
     plan = service.approve_plan(date, user["uid"])
     if plan is None:
         raise HTTPException(404, "그 날짜의 운행 계획이 없어요.")
-    return plan
+    return labels.readable(plan)
 
 
 # ---------- ③ 영수증 / ④ 재계획 ----------
@@ -216,7 +217,7 @@ def receipt(date: str, body: ReceiptIn, user=Depends(current_user)):
 def event(date: str, body: EventIn, user=Depends(current_user)):
     _guard(access.need_role, user, "operator")
     try:
-        return service.apply_event(date, body.event)
+        return labels.readable(service.apply_event(date, body.event))
     except (LookupError, ValueError, KeyError) as e:
         _not_found(e)
 
@@ -373,14 +374,14 @@ def manager(body: ManagerIn, user=Depends(current_user)):
     _guard(access.need_role, user, "operator")
     r = run_manager(body.request)
     r.pop("log", None)
-    return r
+    return labels.readable(r)
 
 
 @app.post("/manager/{date}/approve", summary="A: 매니저 계획 승인 → 승인 대기 안내 발송 [운영자]")
 def manager_approve_api(date: str, operator_id: str = "operator", user=Depends(current_user)):
     _guard(access.need_role, user, "operator")
     try:
-        return manager_approve(date, user["uid"])
+        return labels.readable(manager_approve(date, user["uid"]))
     except (LookupError, ValueError) as e:
         _not_found(e)
 
@@ -424,7 +425,7 @@ async def add_by_photo(file: UploadFile = File(...), user_id: str | None = Form(
         text = image_to_text(await file.read())
     except PhotoReadingUnavailable as e:
         raise HTTPException(422, str(e))
-    return service.add_reservation_from_text(text, uid, _pickup_for(uid, pickup_stop))
+    return labels.readable(service.add_reservation_from_text(text, uid, _pickup_for(uid, pickup_stop)))
 
 
 @app.post("/receipts/photo", summary="A: 영수증 사진 → 진료 확인 → 귀가 확정 → 다음 예약 자동 등록")
