@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>다음 예약 요청 카드 - 김*자</title>
+<style>
+  @page { size: A5 portrait; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 148mm; height: 210mm; padding: 8mm 9mm; overflow: hidden;
+    font-family: "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    color: #111; background: #fff;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    display: flex; flex-direction: column; gap: 3mm;
+  }
+  .head { background: #1f3a5f; color: #fff; border-radius: 3mm; padding: 3.5mm 5mm; }
+  .head .to { font-size: 12pt; color: #ffd54a; font-weight: 700; }
+  .head h1 { font-size: 21pt; line-height: 1.25; }
+  .who { font-size: 13pt; line-height: 1.5; }
+  .who b { font-size: 17pt; }
+  .ask { border-left: 1.6mm solid #ffd54a; background: #fffbea; padding: 2.5mm 4mm; font-size: 13pt; line-height: 1.5; }
+  .ask strong { color: #1f3a5f; }
+  .fill { border: 0.6mm solid #1f3a5f; border-radius: 3mm; padding: 3mm 4mm 2mm; }
+  .fill h2 { font-size: 13pt; color: #1f3a5f; margin-bottom: 2mm; }
+  .line { display: flex; align-items: flex-end; gap: 2mm; font-size: 13.5pt; margin-bottom: 3.2mm; white-space: nowrap; }
+  .line .label { min-width: 30mm; font-weight: 700; }
+  .blank { flex: 1; border-bottom: 0.35mm solid #555; height: 7mm; }
+  .unit { color: #333; }
+  .checks { font-size: 12.5pt; line-height: 1.7; }
+  .box { display: inline-block; width: 4.2mm; height: 4.2mm; border: 0.35mm solid #333; vertical-align: -0.6mm; margin-right: 1.2mm; }
+  .foot { margin-top: auto; border-top: 0.4mm dashed #888; padding-top: 2.5mm; font-size: 11pt; line-height: 1.5; color: #333; }
+  .foot .tel { font-size: 15pt; font-weight: 700; color: #111; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="to">원주세브란스기독병원 접수창구 선생님께</div>
+    <h1>다음 진료 예약을<br>셔틀 시간에 맞춰 부탁드립니다</h1>
+  </div>
+
+  <div class="who">
+    <b>김*자</b> 어르신 · 문막읍 행정복지센터 앞 · 진료일 2026년 12월 2일<br>
+    이 분은 외래 동행 셔틀 <b>한걸음</b>을 타고 오십니다.
+  </div>
+
+  <div class="ask">
+    <strong>평일(월~금) 아침 9시 ~ 오후 3시</strong> 사이 예약이 가장 좋아요.<br>
+    주말·공휴일은 셔틀이 쉬어요. 진료가 끝나면 30분 안에 귀가 셔틀을 불러 드려요.
+  </div>
+
+  <div class="fill">
+    <h2>예약을 잡아 주시면 아래에 적어 주세요</h2>
+    <div class="line"><span class="label">다음 진료 예약</span><span class="blank"></span><span class="unit">월</span><span class="blank"></span><span class="unit">일</span></div>
+    <div class="line"><span class="label">예약 시각</span><span class="blank"></span><span class="unit">시</span><span class="blank"></span><span class="unit">분</span><span class="unit" style="font-size:10.5pt">(24시간, 예: 14시)</span></div>
+    <div class="line"><span class="label">진료과</span><span class="blank"></span></div>
+    <div class="line"><span class="label">준비할 것</span><span class="blank"></span></div>
+    <div class="checks">
+      <span class="box"></span>금식 필요 &nbsp; <span class="box"></span>보호자 동반 필요<br>
+      <span class="box"></span>수면·마취·눈동자 키우는 검사 (혼자 귀가 어려움)
+    </div>
+  </div>
+
+  <div class="foot">
+    어르신은 이 카드를 사진으로 찍어 앱에 보내 주세요. 셔틀이 자동으로 예약돼요.<br>
+    <span class="tel">문의 033-000-0000</span> 외래 동행 셔틀 운영센터
+  </div>
+</body>
+</html>

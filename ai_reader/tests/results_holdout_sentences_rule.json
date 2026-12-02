@@ -1,0 +1,305 @@
+[
+  {
+    "id": "h01",
+    "text": "[원주세브란스기독병원] 최*순 님, 12/9(수) 14:30 순환기내과 외래 예약이 확정되었습니다. 변경 시 1577-0000",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "순환기내과",
+      "purpose": "외래 진료",
+      "visit_date": "2026-12-09",
+      "visit_time": "14:30",
+      "need_companion": false,
+      "need_fasting": false,
+      "prep": [],
+      "stay_hours": 2.0,
+      "source": "rule",
+      "source_text": "[원주세브란스기독병원] 최*순 님, 12/9(수) 14:30 순환기내과 외래 예약이 확정되었습니다. 변경 시 1577-0000"
+    }
+  },
+  {
+    "id": "h02",
+    "text": "엄마 다음주 목요일 오전 아홉시 반 원주기독 안과 백내장 검사 동공 키우는 약 넣는대",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "안과",
+      "purpose": "외래 진료",
+      "visit_date": "2026-12-10",
+      "visit_time": "09:30",
+      "need_companion": false,
+      "need_fasting": false,
+      "prep": [],
+      "stay_hours": 6.0,
+      "source": "rule",
+      "source_text": "엄마 다음주 목요일 오전 아홉시 반 원주기독 안과 백내장 검사 동공 키우는 약 넣는대"
+    }
+  },
+  {
+    "id": "h03",
+    "text": "원주세브란스기독병원 진료예약 안내 / 예약일시: 2026년 12월 14일(월) 오전 08:40 / 진료과: 내분비내과 / 채혈 후 진료, 8시간 금식",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "내분비내과",
+      "purpose": "채혈",
+      "visit_date": "2026-12-14",
+      "visit_time": "08:40",
+      "need_companion": false,
+      "need_fasting": true,
+      "prep": [
+        "8시간 금식"
+      ],
+      "stay_hours": 1.0,
+      "source": "rule",
+      "source_text": "원주세브란스기독병원 진료예약 안내 / 예약일시: 2026년 12월 14일(월) 오전 08:40 / 진료과: 내분비내과 / 채혈 후 진료, 8시간 금식"
+    }
+  },
+  {
+    "id": "h04",
+    "text": "12월 7일 월요일 원주 세브란스 정형외과 오후 세시",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "정형외과",
+      "purpose": "외래 진료",
+      "visit_date": "2026-12-07",
+      "visit_time": "15:00",
+      "need_companion": false,
+      "need_fasting": false,
+      "prep": [],
+      "stay_hours": 2.0,
+      "source": "rule",
+      "source_text": "12월 7일 월요일 원주 세브란스 정형외과 오후 세시"
+    }
+  },
+  {
+    "id": "h05",
+    "text": "[Web발신] 원주세브란스기독병원 예약안내 김*호님 2026-12-11 10:00 신경과 MRI(조영제) 검사 4시간전 금식, 보호자 동반 권장",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "신경과",
+      "purpose": "MRI",
+      "visit_date": "2026-12-11",
+      "visit_time": "10:00",
+      "need_companion": true,
+      "need_fasting": true,
+      "prep": [
+        "[Web발신] 원주세브란스기독병원 예약안내 김*호님 2026-12-11 10:00 신경과 MRI(조영제) 검사 4시간전 금식",
+        "보호자 동반 권장"
+      ],
+      "stay_hours": 2.0,
+      "source": "rule",
+      "source_text": "[Web발신] 원주세브란스기독병원 예약안내 김*호님 2026-12-11 10:00 신경과 MRI(조영제) 검사 4시간전 금식, 보호자 동반 권장"
+    }
+  },
+  {
+    "id": "h06",
+    "text": "모래 오전 11시 원주기독병원 이비인후과",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "이비인후과",
+      "purpose": "외래 진료",
+      "visit_date": "2026-12-04",
+      "visit_time": "11:00",
+      "need_companion": false,
+      "need_fasting": false,
+      "prep": [],
+      "stay_hours": 2.0,
+      "source": "rule",
+      "source_text": "모래 오전 11시 원주기독병원 이비인후과"
+    }
+  },
+  {
+    "id": "h07",
+    "text": "세브란스 소화기내과 12월 16일 오전 8시 대장내시경 보호자 필수",
+    "result": {
+      "status": "확인 필요",
+      "confidence": 0.65,
+      "issues": [
+        "병원 이름을 찾지 못함",
+        "신뢰도 낮음 (0.65)"
+      ],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "hospital": null,
+      "hospital_registered": false,
+      "department": "소화기내과",
+      "purpose": "대장내시경",
+      "visit_date": "2026-12-16",
+      "visit_time": "08:00",
+      "need_companion": true,
+      "need_fasting": false,
+      "prep": [],
+      "stay_hours": 4.0,
+      "source": "rule",
+      "source_text": "세브란스 소화기내과 12월 16일 오전 8시 대장내시경 보호자 필수"
+    }
+  },
+  {
+    "id": "h08",
+    "text": "원주세브란스기독병원 12/18 비뇨의학과 진료 (시간 미정, 추후 연락)",
+    "result": {
+      "status": "확인 필요",
+      "confidence": 0.65,
+      "issues": [
+        "예약 시각을 찾지 못함",
+        "신뢰도 낮음 (0.65)"
+      ],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "비뇨의학과",
+      "purpose": "외래 진료",
+      "visit_date": "2026-12-18",
+      "visit_time": null,
+      "need_companion": false,
+      "need_fasting": false,
+      "prep": [],
+      "stay_hours": 2.0,
+      "source": "rule",
+      "source_text": "원주세브란스기독병원 12/18 비뇨의학과 진료 (시간 미정, 추후 연락)"
+    }
+  },
+  {
+    "id": "h09",
+    "text": "원주세브란스기독병원 피부과 12월 3일 오후 1시 20분",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "피부과",
+      "purpose": "외래 진료",
+      "visit_date": "2026-12-03",
+      "visit_time": "13:20",
+      "need_companion": false,
+      "need_fasting": false,
+      "prep": [],
+      "stay_hours": 2.0,
+      "source": "rule",
+      "source_text": "원주세브란스기독병원 피부과 12월 3일 오후 1시 20분"
+    }
+  },
+  {
+    "id": "h10",
+    "text": "원주세브란스기독병원 재활의학과 물리치료 매주 화요일 오전 10시 (12월 8일부터)",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "재활의학과",
+      "purpose": "물리치료",
+      "visit_date": "2026-12-08",
+      "visit_time": "10:00",
+      "need_companion": false,
+      "need_fasting": false,
+      "prep": [],
+      "stay_hours": 1.5,
+      "source": "rule",
+      "source_text": "원주세브란스기독병원 재활의학과 물리치료 매주 화요일 오전 10시 (12월 8일부터)"
+    }
+  },
+  {
+    "id": "h11",
+    "text": "서울대병원 12월 10일 오전 10시 혈액종양내과",
+    "result": {
+      "status": "확인 필요",
+      "confidence": 0.85,
+      "issues": [
+        "등록 병원이 아님: 서울대병원"
+      ],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "hospital": "서울대병원",
+      "hospital_registered": false,
+      "department": "혈액종양내과",
+      "purpose": "외래 진료",
+      "visit_date": "2026-12-10",
+      "visit_time": "10:00",
+      "need_companion": false,
+      "need_fasting": false,
+      "prep": [],
+      "stay_hours": 2.0,
+      "source": "rule",
+      "source_text": "서울대병원 12월 10일 오전 10시 혈액종양내과"
+    }
+  },
+  {
+    "id": "h12",
+    "text": "원주세브란스기독병원 12월 20일(일) 오전 10시 가정의학과",
+    "result": {
+      "status": "확인 필요",
+      "confidence": 0.85,
+      "issues": [
+        "병원 쉬는 날: 2026-12-20 일요일"
+      ],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "가정의학과",
+      "purpose": "외래 진료",
+      "visit_date": "2026-12-20",
+      "visit_time": "10:00",
+      "need_companion": false,
+      "need_fasting": false,
+      "prep": [],
+      "stay_hours": 2.0,
+      "source": "rule",
+      "source_text": "원주세브란스기독병원 12월 20일(일) 오전 10시 가정의학과"
+    }
+  }
+]

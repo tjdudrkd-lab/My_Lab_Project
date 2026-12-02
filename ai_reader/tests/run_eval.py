@@ -23,14 +23,22 @@ FIELDS = ["hospital", "visit_date", "visit_time", "need_companion", "status"]
 HERE = Path(__file__).parent
 
 
+
+def _suffix(file: str) -> str:
+    """기본 파일이면 예전 이름 그대로, 아니면 파일 이름을 붙여서 (예: results_holdout_sentences_rule.md)"""
+    stem = Path(file).stem
+    return "" if stem in ("sentences", "receipts") else f"_{stem}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rule", action="store_true", help="LLM 없이 규칙 기반만")
+    ap.add_argument("--file", default="sentences.json", help="테스트 파일 (tests 폴더 안). 예: holdout_sentences.json")
     args = ap.parse_args()
     use_llm = not args.rule and llm.available()
     mode = "llm" if use_llm else "rule"
 
-    data = json.loads((HERE / "sentences.json").read_text(encoding="utf-8"))
+    data = json.loads((HERE / args.file).read_text(encoding="utf-8"))
     today = date.fromisoformat(data["today"])
 
     rows, outputs = [], []
@@ -68,11 +76,11 @@ def main():
     lines += ["", "## 문장 원문", ""] + [f"- **{c['id']}** {c['text'].replace(chr(10), ' / ')}"
                                           for c, _, _ in rows]
 
-    (HERE / f"results_{mode}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    (HERE / f"results_{mode}.json").write_text(json.dumps(outputs, ensure_ascii=False, indent=2),
+    (HERE / f"results{_suffix(args.file)}_{mode}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (HERE / f"results{_suffix(args.file)}_{mode}.json").write_text(json.dumps(outputs, ensure_ascii=False, indent=2),
                                               encoding="utf-8")
     print("\n".join(lines[:14 + len(FIELDS)]))
-    print(f"\n저장: tests/results_{mode}.md, tests/results_{mode}.json")
+    print(f"\n저장: tests/results{_suffix(args.file)}_{mode}.md")
 
 
 if __name__ == "__main__":

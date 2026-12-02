@@ -128,7 +128,7 @@ _WD_AFTER = re.compile(r"\s*(?:\(\s*([월화수목금토일])(?:요일)?\s*\)|([
 _P_YMD = re.compile(r"(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?")
 _P_MD_KO = re.compile(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일")
 _P_MD_SLASH = re.compile(r"(?<![\d/:])(\d{1,2})\s*/\s*(\d{1,2})(?![\d/:])")
-_P_REL = re.compile(r"오늘|내일|모레|글피|(이번\s*주|다음\s*주|담주)\s*([월화수목금토일])요일")
+_P_REL = re.compile(r"오늘|내일|모레|모래|글피|(이번\s*주|다음\s*주|담주)\s*([월화수목금토일])요일")
 
 _P_TIME_KO = re.compile(
     r"(오전|오후|아침|낮|저녁|밤|새벽)?\s*(\d{1,2})\s*시(?!간)\s*(?:(\d{1,2})\s*분|(반))?")
@@ -139,6 +139,8 @@ _P_TIME_WORD = re.compile(
     r"(오전|오후|아침|낮|저녁|밤|새벽)?\s*(열한|열두|다섯|여섯|일곱|여덟|아홉|열|한|두|세|네)\s*시(?!간)\s*(반)?")
 
 _PREP_HINT = re.compile(r"금식|이후|부터|전까지|까지|굶|복용|전에")
+# 시각 바로 뒤에 이 말이 붙으면 진료 시각이 아니라 준비사항의 시각
+_AFTER_PREP = re.compile(r"\s*(이후|이전|부터|까지|전까지|전에|전부터)")
 _PREP_KW = re.compile(
     r"금식|굶|공복|지참|가져|가지고|챙기|복용|중단|끊|도착|오세요|오십시오|오시기|내원|준비|신분증|"
     r"약\s*봉투|장정결|관장|제거|운전하지|권장|주의|어지러")
@@ -185,7 +187,7 @@ def find_dates(text: str, today: date) -> list[dict]:
             dt = today
         elif word.startswith("내일"):
             dt = today + timedelta(days=1)
-        elif word.startswith("모레"):
+        elif word.startswith(("모레", "모래")):  # 모래: 자주 나오는 오타
             dt = today + timedelta(days=2)
         elif word.startswith("글피"):
             dt = today + timedelta(days=3)
@@ -226,7 +228,7 @@ def find_times(text: str, skip_prep: bool = True) -> list[dict]:
             if any(m.start() < te and ts < m.end() for ts, te in taken):
                 continue
             taken.append((m.start(), m.end()))
-            if skip_prep and _PREP_HINT.search(_segment_at(segs, m.start())):
+            if skip_prep and _AFTER_PREP.match(text, m.end()):  # "9시 이후 금식", "8시 30분까지 오세요"
                 continue
             ap = m.group(1)
             if pat is _P_TIME_WORD:  # "열시", "두시 반" 같은 한글 숫자
@@ -378,6 +380,9 @@ def validate_rules(r: dict, text: str, today: date) -> dict:
             if d["date"] == vd and d["weekday"] and WEEKDAYS[vd.weekday()] != d["weekday"]:
                 issues.append(f"요일 불일치: {d['raw']}({d['weekday']})인데 실제는 "
                               f"{WEEKDAYS[vd.weekday()]}요일")
+        closed = config.closed_day(vd)
+        if closed:
+            issues.append(f"병원 쉬는 날: {vd.isoformat()} {closed}")
     elif not any(d["error"] for d in text_dates):
         issues.append("예약 날짜를 찾지 못함")
 

@@ -79,7 +79,7 @@ _CLAUSE_SEP = re.compile(r"\n|[.,!?](?=\s|$)")  # 2026.11.19 같은 날짜 속 �
 _LABELS = (r"진료\s*(?:일자|일시|일|기간)|진료과|수납\s*(?:일시|일자|일)?|발행\s*(?:일시|일자|일)?|"
            r"교부\s*(?:일자|일)?|처방\s*일|영수\s*일|영수증\s*번호|다음\s*(?:진료|예약|외래)?|재진\s*예약|재진|"
            r"차기\s*(?:예약|진료)?|금액|본인\s*부담|합계|환자\s*성명")
-_SECTION_BREAK = re.compile(r"(\n|\s/\s|\|)|(?=(?:" + _LABELS + "))")
+_SECTION_BREAK = re.compile(r"(\n|\s/\s|\|)|(?:" + _LABELS + ")")  # 이름은 겹치지 않게 차례로 소비
 
 
 def _span(text: str, pos: int) -> tuple[int, int]:
