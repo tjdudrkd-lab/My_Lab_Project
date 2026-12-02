@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>탑승권 - 김순자</title>
+<style>
+  /* 앱 색 (app/lib/app_colors.dart, docs/design/DESIGN.md) */
+  :root { --navy:#0B3D91; --navy-soft:#1E4FA8; --night:#0B1F3A; --yellow:#FFC800; --yellow-tint:#FFF4CC;
+          --red:#B3261E; --ink:#0B1F3A; --sub:#4A5568; --line:#D5DDE8; }
+  @page { size: A5 portrait; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 148mm; height: 210mm; overflow: hidden; position: relative;
+    font-family: "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    color: var(--ink); background: #fff; word-break: keep-all;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  /* 위쪽 남색 띠 (앱 탑승권 화면 바탕) — 인쇄 잉크를 아끼려고 종이 전체가 아니라 위쪽만 */
+  .band { position: absolute; left: 0; top: 0; width: 100%; height: 62mm; background: var(--navy); overflow: hidden; }
+  .band::after { content: ""; position: absolute; right: -22mm; top: -26mm; width: 70mm; height: 70mm;
+                 border-radius: 50%; background: var(--navy-soft); }
+  .top { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: baseline;
+         padding: 7mm 10mm 0; color: #fff; }
+  .top h1 { font-size: 17pt; font-weight: 900; }
+  .top .brand { font-size: 11pt; font-weight: 800; color: var(--yellow); }
+
+  .wrap { position: relative; z-index: 1; padding: 5mm 9mm 0; display: flex; flex-direction: column; gap: 5mm; }
+  .ticket { background: #fff; border-radius: 7mm; overflow: hidden; border: 0.5mm solid var(--line);
+            box-shadow: 0 2mm 6mm rgba(0, 10, 40, .18); }
+  .head { background: var(--yellow); display: flex; justify-content: space-between; align-items: flex-end;
+          padding: 4mm 6mm 3.5mm; }
+  .head small { display: block; font-size: 10.5pt; font-weight: 700; }
+  .head .car { font-size: 23pt; font-weight: 900; line-height: 1.15; }
+  .head .who { text-align: right; font-size: 20pt; font-weight: 900; line-height: 1.15; }
+  .body { padding: 4.5mm 6mm 3mm; }
+  .body .when { font-size: 13.5pt; font-weight: 700; color: var(--sub); }
+  .time { display: flex; align-items: baseline; gap: 2.5mm; color: var(--navy); }
+  .time .part { font-size: 22pt; font-weight: 900; }
+  .time .big { font-size: 68pt; font-weight: 900; letter-spacing: -2pt; line-height: 1.05; }
+  .body .place { font-size: 20pt; font-weight: 800; margin-top: 1mm; }
+  .perf { position: relative; height: 7mm; }
+  .perf::before { content: ""; position: absolute; left: 6mm; right: 6mm; top: 50%; border-top: 0.6mm dotted var(--line); }
+  .perf i { position: absolute; top: 0; width: 7mm; height: 7mm; border-radius: 50%; background: var(--navy); }
+  .perf i:first-child { left: -3.5mm; } .perf i:last-child { right: -3.5mm; }
+  .facts { display: grid; grid-template-columns: 1fr 1.25fr 1.35fr; gap: 2mm; padding: 1mm 6mm 5mm; }
+  .facts small { display: block; font-size: 11.5pt; color: var(--sub); }
+  .facts b { font-size: 16pt; font-weight: 800; line-height: 1.25; }
+
+  .remember { background: #fff; border: 0.5mm solid var(--line); border-radius: 5.5mm; padding: 3.5mm 5mm;
+              display: flex; gap: 3.5mm; align-items: flex-start; }
+  .remember .mark { flex: none; width: 9mm; height: 9mm; border-radius: 50%; background: var(--yellow);
+                    font-size: 15pt; font-weight: 900; text-align: center; line-height: 9mm; }
+  .remember ul { list-style: none; font-size: 15pt; line-height: 1.45; }
+  .remember strong { color: var(--red); }
+
+  .foot { position: absolute; left: 9mm; right: 9mm; bottom: 7mm; display: flex; justify-content: space-between;
+          align-items: flex-end; border-top: 0.4mm dashed var(--line); padding-top: 2.5mm; font-size: 10pt; color: var(--sub); }
+  .foot .tel { font-size: 15pt; font-weight: 900; color: var(--night); }
+</style>
+</head>
+<body>
+  <div class="band"></div>
+  <div class="top"><h1>내 탑승권</h1><span class="brand">한걸음</span></div>
+
+  <div class="wrap">
+    <div class="ticket">
+      <div class="head">
+        <div><small>한걸음 셔틀</small><div class="car">1호차</div></div>
+        <div class="who"><small>타는 분</small>김순자 님</div>
+      </div>
+      <div class="body">
+        <div class="when">12월 10일 (목) 타는 시간</div>
+        <div class="time"><span class="part">아침</span><span class="big">8:40</span></div>
+        <div class="place">부론면 마을회관 앞</div>
+      </div>
+      <div class="perf"><i></i><i></i></div>
+      <div class="facts">
+        <div><small>진료</small><b>10:30</b></div>
+        <div><small>병원</small><b>원주세브란스<br><small>소화기내과</small></b></div>
+        <div><small>돌아오는 차</small><b>14:30쯤</b></div>
+      </div>
+    </div>
+
+    <div class="remember"><div class="mark">!</div><ul><li>전날 밤 9시부터는 <strong>아무것도 드시지 마세요</strong>.</li><li><strong>보호자</strong>와 함께 오세요</li></ul></div>
+  </div>
+
+  <div class="foot">
+    <div>탑승권 T-1210-0001<br>외래 동행 셔틀 운영센터</div>
+    <div class="tel">문의 033-000-0000</div>
+  </div>
+</body>
+</html>
