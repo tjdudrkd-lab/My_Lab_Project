@@ -8,14 +8,16 @@ import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/open_link.dart';
 
-/// 운영자: 그날 만들어진 안내문 확인 (어르신·보호자·기사별)
-/// AI 운영 매니저 계획은 승인 전에 안내문이 이미 있어서, 승인 전에 여기서 검토함
-/// 보내기 전 안내문은 글을 고칠 수 있고(처음 글은 서버가 보관), 사람마다 운영자 메모를 남길 수 있음
-/// (메모는 운영자끼리만 봄. 서버: backend/operator_tools.py)
+/// 운영자: 그날 만들어진 안내문 확인 → 고치기 → [안내문 보내기] (어르신·보호자·기사별)
+/// 운행을 승인하면 이 화면으로 옴. [보내기]를 누르기 전에는 어르신·보호자·기사 알림함에 안 감.
+/// 승인한 운행 탑승자의 안내문만 보낼 수 있고, 보낸 안내문은 못 고침 (서버: backend/operator_tools.py)
+/// AI 운영 매니저 계획은 매니저 승인 때 같이 보내짐
+/// 사람마다 운영자 메모를 남길 수 있음 (운영자끼리만 봄)
 class OperatorGuidesScreen extends StatefulWidget {
   final Plan plan;
+  final bool justApproved; // 방금 승인하고 들어왔으면 위에 안내
 
-  const OperatorGuidesScreen({super.key, required this.plan});
+  const OperatorGuidesScreen({super.key, required this.plan, this.justApproved = false});
 
   @override
   State<OperatorGuidesScreen> createState() => _OperatorGuidesScreenState();
@@ -36,7 +38,71 @@ class _OperatorGuidesScreenState extends State<OperatorGuidesScreen> {
   late Future<List<Guide>> _guides;
   String _filter = 'all'; // all / senior / guardian / driver
   bool _working = false;
+  bool _sending = false;
   Map<String, String> _memos = {}; // 예약 번호 → 운영자 메모
+
+  /// 승인된 운행에 탄 사람 (이 사람들 안내문만 보낼 수 있음)
+  late final Set<String> _approved = {
+    for (final l in widget.plan.legs.where(widget.plan.isLegApproved))
+      for (final s in l.stops)
+        for (final p in s.passengers) p.reservationId,
+  };
+
+  List<Guide> _waiting(List<Guide> guides) =>
+      [for (final g in guides) if (g.waiting && _approved.contains(g.reservationId)) g];
+
+  /// [안내문 보내기]: 한 번 더 묻고 보냄 → 결과 (못 보낸 것은 전화 안내)
+  Future<void> _send(List<Guide> guides) async {
+    final list = _waiting(guides);
+    if (list.isEmpty || _sending) return;
+    int count(String t) => list.where((g) => g.target == t).length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('안내문 ${list.length}건을 보낼까요?'),
+        content: Text(
+          '어르신 ${count('senior')} · 보호자 ${count('guardian')} · 기사 ${count('driver')}\n'
+          '보낸 뒤에는 고칠 수 없어요.',
+          style: const TextStyle(fontSize: 15, height: 1.5),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('보내기')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _sending = true);
+    try {
+      final res = await _repo.sendGuides(widget.plan.date);
+      if (!mounted) return;
+      final names = _riders();
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(res.failed.isEmpty ? '${res.sent}건 보냈어요' : '${res.sent}건 보냈어요 · ${res.failed.length}건 못 보냄'),
+          content: SingleChildScrollView(
+            child: Text(
+              res.failed.isEmpty
+                  ? '어르신·보호자·기사 알림함에서 볼 수 있어요.'
+                  : '못 보낸 안내는 전화로 알려 주세요.\n\n${[
+                      for (final f in res.failed)
+                        '· ${names[f['reservation_id']]?.name ?? f['reservation_id']} '
+                            '${Guide.targetLabels[f['target']] ?? f['target']}: ${f['detail']}',
+                    ].join('\n')}',
+              style: const TextStyle(fontSize: 14, height: 1.5),
+            ),
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('확인'))],
+        ),
+      );
+      _reload();
+    } catch (e) {
+      if (mounted) showNote(context, _errorText(e));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
 
   @override
   void initState() {
@@ -212,18 +278,43 @@ class _OperatorGuidesScreenState extends State<OperatorGuidesScreen> {
       future: _guides,
       builder: (context, snap) {
         final List<Widget> body;
+        Widget? bottom;
         if (snap.connectionState != ConnectionState.done) {
           body = const [CenterMessage()];
         } else if (snap.hasError) {
           body = [CenterMessage(text: _errorText(snap.error!))];
         } else {
-          body = _content(snap.data ?? const []);
+          final guides = snap.data ?? const <Guide>[];
+          body = _content(guides);
+          if (guides.isNotEmpty) bottom = _sendButton(guides);
         }
         return AppPage(
           top: AppTopBar(title: '${formatShortDate(widget.plan.date)} 안내문'),
           children: body,
+          bottom: bottom,
         );
       },
+    );
+  }
+
+  /// 아래 [안내문 보내기 (N건)] / 보낼 것 없으면 상태만
+  Widget _sendButton(List<Guide> guides) {
+    final n = _waiting(guides).length;
+    final sentAll = guides.where((g) => g.needsSend && _approved.contains(g.reservationId)).every((g) => !g.waiting);
+    return PillButton(
+      label: _sending
+          ? '보내는 중…'
+          : n > 0
+              ? '안내문 보내기 ($n건)'
+              : _approved.isEmpty
+                  ? '운행을 승인하면 보낼 수 있어요'
+                  : sentAll
+                      ? '승인한 운행 안내문은 모두 보냈어요'
+                      : '보낼 안내문이 없어요',
+      icon: n > 0 ? Icons.send : Icons.check_circle,
+      height: 60,
+      fontSize: 18,
+      onPressed: (n == 0 || _sending) ? null : () => _send(guides),
     );
   }
 
@@ -266,11 +357,19 @@ class _OperatorGuidesScreenState extends State<OperatorGuidesScreen> {
     final ids = byRes.keys.toList()
       ..sort((a, b) => (riders[a]?.time ?? '99').compareTo(riders[b]?.time ?? '99'));
 
-    final aiCount = guides.where((g) => g.byAi).length;
-    final changed = guides.where((g) => g.type == '변경안내').length;
-    final edited = guides.where((g) => g.edited).length;
+    final waiting = _waiting(guides).length;
+    final sent = guides.where((g) => g.isSent).length;
+    final failed = guides.where((g) => g.sendStatus == '못 보냄').length;
+    final notApproved = ids.where((id) => !_approved.contains(id)).length;
 
     return [
+      if (widget.justApproved && waiting > 0) ...[
+        const _Banner(
+          text: '승인했어요. 아직 안내문은 안 보냈어요.\n'
+              '고칠 곳이 있으면 [고치기]로 고친 뒤 아래 [안내문 보내기]를 눌러 주세요.',
+        ),
+        const SizedBox(height: 12),
+      ],
       // 요약
       Container(
         padding: const EdgeInsets.all(18),
@@ -289,13 +388,13 @@ class _OperatorGuidesScreenState extends State<OperatorGuidesScreen> {
             const SizedBox(height: 4),
             Text(
               [
-                aiCount > 0 ? 'AI 작성 $aiCount건' : '정해진 틀로 작성',
-                if (changed > 0) '변경 안내 $changed건',
-                if (edited > 0) '운영자가 고침 $edited건',
-                widget.plan.isApproved ? '승인됨' : '승인 전 (아직 안 보냄)',
-              ].join(' · '),
+                if (waiting > 0) '보낼 안내문 $waiting건' else if (sent > 0) '보낸 안내문 $sent건',
+                if (waiting > 0 && sent > 0) '보냄 $sent건',
+                if (failed > 0) '못 보냄 $failed건 (전화 안내)',
+                if (notApproved > 0) '승인 전 운행 $notApproved명은 승인 뒤 보내요',
+              ].join('\n'),
               style: const TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
+                  fontSize: 14, height: 1.45, fontWeight: FontWeight.w700, color: Colors.white),
             ),
           ],
         ),
@@ -323,6 +422,7 @@ class _OperatorGuidesScreenState extends State<OperatorGuidesScreen> {
       for (final id in ids) ...[
         _GuideCard(
           rider: riders[id],
+          approved: _approved.contains(id),
           memo: _memos[id] ?? '',
           onMemo: () => _editMemo(id, riders[id]?.name ?? '이 예약'),
           onEdit: _editGuide,
@@ -343,6 +443,7 @@ class _OperatorGuidesScreenState extends State<OperatorGuidesScreen> {
 /// 한 사람의 안내문 묶음
 class _GuideCard extends StatelessWidget {
   final _Rider? rider;
+  final bool approved; // 승인된 운행 탑승자인지 (아니면 아직 못 보냄)
   final String memo; // 운영자 메모 (없으면 빈 칸)
   final VoidCallback onMemo;
   final void Function(Guide) onEdit;
@@ -352,6 +453,7 @@ class _GuideCard extends StatelessWidget {
 
   const _GuideCard({
     required this.rider,
+    required this.approved,
     required this.memo,
     required this.onMemo,
     required this.onEdit,
@@ -359,6 +461,18 @@ class _GuideCard extends StatelessWidget {
     required this.guides,
     required this.onTicket,
   });
+
+  /// 보낸 상태 한 마디: 보냄 21:30 / 못 보냄 / 보내기 전 / 승인 전 / 바로 보임(변경안내)
+  String _status(Guide g) {
+    if (g.isSent) {
+      final t = DateTime.tryParse(g.sentAt)?.toLocal();
+      return t == null ? '보냄' : '보냄 ${t.month}/${t.day} ${formatClock('${t.hour}:${t.minute.toString().padLeft(2, '0')}')}';
+    }
+    if (g.sendStatus == '못 보냄') return '못 보냄';
+    if (g.sendStatus.isNotEmpty) return g.sendStatus; // AI 매니저: 승인 대기·반려 등
+    if (!g.needsSend) return '바로 보임';
+    return approved ? '보내기 전' : '승인 전';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -375,6 +489,10 @@ class _GuideCard extends StatelessWidget {
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                 ),
               ),
+              if (!approved) ...[
+                const Tag(text: '승인 전', background: AppColors.background, foreground: AppColors.sub),
+                const SizedBox(width: 6),
+              ],
               if (r != null)
                 Tag(
                   text: vehicleLabel(r.vehicle),
@@ -444,10 +562,10 @@ class _GuideCard extends StatelessWidget {
                   child: Text(
                     [
                       g.type,
-                      g.byAi ? 'AI 작성' : '정해진 틀',
+                      if (g.byAi) 'AI 작성',
                       if (g.edited) '운영자가 고침',
-                      if (!g.canEdit) '보냄',
-                    ].join(' · '),
+                      _status(g),
+                    ].where((t) => t.isNotEmpty).join(' · '),
                     style: TextStyle(
                         fontSize: 12,
                         color: g.edited ? AppColors.navy : AppColors.sub,
@@ -470,6 +588,11 @@ class _GuideCard extends StatelessWidget {
                   ),
               ],
             ),
+            if (g.sendStatus == '못 보냄' && g.sendDetail.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('못 보냄: ${g.sendDetail}',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.red)),
+            ],
             const SizedBox(height: 6),
             Container(
               width: double.infinity,
@@ -496,6 +619,31 @@ class _GuideCard extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 위쪽 노란 안내 한 줄
+class _Banner extends StatelessWidget {
+  final String text;
+
+  const _Banner({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: AppColors.yellowTint, borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info, color: AppColors.amber),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: const TextStyle(fontSize: 14, height: 1.45, fontWeight: FontWeight.w700)),
+          ),
         ],
       ),
     );

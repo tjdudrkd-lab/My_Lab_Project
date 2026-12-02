@@ -107,7 +107,7 @@ class RoleSelectScreen extends StatelessWidget {
                           Expanded(
                             child: _SmallRoleCard(
                               title: '기사',
-                              sub: '오늘 운행표',
+                              sub: '운행 일정',
                               onTap: () => _go(context, const DriverScreen()),
                             ),
                           ),

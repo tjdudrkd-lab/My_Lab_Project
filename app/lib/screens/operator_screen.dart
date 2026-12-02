@@ -7,17 +7,23 @@ import '../models/plan.dart';
 import '../models/reservation.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/leg_card.dart';
 import '../widgets/logout_button.dart';
+import '../widgets/notification_bell.dart';
 import '../widgets/settings_button.dart';
 import '../widgets/stat_box.dart';
 import 'auth/operator_review_screen.dart';
 import 'operator_event_screen.dart';
 import 'operator_guides_screen.dart';
 import 'reservation_edit_screen.dart';
+import 'route_map_screen.dart';
 
-/// 운영자: 운행 계획(만들기·AI 매니저·승인) + 확인 필요 예약 (+ 로그인했으면 가입 심사)
+/// 운영자: 운행 계획(만들기·AI 매니저·승인 → 안내문 보내기) + 확인 필요 예약 + 이용 제한 검토
+/// 오른쪽 위: 알림(할 일) · 가입 심사 · 설정 · 로그아웃
 class OperatorScreen extends StatefulWidget {
-  const OperatorScreen({super.key});
+  final int initialTab; // 알림에서 '확인 필요'·'이용 제한 검토'로 바로 올 때
+
+  const OperatorScreen({super.key, this.initialTab = 0});
 
   @override
   State<OperatorScreen> createState() => _OperatorScreenState();
@@ -34,8 +40,11 @@ class _OperatorScreenState extends State<OperatorScreen> {
   bool _working = false; // 버튼 연속 누름 방지
   final Set<String> _selected = {}; // 골라서 승인할 운행 id
   String? _error;
-  int _tab = 0; // 0: 운행 계획, 1: 확인 필요, 2: 이용 제한 검토
+  late int _tab = widget.initialTab; // 0: 운행 계획, 1: 확인 필요, 2: 이용 제한 검토
   List<Map<String, dynamic>> _flags = const []; // '이용 제한 검토' 표시된 어르신 (남용 방지 ③)
+  int _unsent = 0; // 이 날짜에 승인했는데 안 보낸 안내문 수
+  String? _viewVehicle; // 운행표 보기(보기 전용)에서 고른 차
+  Key _bellKey = UniqueKey(); // 할 일이 바뀌면 종 빨간 점 다시 확인
 
   @override
   void initState() {
@@ -74,11 +83,14 @@ class _OperatorScreenState extends State<OperatorScreen> {
       } catch (_) {
         // 이용 제한 목록을 못 받아도 운행 계획·확인 필요는 보여 줌
       }
+      final unsent = await _unsentCount();
       if (!mounted) return;
       setState(() {
         _plan = plan;
         _checks = checks;
         _flags = flags;
+        _unsent = unsent;
+        _bellKey = UniqueKey();
         _loaded = true;
         _error = null;
       });
@@ -92,11 +104,32 @@ class _OperatorScreenState extends State<OperatorScreen> {
     }
   }
 
+  /// 이 날짜에 승인했는데 안 보낸 안내문 수 (서버가 옛 버전이면 0)
+  Future<int> _unsentCount() async {
+    try {
+      for (final u in await _repo.getUnsentGuides()) {
+        if (u.date == _date) return u.count;
+      }
+    } catch (_) {}
+    return 0;
+  }
+
+  Future<void> _loadUnsent() async {
+    final n = await _unsentCount();
+    if (mounted) {
+      setState(() {
+        _unsent = n;
+        _bellKey = UniqueKey();
+      });
+    }
+  }
+
   /// 버튼 동작 공통: 진행 중 표시 + 오류 안내 + 끝나면 화면 갱신
   /// 서버: 다시 불러오기 / 가짜 데이터: local 로 화면만 바꿈 (저장할 곳이 없어서)
-  Future<void> _run(Future<void> Function() job,
+  /// 잘 됐으면 true
+  Future<bool> _run(Future<void> Function() job,
       {String? done, void Function()? local}) async {
-    if (_working) return;
+    if (_working) return false;
     setState(() => _working = true);
     try {
       await job();
@@ -105,11 +138,50 @@ class _OperatorScreenState extends State<OperatorScreen> {
         await _load();
       } else if (local != null && mounted) {
         setState(local);
+        await _loadUnsent(); // 체험 모드도 안 보낸 안내문 수는 다시 셈
       }
+      return true;
     } catch (e) {
       if (mounted) showNote(context, _errorText(e));
+      return false;
     } finally {
       if (mounted) setState(() => _working = false);
+    }
+  }
+
+  /// 안내문 화면 (확인·고치기·보내기). 승인 직후면 위에 "아직 안 보냈어요" 안내
+  Future<void> _openGuides({bool justApproved = false}) async {
+    final plan = _plan;
+    if (plan == null) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => OperatorGuidesScreen(plan: plan, justApproved: justApproved)),
+    );
+    if (!mounted) return;
+    _repo.isServer ? await _load() : await _loadUnsent();
+  }
+
+  /// 알림(할 일)을 눌렀을 때: 이 화면 안에서 바로 처리
+  Future<void> _onLink(BuildContext context, String link) async {
+    if (link.startsWith('guides:')) {
+      final date = link.substring('guides:'.length);
+      if (date != _date) {
+        setState(() {
+          _date = date;
+          _loaded = false;
+        });
+        await _load();
+      }
+      if (mounted) {
+        setState(() => _tab = 0);
+        await _openGuides();
+      }
+    } else if (link == 'checks') {
+      setState(() => _tab = 1);
+    } else if (link == 'flags') {
+      setState(() => _tab = 2);
+    } else {
+      await NotificationBell.openLink(context, link);
     }
   }
 
@@ -182,7 +254,9 @@ class _OperatorScreenState extends State<OperatorScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('운행 계획을 승인할까요?'),
-        content: const Text('승인하면 어르신·보호자·기사 안내문이 만들어져요.'),
+        content: Text(plan.byManager
+            ? 'AI 매니저가 만든 안내문도 같이 보내져요.'
+            : '승인하면 안내문 화면으로 가요.\n확인하고 [안내문 보내기]를 눌러야 어르신·보호자·기사에게 가요.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -196,10 +270,11 @@ class _OperatorScreenState extends State<OperatorScreen> {
       ),
     );
     if (ok != true) return;
-    await _run(() async {
+    final done = await _run(() async {
       await _repo.approvePlan(plan);
       _selected.clear();
     }, done: '승인했어요.', local: () => _plan = plan.withApprovedTrips({for (final l in plan.legs) l.tripId}));
+    if (done && mounted && !plan.byManager) await _openGuides(justApproved: true);
   }
 
   /// 고른 운행만 승인. 그 운행 탑승자 안내문이 만들어지고, 나머지는 승인 대기로 남음
@@ -212,8 +287,8 @@ class _OperatorScreenState extends State<OperatorScreen> {
       builder: (ctx) => AlertDialog(
         title: Text('고른 운행 ${ids.length}개를 승인할까요?'),
         content: Text(rest > 0
-            ? '이 운행 탑승자에게 안내문이 만들어져요.\n나머지 $rest개 운행은 승인 대기로 남아요.'
-            : '이번에 고른 운행까지 승인하면 계획 전체가 승인돼요.'),
+            ? '이 운행 탑승자 안내문을 확인하고 보내는 화면으로 가요.\n나머지 $rest개 운행은 승인 대기로 남아요.'
+            : '이번에 고른 운행까지 승인하면 계획 전체가 승인돼요.\n승인하면 안내문 화면으로 가요.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('승인')),
@@ -222,11 +297,12 @@ class _OperatorScreenState extends State<OperatorScreen> {
     );
     if (ok != true) return;
     Set<String> done = {};
-    await _run(() async {
+    final ok2 = await _run(() async {
       done = await _repo.approveTrips(plan, ids);
       _selected.clear();
     }, done: rest > 0 ? '운행 ${ids.length}개를 승인했어요.' : '계획 전체가 승인됐어요.',
         local: () => _plan = plan.withApprovedTrips(done));
+    if (ok2 && mounted) await _openGuides(justApproved: true);
   }
 
   void _toggleLeg(String tripId) => setState(() {
@@ -326,18 +402,22 @@ class _OperatorScreenState extends State<OperatorScreen> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (_repo.isServer)
-              TextButton.icon(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const OperatorReviewScreen()),
+            NotificationBell(key: _bellKey, roles: const ['operator'], onLink: _onLink),
+            if (_repo.isServer) ...[
+              const SizedBox(width: 8),
+              Tooltip(
+                message: '가입 심사',
+                child: CircleButton(
+                  icon: Icons.how_to_reg,
+                  outlined: true,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const OperatorReviewScreen()),
+                  ),
                 ),
-                icon: const Icon(Icons.how_to_reg, color: AppColors.navy),
-                label: const Text('가입 심사',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w800, color: AppColors.navy)),
               ),
-            const SizedBox(width: 4),
+            ],
+            const SizedBox(width: 8),
             const SettingsButton(),
             const SizedBox(width: 8),
             const LogoutButton(compact: true),
@@ -450,6 +530,49 @@ class _OperatorScreenState extends State<OperatorScreen> {
     );
   }
 
+  /// 운행표 보기 (기사 화면처럼, 보기 전용): 차를 고르면 그 차의 운행을 정류장·승객까지
+  List<Widget> _planView(Plan plan) {
+    final vehicles = plan.vehicles;
+    if (vehicles.isEmpty) return const [];
+    final pick = vehicles.any((v) => v.id == _viewVehicle) ? _viewVehicle! : vehicles.first.id;
+    final vehicle = vehicles.firstWhere((v) => v.id == pick);
+    return [
+      const SizedBox(height: 8),
+      const Text('운행표 보기', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+      const Text('기사님 화면과 같은 모양이에요 (보기 전용)',
+          style: TextStyle(fontSize: 13, color: AppColors.sub)),
+      const SizedBox(height: 10),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final v in vehicles)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChipButton(
+                  label: vehicleLabel(v.id),
+                  selected: v.id == pick,
+                  onTap: () => setState(() => _viewVehicle = v.id),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      for (final leg in vehicle.legs) ...[
+        LegCard(
+          leg: leg,
+          approved: plan.isLegApproved(leg),
+          onRoute: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => RouteMapScreen(leg: leg)),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    ];
+  }
+
   List<Widget> _planTab(Plan? plan) {
     if (plan == null) {
       return [
@@ -520,21 +643,19 @@ class _OperatorScreenState extends State<OperatorScreen> {
         ),
       ],
       const SizedBox(height: 12),
+      if (_unsent > 0) ...[
+        _UnsentCard(count: _unsent, onTap: _openGuides),
+        const SizedBox(height: 8),
+      ],
       PillButton(
-        label: '안내문 확인하기',
-        icon: Icons.mark_chat_read_outlined,
-        background: Colors.white,
-        foreground: AppColors.navy,
+        label: _unsent > 0 ? '안내문 확인하고 보내기' : '안내문 확인하기',
+        icon: _unsent > 0 ? Icons.send : Icons.mark_chat_read_outlined,
+        background: _unsent > 0 ? AppColors.navy : Colors.white,
+        foreground: _unsent > 0 ? Colors.white : AppColors.navy,
         borderColor: AppColors.navy,
         height: 52,
         fontSize: 16,
-        onPressed: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => OperatorGuidesScreen(plan: plan)),
-          );
-          if (mounted && _repo.isServer) await _load();
-        },
+        onPressed: _openGuides,
       ),
       if (_repo.isServer) ...[
         const SizedBox(height: 8),
@@ -575,6 +696,7 @@ class _OperatorScreenState extends State<OperatorScreen> {
         ),
         const SizedBox(height: 12),
       ],
+      ..._planView(plan),
       if (_repo.isServer && !plan.isApproved) ...[
         TextButton.icon(
           onPressed: _working ? null : _createPlan,
@@ -992,6 +1114,42 @@ class _CheckCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 승인했는데 안내문을 안 보냈을 때 (운영자 알림)
+class _UnsentCard extends StatelessWidget {
+  final int count;
+  final VoidCallback onTap;
+
+  const _UnsentCard({required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.redTint,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.campaign_outlined, color: AppColors.red),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '승인했지만 안내문 $count건을 아직 안 보냈어요.\n보내기 전에는 어르신·보호자·기사에게 안 가요.',
+                style: const TextStyle(fontSize: 14, height: 1.45, fontWeight: FontWeight.w800, color: AppColors.red),
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: AppColors.red),
+          ],
+        ),
       ),
     );
   }

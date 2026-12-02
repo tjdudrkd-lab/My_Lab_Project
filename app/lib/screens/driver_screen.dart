@@ -3,16 +3,17 @@ import '../app_colors.dart';
 import '../data/api.dart';
 import '../data/location_sender.dart';
 import '../data/reservation_repository.dart';
-import '../data/stops.dart';
 import '../models/plan.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/logout_button.dart';
+import '../widgets/notification_bell.dart';
 import '../widgets/settings_button.dart';
-import '../widgets/open_link.dart';
+import '../widgets/leg_card.dart';
+import 'route_map_screen.dart';
 
-/// 기사: 오늘 운행표. 내 차의 운행(가는 편·귀가 편)을 시간 순서대로.
-/// 다른 호차는 조회만 가능.
+/// 기사: 운행 일정. 내 차의 운행(가는 편·귀가 편)을 시간 순서대로.
+/// 다른 호차는 조회만 가능. 운행마다 오른쪽 위 [길안내] → 정류장 순서 점선 지도
 class DriverScreen extends StatefulWidget {
   const DriverScreen({super.key});
 
@@ -160,7 +161,7 @@ class _DriverScreenState extends State<DriverScreen> {
           final e = snap.error;
           body = [
             CenterMessage(
-                text: e is ApiException ? e.message : '운행표를 불러오지 못했어요'),
+                text: e is ApiException ? e.message : '운행 일정을 불러오지 못했어요'),
           ];
         } else if (snap.data == null) {
           body = [
@@ -172,8 +173,10 @@ class _DriverScreenState extends State<DriverScreen> {
         }
         return AppPage(
             top: const AppTopBar(
-              title: '오늘 운행표',
+              title: '운행 일정',
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                NotificationBell(roles: ['driver']),
+                SizedBox(width: 8),
                 SettingsButton(),
                 SizedBox(width: 8),
                 LogoutButton(compact: true),
@@ -244,11 +247,15 @@ class _DriverScreenState extends State<DriverScreen> {
                 style: TextStyle(fontSize: 13, color: AppColors.sub)),
           ),
         for (final leg in vehicle.legs) ...[
-          _LegCard(
+          LegCard(
             leg: leg,
             approved: plan.isLegApproved(leg),
             boarded: _boarded,
             onToggle: isMine ? _toggle : null,
+            onRoute: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => RouteMapScreen(leg: leg)),
+            ),
           ),
           const SizedBox(height: 12),
         ],
@@ -300,7 +307,7 @@ class _DriverScreenState extends State<DriverScreen> {
             ),
           ),
           Text(
-            '오늘 운행 ${vehicle.legs.length}번',
+            '운행 ${vehicle.legs.length}번',
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
@@ -405,265 +412,6 @@ class _HeaderStat extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// 운행 1건 카드. 가는 편: 거점마다 타는 사람 → 병원 도착 / 귀가 편: 병원 출발 → 거점마다 내리는 사람
-class _LegCard extends StatelessWidget {
-  final Leg leg;
-  final bool approved; // 운영자 승인된 운행인지 (운행별 선택 승인)
-  final Set<String> boarded;
-  final void Function(String key)? onToggle; // null이면 조회만
-
-  const _LegCard({
-    required this.leg,
-    required this.approved,
-    required this.boarded,
-    required this.onToggle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final out = leg.isOutbound;
-    return SoftCard(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Tag(
-                text: out ? '가는 편' : '귀가 편',
-                background: out ? AppColors.navy : AppColors.yellow,
-                foreground: out ? Colors.white : AppColors.ink,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  leg.routeName,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.sub,
-                  ),
-                ),
-              ),
-              if (!approved)
-                const Tag(
-                  text: '승인 전',
-                  background: AppColors.yellowTint,
-                  foreground: AppColors.amber,
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            out
-                ? '${formatHm(leg.departTime)} 출발 → ${formatHm(leg.arriveTime)} 병원 도착'
-                : '${formatHm(leg.departTime)} 병원 정문 출발',
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
-          ),
-          const Divider(height: 22, color: AppColors.line),
-          for (var i = 0; i < leg.stops.length; i++)
-            _StopBlock(
-              order: i + 1,
-              stop: leg.stops[i],
-              outbound: out,
-              tripId: leg.tripId,
-              boarded: boarded,
-              onToggle: onToggle,
-            ),
-          if (out)
-            Row(
-              children: [
-                const Icon(Icons.local_hospital, color: AppColors.navy, size: 26),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${formatHm(leg.arriveTime)} ${hospital.name} 정문 도착',
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                  ),
-                ),
-                _RouteButton(stopId: hospital.id, name: hospital.name),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StopBlock extends StatelessWidget {
-  final int order;
-  final Stop stop;
-  final bool outbound;
-  final String tripId;
-  final Set<String> boarded;
-  final void Function(String key)? onToggle;
-
-  const _StopBlock({
-    required this.order,
-    required this.stop,
-    required this.outbound,
-    required this.tripId,
-    required this.boarded,
-    required this.onToggle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 14,
-                backgroundColor: outbound ? AppColors.navy : AppColors.night,
-                child: Text(
-                  '$order',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                formatHm(stop.time),
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  outbound ? '${stop.name} 승차' : '${stop.name} 하차',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.sub,
-                  ),
-                ),
-              ),
-              _RouteButton(stopId: stop.stopId, name: stop.name),
-            ],
-          ),
-          for (final p in stop.passengers)
-            _PassengerRow(
-              passenger: p,
-              outbound: outbound,
-              boarded: boarded.contains('$tripId|${p.reservationId}'),
-              onTap: onToggle == null
-                  ? null
-                  : () => onToggle!('$tripId|${p.reservationId}'),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PassengerRow extends StatelessWidget {
-  final Passenger passenger;
-  final bool outbound;
-  final bool boarded;
-  final VoidCallback? onTap; // null이면 조회만
-
-  const _PassengerRow({
-    required this.passenger,
-    required this.outbound,
-    required this.boarded,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = passenger;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(36, 6, 2, 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              onTap == null
-                  ? Icons.person_outline
-                  : (boarded ? Icons.check_circle : Icons.radio_button_unchecked),
-              size: 28,
-              color: boarded ? AppColors.navy : AppColors.faint,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.end,
-                    spacing: 8,
-                    children: [
-                      Text(
-                        p.displayName,
-                        style: const TextStyle(
-                            fontSize: 17, fontWeight: FontWeight.w900),
-                      ),
-                      Text(
-                        '진료 ${formatHm(p.appointmentTime)}',
-                        style:
-                            const TextStyle(fontSize: 13, color: AppColors.sub),
-                      ),
-                      if (!outbound && !p.confirmed)
-                        const Text(
-                          '진료 끝 전 · 예상',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.amber),
-                        ),
-                    ],
-                  ),
-                  if (p.note.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Tag(
-                      text: p.note,
-                      background: AppColors.yellowTint,
-                      foreground: AppColors.amber,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 카카오맵 길안내 버튼 (정류장·병원 좌표: data/stops.dart)
-class _RouteButton extends StatelessWidget {
-  final String stopId;
-  final String name;
-
-  const _RouteButton({required this.stopId, required this.name});
-
-  @override
-  Widget build(BuildContext context) {
-    final place = stopId == hospital.id ? hospital : stopInfo(stopId);
-    if (place == null) return const SizedBox.shrink();
-    return TextButton.icon(
-      onPressed: () => openKakaoRoute(context, name, place.lat, place.lng),
-      style: TextButton.styleFrom(
-        foregroundColor: AppColors.navy,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        minimumSize: const Size(0, 40),
-      ),
-      icon: const Icon(Icons.navigation, size: 20),
-      label: const Text('길안내',
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
     );
   }
 }

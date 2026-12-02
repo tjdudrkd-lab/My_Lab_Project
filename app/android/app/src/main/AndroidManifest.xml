@@ -62,5 +62,9 @@
             <action android:name="android.intent.action.DIAL"/>
             <data android:scheme="tel"/>
         </intent>
+        <!-- 한걸음(C): 소리로 듣기 (안드로이드 11 이상에서 기기 음성 엔진 찾기) -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
     </queries>
 </manifest>

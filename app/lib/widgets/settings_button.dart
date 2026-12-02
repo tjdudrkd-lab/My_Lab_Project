@@ -82,19 +82,6 @@ class _SettingsSheet extends StatelessWidget {
                       style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.ink)),
                 ],
               ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text('휴대폰 글자 크기 설정과 함께 적용돼요. 너무 크면 줄이 넘치지 않게 알아서 멈춰요.',
-                        style: TextStyle(fontSize: 13, height: 1.45, color: AppColors.sub)),
-                  ),
-                  TextButton(
-                    onPressed: level == TextSize.normal ? null : () => TextSize.set(TextSize.normal),
-                    child: const Text('보통으로'),
-                  ),
-                ],
-              ),
             ],
           ),
         ),

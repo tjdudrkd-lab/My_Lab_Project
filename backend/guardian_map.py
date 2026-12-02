@@ -3,6 +3,9 @@
 - GET /locations/my-elder/map : D 의 location.my_elder (보호자 권한·탑승 중일 때만·20분 지나면 지움) 결과에
   지도용 정보를 더함 → 도착지(병원/집 앞 거점), 도착 예상·안내 문장(B live.rider_live), 실제 도로 선(B route_paths)
 - GET /map : 카카오 지도 페이지. 앱(보호자 화면)이 화면 안에 띄움. ?demo=1 이면 체험용 가짜 차
+- GET /route-map : 기사 길안내 지도. 운행 하나의 정류장 순서대로 번호 + 지나갈 길을 점선으로
+  (B 의 route_paths 도로 좌표, 없으면 곧은 점선). 주소 #seq=S1,S3,WJSV&times=09:00,09:20,10:00&title=...
+  정류장 id·시각만 받아서 개인정보 없음 → 로그인 없이 열림
 
 카카오 JavaScript 키: 환경 변수 또는 backend/.env 의 KAKAO_JS_KEY (깃허브에 올리지 않음)
          카카오 디벨로퍼스 > JavaScript SDK 도메인에 이 서버 주소(예: http://localhost:8000)를 등록해야 지도가 보임
@@ -80,7 +83,7 @@ def _live_info(log, lat, lng, received):
 
 def _hospital():
     h = next(iter(HOSPITALS.values()))
-    return {"name": h["name"], "lat": h["lat"], "lng": h["lng"]}
+    return {"id": h["id"], "name": h["name"], "lat": h["lat"], "lng": h["lng"]}
 
 
 def _today_log(elder_id, today):
@@ -190,6 +193,23 @@ def map_page():
     html = (MAP_HTML
             .replace("__KAKAO_KEY__", json.dumps(kakao_key()))
             .replace("__POINTS__", json.dumps(map_points(), ensure_ascii=False)))
+    return HTMLResponse(html)
+
+
+def _all_paths():
+    try:
+        return _live._load_paths() if _live else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+@router.get("/route-map", response_class=HTMLResponse, summary="기사 길안내 지도: 운행 정류장 순서 + 점선 길 (앱 화면 안에 띄움)")
+def route_map_page():
+    points = {**map_points(), "paths": _all_paths()}
+    points.pop("demo_path", None)
+    html = (ROUTE_HTML
+            .replace("__KAKAO_KEY__", json.dumps(kakao_key()))
+            .replace("__POINTS__", json.dumps(points, ensure_ascii=False)))
     return HTMLResponse(html)
 
 
@@ -401,6 +421,123 @@ async function refresh() {
   } catch (e) {
     say('위치를 불러오지 못했어요', '잠시 후 다시 시도해요');
   }
+}
+</script>
+</body></html>
+"""
+
+
+ROUTE_HTML = r"""<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>운행 길안내</title>
+<style>
+  html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;background:#F1F4F9}
+  #map{position:absolute;inset:0}
+  #info{position:absolute;left:10px;right:10px;bottom:10px;z-index:10;background:#fff;border-radius:18px;
+        padding:12px 14px;box-shadow:0 6px 20px rgba(11,31,58,.18);color:#0B1F3A;max-height:38%;overflow:auto}
+  #info b{font-size:17px;display:block}
+  #list{margin-top:6px;font-size:14px;line-height:1.7;color:#4A5568}
+  #list .n{display:inline-block;min-width:20px;height:20px;line-height:20px;border-radius:10px;background:#0B3D91;
+           color:#fff;font-size:12px;font-weight:900;text-align:center;margin-right:6px}
+  #list .n.h{background:#FFC800;color:#0B1F3A}
+  #list .t{font-weight:900;color:#0B1F3A;margin-right:6px}
+  #fit{position:absolute;top:10px;left:10px;z-index:10;border:0;border-radius:14px;background:#0B3D91;color:#fff;
+       font-size:14px;font-weight:800;padding:9px 12px;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer}
+  .pin{display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
+  .pin .bubble{font-weight:900;padding:5px 10px;border-radius:14px;border:3px solid #fff;white-space:nowrap;
+               background:#0B3D91;color:#fff;font-size:13px}
+  .pin .tail{width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;margin-top:-3px;
+             border-top:11px solid #0B3D91}
+  .pin.h .bubble{background:#FFC800;color:#0B1F3A} .pin.h .tail{border-top-color:#FFC800}
+  .spot{width:14px;height:14px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);background:#0B3D91}
+  .spot.h{background:#E0A800}
+  #msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+       padding:24px;color:#4A5568;font-size:16px;line-height:1.6}
+</style></head>
+<body>
+<div id="map"></div><div id="msg">지도를 불러오는 중…</div>
+<button id="fit">↺ 화면 맞춤</button>
+<div id="info"><b id="title">운행 길안내</b><div id="list"></div></div>
+<script>
+const KEY = __KAKAO_KEY__;
+const POINTS = __POINTS__;
+const H = new URLSearchParams(location.hash.slice(1));
+const Q = new URLSearchParams(location.search);
+const get = (k) => H.get(k) || Q.get(k) || '';
+const SEQ = get('seq').split(',').filter(Boolean);
+const TIMES = get('times').split(',');
+const $ = (id) => document.getElementById(id);
+const short = (name) => (name || '').replace(' 행정복지센터 앞', '');
+
+const PLACES = {};
+POINTS.stops.forEach(p => { PLACES[p.id] = p; });
+PLACES[POINTS.hospital.id] = {...POINTS.hospital, hospital: true};
+const route = SEQ.map((id, i) => ({...(PLACES[id] || {}), id, time: TIMES[i] || ''})).filter(p => p.lat != null);
+
+if (get('title')) $('title').textContent = get('title');
+$('list').innerHTML = route.map((p, i) =>
+  '<div><span class="n' + (p.hospital ? ' h' : '') + '">' + (p.hospital ? 'H' : i + 1 - route.slice(0, i).filter(x => x.hospital).length) +
+  '</span><span class="t">' + p.time + '</span>' + p.name + '</div>').join('');
+
+if (!route.length) {
+  $('msg').textContent = '정류장 정보가 없어요.';
+} else if (!KEY) {
+  $('msg').textContent = '카카오 지도 키가 없어요. 서버의 backend/.env 에 KAKAO_JS_KEY 를 넣어 주세요.';
+} else {
+  const s = document.createElement('script');
+  s.src = 'https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=' + encodeURIComponent(KEY);
+  s.onload = () => kakao.maps.load(start);
+  s.onerror = () => { $('msg').textContent = '카카오 지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; };
+  document.head.appendChild(s);
+}
+
+let map;
+function start() {
+  $('msg').style.display = 'none';
+  map = new kakao.maps.Map($('map'), {center: new kakao.maps.LatLng(route[0].lat, route[0].lng), level: 9});
+  map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+
+  // 지나갈 길: 정류장 사이마다 B 의 도로 좌표(없으면 곧게) → 점선
+  const line = [];
+  for (let i = 0; i + 1 < route.length; i++) {
+    const a = route[i], b = route[i + 1];
+    const seg = (POINTS.paths || {})[a.id + '>' + b.id] || [];
+    const pts = [[a.lat, a.lng], ...seg, [b.lat, b.lng]];
+    (line.length ? pts.slice(1) : pts).forEach(p => line.push(new kakao.maps.LatLng(p[0], p[1])));
+  }
+  if (line.length > 1) {
+    new kakao.maps.Polyline({path: line, strokeWeight: 9, strokeColor: '#FFFFFF', strokeOpacity: 0.9,
+                             strokeStyle: 'solid'}).setMap(map);
+    new kakao.maps.Polyline({path: line, strokeWeight: 5, strokeColor: '#0B3D91', strokeOpacity: 0.95,
+                             strokeStyle: 'shortdash'}).setMap(map);
+  }
+
+  let n = 0;
+  route.forEach((p, i) => {
+    const pos = new kakao.maps.LatLng(p.lat, p.lng);
+    const kind = p.hospital ? 'h' : '';
+    const text = p.hospital ? '🏥 ' + (p.time ? p.time + ' ' : '') + '병원'
+                            : (++n) + '. ' + (p.time ? p.time + ' ' : '') + short(p.name);
+    const spot = document.createElement('div'); spot.className = 'spot ' + kind;
+    new kakao.maps.CustomOverlay({position: pos, content: spot, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3}).setMap(map);
+    const box = document.createElement('div'); box.className = 'pin ' + kind;
+    const bubble = document.createElement('div'); bubble.className = 'bubble'; bubble.textContent = text;
+    const tail = document.createElement('div'); tail.className = 'tail';
+    box.append(bubble, tail);
+    new kakao.maps.CustomOverlay({position: pos, content: box, xAnchor: 0.5, yAnchor: 1.15, zIndex: 4 + i}).setMap(map);
+  });
+
+  $('fit').onclick = fit;
+  window.addEventListener('resize', () => { map.relayout(); fit(); });
+  fit();
+}
+
+function fit() {
+  const b = new kakao.maps.LatLngBounds();
+  route.forEach(p => b.extend(new kakao.maps.LatLng(p.lat, p.lng)));
+  if (route.length > 1) map.setBounds(b, 70, 60, 200, 60);   // 위·오른쪽·아래(안내 칸)·왼쪽
+  else map.setCenter(new kakao.maps.LatLng(route[0].lat, route[0].lng));
 }
 </script>
 </body></html>
