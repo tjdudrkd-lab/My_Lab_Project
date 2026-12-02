@@ -16,6 +16,7 @@ import labels  # 경고 문구 속 번호 → 사람이 읽는 말 (화면으로
 import location
 import notify
 import service
+from ai_reader.abuse import abuse_status, clear_flag  # noqa: E402  (A 남용 방지 ③, service 가 경로를 잡음)
 from auth_routes import current_user, router as auth_router
 from store import get_store
 
@@ -242,6 +243,43 @@ def ticket(date: str, reservation_id: str, user=Depends(current_user)):
     _guard(access.need_reservation, user, reservation_id)
     try:
         return _signed(service.make_ticket(date, reservation_id), "ticket_url", "voice_url")
+    except LookupError as e:
+        _not_found(e)
+
+
+@app.post("/reservations/{reservation_id}/next-visit-card",
+          summary="다음 예약 요청 카드 만들기 (병원 접수창구용, A) [본인·가족·운영자]")
+def next_visit_card(reservation_id: str, user=Depends(current_user)):
+    _guard(access.need_reservation, user, reservation_id)
+    try:
+        return _signed(service.next_visit_card(reservation_id), "card_url")
+    except LookupError as e:
+        _not_found(e)
+
+
+# ---------- 남용 방지 ③ (A abuse.py): 영수증 불일치 반복 → '이용 제한 검토' 표시. 운영자만 ----------
+class FlagClearIn(BaseModel):
+    note: str = ""   # 왜 풀었는지 (예: "보호자와 통화, 다른 병원 영수증을 잘못 올림")
+
+
+@app.get("/receipt-flags", summary="'이용 제한 검토' 표시된 어르신 목록 [운영자]")
+def receipt_flags(user=Depends(current_user)):
+    _guard(access.need_role, user, "operator")
+    rows = [u for u in get_store().find("users") if u.get("receipt_flag")]
+    return [{"user_id": u["uid"], "name": u.get("name"), **abuse_status(u["uid"])} for u in rows if u.get("uid")]
+
+
+@app.get("/users/{user_id}/receipt-check", summary="영수증 불일치 기록·이용 제한 검토 표시 보기 [운영자]")
+def receipt_check(user_id: str, user=Depends(current_user)):
+    _guard(access.need_role, user, "operator")
+    return abuse_status(user_id)
+
+
+@app.post("/users/{user_id}/receipt-check/clear", summary="운영자가 사정을 확인하고 표시 풀기 [운영자]")
+def receipt_check_clear(user_id: str, body: FlagClearIn, user=Depends(current_user)):
+    _guard(access.need_role, user, "operator")
+    try:
+        return clear_flag(user_id, user["uid"], body.note)  # 푼 사람은 로그인한 운영자
     except LookupError as e:
         _not_found(e)
 

@@ -201,6 +201,21 @@ py -m uvicorn main:app --reload
 - 앱(C)에서 할 것: `firebase_messaging` 패키지로 토큰 받기 → `POST /push-tokens`. 웹은 Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → **웹 푸시 인증서(VAPID 키)** 필요
 - 1건 시험: 보호자 계정으로 앱에서 알림 허락 → 기사 계정으로 그 어르신 [승차] → 보호자 휴대폰(또는 브라우저)에 "…타셨어요" 알림
 
+## A 기능 연결 (12/2): 다음 예약 요청 카드 · 남용 방지 ③
+
+| 주소 | 누가 | 하는 일 |
+|---|---|---|
+| `POST /reservations/{예약}/next-visit-card` | 본인·가족·운영자 | 병원 접수창구용 **다음 예약 요청 카드** (A `card.py`). 이름은 가려서(김*자), 24시간 서명 주소 |
+| `GET /receipt-flags` | 운영자 | '이용 제한 검토' 표시된 어르신 목록 |
+| `GET /users/{uid}/receipt-check` | 운영자 | 영수증 불일치 기록 보기 |
+| `POST /users/{uid}/receipt-check/clear` `{"note": "..."}` | 운영자 | 사정을 확인하고 표시 풀기 (푼 사람 = 로그인한 운영자) |
+
+- 남용 방지 ③ (A `abuse.py`): 영수증은 또렷한데 병원·날짜가 예약과 60일 안에 3번 안 맞으면 '이용 제한 검토'
+- 표시된 어르신이 **직접 넣은 예약**도 "확인 필요" → 운영자가 보고 확정. 병원 이용을 자동으로 막지는 않음
+- 운영자가 예약을 고쳐 확정하는 것은 막지 않음
+- 보호자 안내문에 "어르신이 차에 타시면 한걸음 앱에서 셔틀 위치를 볼 수 있어요." 한 줄 (A `guide.py`)
+- 앱(C)에서 할 것: 어르신·보호자 탑승권 화면에 [다음 예약 카드] 버튼, 운영자 화면에 표시 목록·풀기
+
 ### 시험 한 번에 (backend 폴더에서)
 ```
 py -3.12 test_auth.py
@@ -210,6 +225,8 @@ py -3.12 test_manager.py
 py -3.12 test_notify.py
 py -3.12 test_access.py
 py -3.12 test_d_final.py
+py -3.12 test_a_connect.py
+py -3.12 test_reset.py
 ```
 모두 `모두 통과 ✅` 이면 성공. 배포는 `../docs/배포_안내.md`.
 
