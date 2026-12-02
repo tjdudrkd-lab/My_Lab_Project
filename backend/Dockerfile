@@ -3,8 +3,9 @@
 FROM python:3.12-slim
 
 # 사진 → 글자 (무료 OCR): tesseract + 한국어
+# 한글 글꼴(fonts-noto-cjk): 탑승권·다음 예약 카드 PDF에 한글이 빠지지 않게 (C 추가, 12/2)
 RUN apt-get update \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-kor \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-kor fonts-noto-cjk \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
