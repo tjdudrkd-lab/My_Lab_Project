@@ -241,3 +241,31 @@ class NextVisitCard(unittest.TestCase):
         except ImportError:
             return
         self.assertEqual(len(PdfReader(str(out)).pages), 1)
+
+
+# ---------------------------------------------------------------- 예약증 변형 시험 (2026-12-02)
+
+class StressSlips(unittest.TestCase):
+    def test_no_dangerous_failures(self):
+        """양식·표기를 바꾼 예약증 300장: 틀린 날짜·시각이 "정상"으로 통과하면 안 됨"""
+        sys.path.insert(0, str(Path(__file__).parent))
+        from stress_slips import run
+        for seed in (11, 12):
+            rows = run(150, seed)
+            dangerous = [r for r in rows if r["result"] == "위험한 실패"]
+            self.assertEqual(dangerous, [], dangerous[:1])
+            right = sum(r["result"] == "맞음" for r in rows)
+            self.assertGreaterEqual(right / len(rows), 0.9)
+
+
+# ---------------------------------------------------------------- 실제 세브란스 서류 (2026-12-02, 가린 뒤 옮겨 적음)
+
+class RealDocs(unittest.TestCase):
+    def test_real_documents(self):
+        from ai_reader import read_text
+        d = json.loads((Path(__file__).parent / "real_docs.json").read_text(encoding="utf-8"))
+        for c in d["cases"]:
+            f = read_text if c["func"] == "read_text" else read_receipt
+            r = f(c["text"], today=date.fromisoformat(c["today"]), use_llm=False)
+            for k, v in c["expect"].items():
+                self.assertEqual(r[k], v, f"{c['id']} {k}: {r['issues']}")
