@@ -29,7 +29,7 @@ from pathlib import Path
 
 from fake_data import DAILY_RESERVATIONS, make_fake_reservations
 from planner import expected_done, make_plan, to_hhmm, to_min
-from travel import CONFIG
+from travel import CONFIG, HOSPITAL_BY_NAME, get_distance_km
 
 SCENARIOS = [
     ("즉시 출발", {"return_mode": "call", "max_wait_min": 0, "circular": False}),
@@ -54,6 +54,33 @@ def with_actual_times(rows, seed):
     return rows
 
 
+def driving_km(plan):
+    """하루 운행거리 (km). 차고지 = 병원.
+    가는 편: (병원 →) 첫 정류장 → … → 병원 / 귀가: 병원 → 정류장들 → 병원(빈 차) 또는 순환으로 다음 가는 편 첫 정류장.
+    반환 (전체 km, 그중 빈 차 km)"""
+    trips = {t["trip_id"]: t for t in plan["trips"] if t["vehicle"]}
+    chained_out = {t["chained_to"] for t in trips.values() if t.get("chained_to")}
+    total = empty = 0.0
+    for t in trips.values():
+        hid = HOSPITAL_BY_NAME[t["hospital"]]["id"]
+        stops = [s["stop"] for s in t["stops"]]
+        if t["direction"] == "가는편":
+            path = stops + [hid]
+            if t["trip_id"] not in chained_out:          # 순환이면 귀가 차가 이미 마을에 와 있음
+                d = get_distance_km(hid, stops[0])
+                total += d
+                empty += d
+        else:
+            path = [hid] + stops
+            nxt = trips.get(t.get("chained_to"))
+            back = nxt["stops"][0]["stop"] if nxt else hid  # 빈 차로 병원 복귀 또는 다음 가는 편 마을로
+            d = get_distance_km(stops[-1], back)
+            total += d
+            empty += d
+        total += sum(get_distance_km(a, b) for a, b in zip(path, path[1:]))
+    return round(total, 1), round(empty, 1)
+
+
 def run_once(name, overrides, seed):
     old = {k: CONFIG.get(k) for k in overrides}
     CONFIG.update(overrides)
@@ -63,6 +90,7 @@ def run_once(name, overrides, seed):
     finally:
         CONFIG.update(old)
     vehicles = CONFIG["vehicles"] + (1 if s["spare_trips"] else 0)
+    km, empty_km = driving_km(plan)
     links, saved = s["circular_links"], s["deadhead_saved_min"]
     home, ride = [], []      # 약 받고 집 도착까지, 귀가 차 안 시간
     for t in plan["trips"]:
@@ -83,7 +111,43 @@ def run_once(name, overrides, seed):
         "links": links, "saved": saved,
         "home_avg": mean(home) if home else 0, "home_max": max(home) if home else 0,
         "ride_avg": mean(ride) if ride else 0,
+        "km": km, "empty_km": empty_km, "needed": s["vehicles_needed"],
     }
+
+
+DEMANDS = (36, 50, 70)          # 하루 이용자 수를 늘려 보는 비교 (즉시 출발 vs 채택)
+DEMAND_SEEDS = range(1, 11)
+DEMAND_SCENARIOS = [
+    ("즉시 출발", {"return_mode": "call", "max_wait_min": 0, "circular": False}),
+    ("호출형 30분 + 순환", {"return_mode": "call", "max_wait_min": 30, "circular": True}),
+]
+
+
+def demand_check():
+    """이용자가 늘면 즉시 출발과 채택 방식의 차이가 어떻게 바뀌나 (각 10세트 평균)."""
+    out = []
+    for n in DEMANDS:
+        for name, ov in DEMAND_SCENARIOS:
+            rows = []
+            for seed in DEMAND_SEEDS:
+                old = {k: CONFIG.get(k) for k in ov}
+                CONFIG.update(ov)
+                try:
+                    plan = make_plan(with_actual_times(make_fake_reservations(n=n, seed=seed), seed))
+                finally:
+                    CONFIG.update(old)
+                s = plan["summary"]
+                rows.append((s["idle_wait_avg_min"], s["idle_wait_max_min"], s["return_trips"],
+                             driving_km(plan)[0], s["delayed_departures"]))
+            out.append({
+                "하루 이용자(명)": n, "방식": name,
+                "약 받고 대기 평균(분)": mean([r[0] for r in rows]),
+                "약 받고 대기 최대(분)": max(r[1] for r in rows),
+                "귀가 운행(회)": mean([r[2] for r in rows]),
+                "하루 운행거리(km)": mean([r[3] for r in rows]),
+                "차 없어 늦은 출발(회)": mean([r[4] for r in rows]),
+            })
+    return out
 
 
 def mean(xs):
@@ -113,6 +177,9 @@ if __name__ == "__main__":
             "순환 연결(회)": mean([r["links"] for r in rows]),
             "줄어든 빈 차 이동(분)": mean([r["saved"] for r in rows]),
             "1대당 이송(명)": mean([r["per_vehicle"] for r in rows]),
+            "하루 운행거리(km)": mean([r["km"] for r in rows]),
+            "그중 빈 차(km)": mean([r["empty_km"] for r in rows]),
+            "동시에 필요한 차량(대)": max(r["needed"] for r in rows),
         })
 
     print(f"\n가짜 예약 {DAILY_RESERVATIONS}명 x 데이터 {len(SEEDS)}세트, 원주세브란스 1곳, 노선 3개,"
@@ -132,8 +199,26 @@ if __name__ == "__main__":
           f"  → 고정 회차 대비 {round((1 - pick[k] / fixed[k]) * 100)}% 감소")
     print(f"   (즉시 출발은 한 명씩 바로 떠나서 차가 금방 모자라고, 운행 {now['귀가 운행(회)']}회·"
           f"차 없어 늦은 출발 {now['차 없어 늦은 출발(회)']}회)")
+    print(f"   최대 대기: 채택 {pick['약 받고 대기 최대(분)']}분 / 고정 회차 {fixed['약 받고 대기 최대(분)']}분"
+          f" / 즉시 출발 {now['약 받고 대기 최대(분)']}분")
+    print(f"   하루 운행거리: 채택 {pick['하루 운행거리(km)']}km / 고정 회차 {fixed['하루 운행거리(km)']}km"
+          f" / 즉시 출발 {now['하루 운행거리(km)']}km (빈 차 {pick['그중 빈 차(km)']} / "
+          f"{fixed['그중 빈 차(km)']} / {now['그중 빈 차(km)']}km)")
+    print(f"   동시에 필요한 차량: 채택 {pick['동시에 필요한 차량(대)']}대 / 고정 회차 "
+          f"{fixed['동시에 필요한 차량(대)']}대 / 즉시 출발 {now['동시에 필요한 차량(대)']}대")
     print(f"2) 차량 1대당 하루 이송: {per}명 = 1:1 동행(2~3명)의 {per / 3:.1f}~{per / 2:.1f}배"
           f" (예비 차량도 1대로 셈. 예비 없이 3대면 {by['호출형 30분 + 순환, 예비 없음']['1대당 이송(명)']}명)")
+    demand = demand_check()
+    print(f"\n=== 이용자가 늘면? 즉시 출발 vs 채택 (각 {len(DEMAND_SEEDS)}세트 평균, 차량 3 + 예비 1) ===")
+    print("이용자  방식                평균 대기  최대 대기  귀가 운행  운행거리  늦은 출발")
+    for r in demand:
+        print(f"{r['하루 이용자(명)']:>4}명  {r['방식']:<16} {r['약 받고 대기 평균(분)']:>6}분 {r['약 받고 대기 최대(분)']:>7}분"
+              f" {r['귀가 운행(회)']:>7}회 {r['하루 운행거리(km)']:>8}km {r['차 없어 늦은 출발(회)']:>6}회")
+    with open(OUT / "simulation_demand.csv", "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=list(demand[0]))
+        w.writeheader()
+        w.writerows(demand)
+
     print("\n참고: 1:1 병원동행은 차량 1대가 하루 2~3명 이송 (개발계획서)")
     print("약 받고 대기 = 수납·약국(30분)을 마친 뒤 귀가 차 출발까지")
 

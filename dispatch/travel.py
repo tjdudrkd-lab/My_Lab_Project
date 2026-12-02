@@ -25,9 +25,12 @@ ROUTES = _STOPS_FILE["routes"]
 CONFIG = _load_json("config.json")
 
 _TABLE = {}
+_KM = {}
 with open(DATA_DIR / "travel_time.csv", encoding="utf-8") as f:
     for row in csv.DictReader(f):
         _TABLE[(row["from"], row["to"])] = int(row["minutes"])
+        if row.get("km"):
+            _KM[(row["from"], row["to"])] = float(row["km"])
 
 
 def _place(place_id):
@@ -52,3 +55,17 @@ def get_travel_time(from_id, to_id):
     if (to_id, from_id) in _TABLE:
         return _TABLE[(to_id, from_id)]
     return _estimate(from_id, to_id)
+
+
+def get_distance_km(from_id, to_id):
+    """두 장소 사이 도로 거리(km). 카카오 표에 있으면 그 값, 없으면 직선거리 × 도로 보정계수."""
+    if from_id == to_id:
+        return 0.0
+    if (from_id, to_id) in _KM:
+        return _KM[(from_id, to_id)]
+    if (to_id, from_id) in _KM:
+        return _KM[(to_id, from_id)]
+    pa, pb = _place(from_id), _place(to_id)
+    lat1, lng1, lat2, lng2 = map(math.radians, [pa["lat"], pa["lng"], pb["lat"], pb["lng"]])
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2
+    return round(2 * 6371 * math.asin(math.sqrt(h)) * CONFIG["fallback_road_factor"], 1)
