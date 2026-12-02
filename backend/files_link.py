@@ -19,7 +19,7 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parent
 SECRET_FILE = BACKEND_DIR / ".file_secret"
 TTL = 24 * 60 * 60  # 24시간 (아침에 받은 링크를 그날 내내 쓸 수 있게)
-ALLOWED = {"ticket.pdf", "ticket.html", "voice.mp3"}
+ALLOWED = {"ticket.pdf", "ticket.html", "voice.mp3", "card.pdf", "card.html"}  # card: 다음 예약 요청 카드
 
 
 def _secret():
