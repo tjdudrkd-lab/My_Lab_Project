@@ -3,6 +3,7 @@ import '../../app_colors.dart';
 import '../../data/api.dart';
 import '../../data/session.dart';
 import '../../widgets/logo.dart';
+import '../../widgets/settings_button.dart';
 import 'auth_widgets.dart';
 import 'hub_screen.dart';
 import 'signup_type_screen.dart';
@@ -56,7 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return AuthPage(
       showBack: false,
       children: [
-        const Align(alignment: Alignment.centerLeft, child: HangeoleumLogo()),
+        const Row(children: [HangeoleumLogo(), Spacer(), SettingsButton()]),
         const SizedBox(height: 32),
         if (widget.notice != null) NoticeBox(widget.notice!),
         // 첫 화면(역할 고르기)과 같은 큰 제목

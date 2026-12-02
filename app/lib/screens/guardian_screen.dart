@@ -7,6 +7,8 @@ import '../models/app_notification.dart';
 import '../models/trip.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/logout_button.dart';
+import '../widgets/settings_button.dart';
 import '../widgets/timeline.dart';
 import 'guardian_map_screen.dart';
 import 'notifications_screen.dart';
@@ -70,20 +72,20 @@ class _GuardianScreenState extends State<GuardianScreen> {
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
           return const AppPage(
-            top: AppTopBar(title: '보호자'),
+            top: AppTopBar(title: '보호자', trailing: LogoutButton()),
             children: [CenterMessage()],
           );
         }
         if (snap.hasError) {
           return AppPage(
-            top: const AppTopBar(title: '보호자'),
+            top: const AppTopBar(title: '보호자', trailing: LogoutButton()),
             children: [CenterMessage(text: _errorText(snap.error!))],
           );
         }
         final trips = snap.data ?? const <Trip>[];
         if (trips.isEmpty) {
           return const AppPage(
-            top: AppTopBar(title: '보호자'),
+            top: AppTopBar(title: '보호자', trailing: LogoutButton()),
             children: [CenterMessage(text: '다가오는 병원 일정이 없어요')],
           );
         }
@@ -184,6 +186,10 @@ class _GuardianScreenState extends State<GuardianScreen> {
               );
             },
           ),
+          const SizedBox(width: 8),
+          const SettingsButton(),
+          const SizedBox(width: 8),
+          const LogoutButton(compact: true),
         ],
       ),
     );

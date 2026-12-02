@@ -10,6 +10,8 @@ import '../models/reservation.dart';
 import '../models/trip.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/logout_button.dart';
+import '../widgets/settings_button.dart';
 import '../widgets/timeline.dart';
 import 'elder_result_screen.dart';
 import 'ticket_screen.dart';
@@ -445,7 +447,14 @@ class _ElderScreenState extends State<ElderScreen> {
               body = _today(snap.data!);
             }
             return AppPage(
-              top: const AppTopBar(title: ''),
+              top: const AppTopBar(
+                title: '',
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  SettingsButton(),
+                  SizedBox(width: 8),
+                  LogoutButton(),
+                ]),
+              ),
               children: body,
               bottom: Row(
                 children: [

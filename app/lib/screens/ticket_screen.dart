@@ -8,7 +8,7 @@ import '../widgets/common.dart';
 import '../widgets/open_link.dart';
 
 /// 4 내 탑승권 (파란 배경)
-/// A의 make_ticket_pdf()가 완성되면 "PDF로 저장" 버튼을 붙일 자리
+/// 아래 버튼: 탑승권 PDF · 다음 예약 카드(병원 접수창구용) · 소리로 듣기
 class TicketScreen extends StatelessWidget {
   final Trip trip;
 
@@ -31,6 +31,30 @@ class TicketScreen extends StatelessWidget {
             voice ? '음성 파일을 만들지 못했어요 (서버에 edge-tts 설치 필요)' : '탑승권 파일을 만들지 못했어요');
         return;
       }
+      await openLink(context, url);
+    } catch (e) {
+      if (!context.mounted) return;
+      showNote(
+          context,
+          e is UserMessage
+              ? e.message
+              : e is ApiException
+                  ? e.message
+                  : '서버에 연결할 수 없어요.');
+    }
+  }
+
+  /// 다음 예약 요청 카드: 진료가 끝나고 접수창구에 보여 주면 다음 예약을 잡기 쉬움 (A card.py)
+  Future<void> _openCard(BuildContext context) async {
+    final repo = ReservationRepository();
+    if (!repo.isServer) {
+      showNote(context, '다음 예약 카드는 로그인하면 볼 수 있어요.');
+      return;
+    }
+    showNote(context, '다음 예약 카드를 만들고 있어요…');
+    try {
+      final url = await repo.nextVisitCard(trip);
+      if (!context.mounted) return;
       await openLink(context, url);
     } catch (e) {
       if (!context.mounted) return;
@@ -113,14 +137,38 @@ class TicketScreen extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PillButton(
-            label: '탑승권 PDF 열기',
-            icon: Icons.picture_as_pdf_outlined,
-            background: Colors.white,
-            foreground: AppColors.navy,
-            height: 54,
-            fontSize: 17,
-            onPressed: () => _openFile(context, voice: false),
+          Row(
+            children: [
+              Expanded(
+                child: PillButton(
+                  label: '탑승권 PDF',
+                  icon: Icons.picture_as_pdf_outlined,
+                  background: Colors.white,
+                  foreground: AppColors.navy,
+                  height: 54,
+                  fontSize: 16,
+                  onPressed: () => _openFile(context, voice: false),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: PillButton(
+                  label: '다음 예약 카드',
+                  icon: Icons.event_repeat,
+                  background: Colors.white,
+                  foreground: AppColors.navy,
+                  height: 54,
+                  fontSize: 16,
+                  onPressed: () => _openCard(context),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            '다음 예약 카드는 진료가 끝나고 접수창구에 보여 주세요',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
           ),
           const SizedBox(height: 10),
           PillButton(

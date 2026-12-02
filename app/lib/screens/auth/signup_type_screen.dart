@@ -56,7 +56,7 @@ class SignupTypeScreen extends StatelessWidget {
           onTap: () => _go(context, 'operator'),
         ),
         const SizedBox(height: 20),
-        const NoticeBox('이미 보호자로 가입하셨나요? 로그인한 뒤 [어르신 이용 추가 신청]을 눌러 주세요.'),
+        const NoticeBox('이미 보호자로 가입하셨나요? 로그인한 뒤 [나도 셔틀 타기]를 눌러 주세요.'),
       ],
     );
   }
