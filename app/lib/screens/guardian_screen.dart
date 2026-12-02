@@ -3,15 +3,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_colors.dart';
 import '../data/api.dart';
 import '../data/reservation_repository.dart';
-import '../models/app_notification.dart';
 import '../models/trip.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/logout_button.dart';
+import '../widgets/notification_bell.dart';
 import '../widgets/settings_button.dart';
 import '../widgets/timeline.dart';
 import 'guardian_map_screen.dart';
-import 'notifications_screen.dart';
 import 'ticket_screen.dart';
 
 /// 5 보호자: 가족별 지금 상황 + 다녀오는 길
@@ -25,14 +24,12 @@ class GuardianScreen extends StatefulWidget {
 class _GuardianScreenState extends State<GuardianScreen> {
   final _repo = ReservationRepository();
   late final Future<List<Trip>> _trips;
-  late final Future<List<AppNotification>> _notifications;
   int _selected = 0;
 
   @override
   void initState() {
     super.initState();
     _trips = _repo.getFamilyTrips();
-    _notifications = _repo.getNotifications();
   }
 
   String _errorText(Object e) {
@@ -56,13 +53,6 @@ class _GuardianScreenState extends State<GuardianScreen> {
     if (!ok && mounted) {
       showNote(context, '${vehicleLabel(trip.vehicleId)} 기사님 ${trip.driverPhone}');
     }
-  }
-
-  void _openNotifications() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-    );
   }
 
   @override
@@ -129,7 +119,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
     );
   }
 
-  /// 맨 위: 뒤로 / 가족 고르기 / 알림 종
+  /// 맨 위: 뒤로 / 가족 고르기 / 알림 종 · 설정 · 로그아웃
   Widget _topRow(List<Trip> trips) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 20, 8),
@@ -158,34 +148,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
               ),
             ),
           ),
-          FutureBuilder<List<AppNotification>>(
-            future: _notifications,
-            builder: (context, snap) {
-              final unread = (snap.data ?? const []).any((n) => !n.read);
-              return Stack(
-                children: [
-                  CircleButton(
-                    icon: Icons.notifications_none,
-                    outlined: true,
-                    onTap: _openNotifications,
-                  ),
-                  if (unread)
-                    Positioned(
-                      right: 9,
-                      top: 9,
-                      child: Container(
-                        width: 9,
-                        height: 9,
-                        decoration: const BoxDecoration(
-                          color: AppColors.red,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
+          const NotificationBell(roles: ['guardian']),
           const SizedBox(width: 8),
           const SettingsButton(),
           const SizedBox(width: 8),

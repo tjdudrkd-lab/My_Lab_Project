@@ -3,6 +3,7 @@ import '../../app_colors.dart';
 import '../../data/session.dart';
 import '../../widgets/big_button.dart';
 import '../../widgets/logo.dart';
+import '../../widgets/notification_bell.dart';
 import '../../widgets/settings_button.dart';
 import '../driver_screen.dart';
 import '../elder_screen.dart';
@@ -60,7 +61,13 @@ class HubScreen extends StatelessWidget {
     return AuthPage(
       showBack: false,
       children: [
-        const Row(children: [HangeoleumLogo(), Spacer(), SettingsButton()]),
+        Row(children: [
+          const HangeoleumLogo(),
+          const Spacer(),
+          // 내 역할 알림을 한곳에서 (운영자 할 일 포함)
+          if (Session.loggedIn) ...[NotificationBell(roles: roles), const SizedBox(width: 8)],
+          const SettingsButton(),
+        ]),
         const SizedBox(height: 28),
         Text('${Session.name} 님, 안녕하세요',
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: AppColors.sub)),
@@ -111,7 +118,7 @@ class HubScreen extends StatelessWidget {
         if (roles.contains('driver')) ...[
           if (many) const _GroupTitle('운전'),
           BigButton(
-            label: '오늘 운행표',
+            label: '운행 일정',
             description: '승차 순서와 승객 특이사항을 봐요',
             icon: Icons.directions_bus,
             color: AppColors.navy,

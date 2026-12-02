@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../data/api.dart';
 import '../data/reservation_repository.dart';
+import '../data/speaker.dart';
 import '../models/trip.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
@@ -9,6 +10,7 @@ import '../widgets/open_link.dart';
 
 /// 4 내 탑승권 (파란 배경)
 /// 아래 버튼: 탑승권 PDF · 다음 예약 카드(병원 접수창구용) · 소리로 듣기
+/// 소리는 기기 내장 목소리로 바로 읽고, 기기가 못 읽으면 A가 만든 서버 음성 파일을 엶
 class TicketScreen extends StatelessWidget {
   final Trip trip;
 
@@ -46,6 +48,7 @@ class TicketScreen extends StatelessWidget {
 
   /// 다음 예약 요청 카드: 진료가 끝나고 접수창구에 보여 주면 다음 예약을 잡기 쉬움 (A card.py)
   Future<void> _openCard(BuildContext context) async {
+    Speaker.stop();
     final repo = ReservationRepository();
     if (!repo.isServer) {
       showNote(context, '다음 예약 카드는 로그인하면 볼 수 있어요.');
@@ -178,7 +181,10 @@ class TicketScreen extends StatelessWidget {
             foreground: AppColors.yellow,
             height: 80,
             fontSize: 23,
-            onPressed: () => _openFile(context, voice: true),
+            onPressed: () async {
+              final ok = await Speaker.toggle(Speaker.forTrip(trip));
+              if (!ok && context.mounted) await _openFile(context, voice: true);
+            },
           ),
         ],
       ),

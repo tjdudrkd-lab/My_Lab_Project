@@ -154,6 +154,28 @@ const List<Map<String, dynamic>> fakeNotificationJson = [
   },
 ];
 
+/// 어르신 알림함 (체험용)
+const List<Map<String, dynamic>> fakeElderNotificationJson = [
+  {
+    'type': 'schedule',
+    'title': '11월 20일 (금) 병원 가는 날 안내',
+    'body': '김순자 어르신, 내일 병원 가는 날이에요.\n내일 오전 9시에 부론면 행정복지센터 앞에서 차를 타세요.\n전날 밤 9시부터 금식이에요.',
+    'time': '2026-11-19 17:30',
+    'read': false,
+  },
+];
+
+/// 기사 알림함 (체험용)
+const List<Map<String, dynamic>> fakeDriverNotificationJson = [
+  {
+    'type': 'drive',
+    'title': '11월 20일 (금) 1호차 승객 3명',
+    'body': '09:00 부론면 행정복지센터 앞 김순자 → 원주세브란스기독병원 10:30\n09:20 문막읍 행정복지센터 앞 박영호 → 원주세브란스기독병원 11:00',
+    'time': '2026-11-19 17:30',
+    'read': false,
+  },
+];
+
 // ── 운행 계획 (기사·운영자 화면용) ─────────────────────────────
 // B의 make_plan() 결과와 같은 모양 (trips: 가는편/오는편 운행 목록). 서버 데이터도 같은 코드로 읽음.
 // 운행 계획에는 이름이 없어서 user_id → 이름을 따로 둠.

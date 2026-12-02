@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../data/api.dart';
 import '../data/reservation_repository.dart';
+import '../data/speaker.dart';
 import '../models/reservation.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
@@ -15,6 +16,7 @@ class ElderResultScreen extends StatelessWidget {
 
   /// "네, 맞아요": 탑승권이 있으면 보여주고, 운행 계획 전이면 접수 안내 후 홈으로
   Future<void> _confirm(BuildContext context) async {
+    Speaker.stop();
     final repo = ReservationRepository();
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -43,6 +45,7 @@ class ElderResultScreen extends StatelessWidget {
 
   /// "아니에요, 다시 찍을게요": 서버에 이미 저장된 예약은 취소로 바꾸고 돌아감
   Future<void> _retry(BuildContext context) async {
+    Speaker.stop();
     try {
       await ReservationRepository().cancelReading(reservation);
     } catch (_) {
@@ -152,7 +155,10 @@ class ElderResultScreen extends StatelessWidget {
         const SizedBox(height: 12),
         Center(
           child: TextButton.icon(
-            onPressed: () => showNote(context, '소리 안내는 준비 중이에요.'),
+            onPressed: () async {
+              final ok = await Speaker.toggle(Speaker.forReading(r));
+              if (!ok && context.mounted) showNote(context, '이 기기에서는 소리로 읽어 줄 수 없어요.');
+            },
             icon: const Icon(Icons.volume_up_outlined,
                 color: AppColors.navy, size: 26),
             label: const Text(

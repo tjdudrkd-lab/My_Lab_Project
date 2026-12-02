@@ -1,4 +1,4 @@
-"""운영자 도구 시험: 운행별 선택 승인 · 안내문 고치기 · 운영자 메모 (operator_tools.py, C 작성)
+"""운영자 도구 시험: 운행별 선택 승인 · 안내문 고치기 · 운영자 메모 · 안내문 보내기 (operator_tools.py, C 작성)
 
 실행: backend 폴더에서  py test_operator_tools.py   (Firebase·AI 키 없이 돌아감)
 """
@@ -77,6 +77,39 @@ assert ot.memos(DAY)[rid]["memo"] == "휠체어 준비됨"
 ot.set_memo(DAY, rid, "", "u_op")
 assert rid not in ot.memos(DAY)
 assert all("휠체어" not in n["message"] for n in service.list_notifications(date=DAY))
+
+print("⑦ 안내문 보내기: 승인한 운행의 전날안내만 · 보낸 뒤엔 못 고침 · 다시 보낼 것 없음")
+waiting = ot.unsent(DAY)
+assert len(waiting) == len(all_riders) * 3 - 1, len(waiting)   # ③에서 보호자 1건은 '보냄'
+assert ot.unsent_list(today="2026-11-01") == [{"date": DAY, "count": len(waiting), "people": len(all_riders)}]
+res = ot.send_guides(DAY, "u_op")
+assert res["sent"] + len(res["failed"]) == len(waiting), res
+senior = db.get("notifications", f"{DAY}_{rid}_senior")
+assert senior["send_status"] == "보냄" and senior["sent"] is True and senior["sent_by"] == "u_op"
+print(f"   보냄 {res['sent']}건 · 못 보냄 {len(res['failed'])}건 (예: {res['failed'][0]['detail']})")
+assert ot.unsent(DAY) == [] and ot.unsent_list(today="2026-11-01") == []
+print("  ", fails(ot.send_guides, DAY, "u_op", kind=ValueError))
+print("  ", fails(ot.edit_guide, DAY, rid, "senior", "글", "u_op", kind=PermissionError))
+
+print("⑧ 승인 안 한 운행은 미리 만든 안내문이 있어도 안 보냄 · 변경안내는 따로")
+DAY2 = "2026-11-21"
+fake2 = make_fake_reservations(20, date=DAY2)
+service.add_fake_users([r["user_id"] for r in fake2])
+service.add_reservations(fake2)
+plan2 = service.create_plan(DAY2)
+service.make_guides(DAY2)                      # 승인 전에 미리 만든 안내문
+assert ot.unsent(DAY2) == []
+one = plan2["trips"][0]
+ot.approve_trips(DAY2, [one["trip_id"]], "u_op")
+riders2 = {r["reservation_id"] for s in one["stops"] for r in s["riders"]}
+assert {n["reservation_id"] for n in ot.unsent(DAY2)} == riders2
+r2 = sorted(riders2)[0]
+db.update("notifications", f"{DAY2}_{r2}_driver", {"type": "변경안내"})
+assert len(ot.unsent(DAY2)) == len(riders2) * 3 - 1
+res = ot.send_guides(DAY2, "u_op", [r2])
+assert res["sent"] + len(res["failed"]) == 2, res
+assert len(ot.unsent(DAY2)) == (len(riders2) - 1) * 3
+print(f"   {DAY2}: 승인한 운행 탑승자 {len(riders2)}명만 보낼 대상")
 
 store._store.path.unlink(missing_ok=True)
 print("\n운영자 도구 시험 모두 통과 ✅")
