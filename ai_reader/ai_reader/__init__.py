@@ -9,8 +9,9 @@ after_visit, run_manager는 backend/service.py(D)와 dispatch/planner.py(B)를 �
 backend가 ai_reader를 import할 때 서로 물리지 않도록 처음 불릴 때 가져와요.
 """
 
+from .card import make_next_visit_card
 from .guide import make_guide
-from .ocr import PhotoReadingUnavailable, image_to_text
+from .ocr import PhotoReadingUnavailable, image_to_text, read_photo
 from .reader import read_document, read_text
 from .receipt import read_receipt, read_receipt_image
 from .ticket import make_ticket_pdf
@@ -27,6 +28,6 @@ def after_visit(*args, **kwargs):
     return _after(*args, **kwargs)
 
 
-__all__ = ["read_text", "read_document", "read_receipt", "read_receipt_image", "image_to_text",
+__all__ = ["make_next_visit_card", "read_text", "read_document", "read_receipt", "read_receipt_image", "image_to_text", "read_photo",
            "PhotoReadingUnavailable", "make_guide", "make_ticket_pdf", "make_voice",
            "after_visit", "run_manager"]

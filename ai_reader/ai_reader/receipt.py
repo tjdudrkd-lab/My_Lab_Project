@@ -23,7 +23,7 @@ from datetime import date
 
 from . import config, llm
 from .reader import (DEPARTMENTS, PROMPT_DIR, PURPOSES, STATUS_CHECK, STATUS_OK, WEEKDAYS, _segments,
-                     find_dates, find_times, match_hospital, normalize_hospital)
+                     find_dates, find_times, match_hospital, normalize_hospital, normalize_text)
 
 # 날짜 앞에 붙는 말로 어떤 날짜인지 구분
 _NEXT_KW = re.compile(r"다음|재진|예약|차기|내원\s*예정|외래\s*예정|오실\s*날|오세요")
@@ -40,10 +40,13 @@ def read_receipt(text: str, today: date | None = None, use_llm: bool = True) -> 
             result = _llm_parse(text, today)
         except llm.LLMUnavailable as e:
             notes.append(f"LLM 사용 못 함({e}) → 규칙 기반으로 판독")
+    clean = normalize_text(text)  # 사진 판독 잡음 정리 (원문은 source_text로 남김)
     if result is None:
-        result = rule_parse_receipt(text, today)
+        result = rule_parse_receipt(clean, today)
     result["notes"] = notes + result.get("notes", [])
-    return validate_receipt(result, text, today)
+    out = validate_receipt(result, clean, today)
+    out["source_text"] = text
+    return out
 
 
 def read_receipt_image(image_bytes: bytes, today: date | None = None) -> dict:
@@ -79,7 +82,7 @@ _CLAUSE_SEP = re.compile(r"\n|[.,!?](?=\s|$)")  # 2026.11.19 같은 날짜 속 �
 _LABELS = (r"진료\s*(?:일자|일시|일|기간)|진료과|수납\s*(?:일시|일자|일)?|발행\s*(?:일시|일자|일)?|"
            r"교부\s*(?:일자|일)?|처방\s*일|영수\s*일|영수증\s*번호|다음\s*(?:진료|예약|외래)?|재진\s*예약|재진|"
            r"차기\s*(?:예약|진료)?|금액|본인\s*부담|합계|환자\s*성명")
-_SECTION_BREAK = re.compile(r"(\n|\s/\s|\|)|(?=(?:" + _LABELS + "))")
+_SECTION_BREAK = re.compile(r"(\n|\s/\s|\|)|(?:" + _LABELS + ")")  # 이름은 겹치지 않게 차례로 소비
 
 
 def _span(text: str, pos: int) -> tuple[int, int]:
@@ -162,7 +165,8 @@ def rule_parse_receipt(text: str, today: date) -> dict:
             done_time = t["time"]
             break
 
-    doc_type = "처방전" if "처방전" in text else \
+    doc_type = "진료 후 안내문" if re.search(r"진료\s*후\s*안내", text[:120]) else \
+        "처방전" if "처방전" in text else \
         "영수증" if re.search(r"영수증|계산서|수납", text) else \
         "예약 안내" if re.search(r"예약\s*(안내|증|확인)", text) else "기타"
 

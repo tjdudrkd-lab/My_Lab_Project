@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import '../data/session.dart';
 import 'auth/login_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/logo.dart';
@@ -12,8 +13,10 @@ import 'operator_screen.dart';
 class RoleSelectScreen extends StatelessWidget {
   const RoleSelectScreen({super.key});
 
+  /// 로그인해야만 각 화면으로 (로그인 안 했으면 로그인 화면으로. 체험용 가짜 데이터 없음)
   void _go(BuildContext context, Widget screen) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    Navigator.push(context,
+        MaterialPageRoute(builder: (_) => Session.loggedIn ? screen : const LoginScreen()));
   }
 
   @override
@@ -39,7 +42,7 @@ class RoleSelectScreen extends StatelessWidget {
                         children: [
                           const HangeoleumLogo(),
                           const Spacer(),
-                          // 로그인하면 실제 서버 데이터, 안 하면 체험용 가짜 데이터
+                          // 어느 역할이든 로그인해야 들어갈 수 있음
                           TextButton.icon(
                             onPressed: () => Navigator.of(context).pushAndRemoveUntil(
                               MaterialPageRoute(
@@ -104,7 +107,7 @@ class RoleSelectScreen extends StatelessWidget {
                           Expanded(
                             child: _SmallRoleCard(
                               title: '기사',
-                              sub: '오늘 운행표',
+                              sub: '운행 일정',
                               onTap: () => _go(context, const DriverScreen()),
                             ),
                           ),
@@ -122,7 +125,7 @@ class RoleSelectScreen extends StatelessWidget {
                       const SizedBox(height: 14),
                       const Center(
                         child: Text(
-                          '지금은 체험용 가짜 데이터예요. 실제 이용은 로그인해 주세요.',
+                          '로그인하면 내 화면이 열려요. 처음이면 회원가입을 해 주세요.',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 13, color: AppColors.sub),
                         ),

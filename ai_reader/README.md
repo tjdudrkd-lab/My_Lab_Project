@@ -4,13 +4,14 @@
 |---|---|---|
 | 1주차 | 예약 문자 판독, 사람별 안내물 | `read_text`, `read_document`(임시), `make_guide`, `make_ticket_pdf`, `make_voice` |
 | 2주차 | AI 운영 매니저, 영수증 판독, 진료 후 흐름 (B·D 코드와 연결) | `run_manager`, `read_receipt`, `after_visit` |
+| 마무리 | 사진 판독, 남용 방지 ③, 다음 예약 요청 카드, 정확도 재측정 | `read_document`·`image_to_text`, `abuse_status`, `make_next_visit_card` |
 
-2주차 설명: **[docs/manager.md](docs/manager.md)** · 1주차 함수 형식: [docs/ai_reader.md](docs/ai_reader.md)
+결과보고서용 정확도: **[docs/report_accuracy.md](docs/report_accuracy.md)** · 2주차 설명: **[docs/manager.md](docs/manager.md)** · 1주차 함수 형식: [docs/ai_reader.md](docs/ai_reader.md)
 기본 기능(판독, 안내 문구, 탑승권)은 외부 패키지 없이 Python 3.10 이상에서 돌아가요.
 
 ## 빠른 시작
 ```
-python -m unittest discover tests      # 단위 테스트 36개 (2주차는 B·D 코드 사용)
+python -m unittest discover tests      # 단위 테스트 56개 (B·D 코드 사용)
 python examples/manager_demo.py        # 2주차 데모: 매니저 → 승인 → 영수증 → 다음 예약
 python tests/run_eval.py               # 테스트 문장 20개 판독 → tests/results_*.md
 python examples/make_examples.py       # 안내 문구·탑승권 PDF·음성 예시 → examples/out/
@@ -60,11 +61,15 @@ ai_reader/
   receipt.py       read_receipt (영수증·처방전, 수납 시각)
   flow.py          after_visit (진료 확인 → 귀가 확정 → 다음 예약 자동 등록)
   backend_bridge.py D backend·B dispatch 연결
+  ocr.py           image_to_text (사진 → 글자, LLM 키 필요)
+  abuse.py         남용 방지 ③ (영수증 병원·날짜 반복 불일치 → 이용 제한 검토 표시)
+  card.py          다음 예약 요청 카드 (병원 접수창구용 A5 PDF)
   prompts/         판독·안내 문구 프롬프트
   templates/       탑승권 HTML
 tests/
   sentences.json   예약 문자 테스트 21개 + 정답
-  receipts.json    영수증·처방전 테스트 10개 + 정답
+  receipts.json    영수증·처방전 테스트 13개 + 정답
+  holdout_*.json   정확도 재측정용 새 문장 12개·영수증 6개 (규칙 고치기 전에 한 번 잰 게 공식 점수)
   run_eval.py      판독 정확도 평가
   results_rule.md  규칙 기반 결과
   test_ai_reader.py 단위 테스트

@@ -5,11 +5,15 @@ import 'package:image_picker/image_picker.dart';
 import '../app_colors.dart';
 import '../data/api.dart';
 import '../data/reservation_repository.dart';
+import '../data/speaker.dart';
 import '../models/receipt_result.dart';
 import '../models/reservation.dart';
 import '../models/trip.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/logout_button.dart';
+import '../widgets/notification_bell.dart';
+import '../widgets/settings_button.dart';
 import '../widgets/timeline.dart';
 import 'elder_result_screen.dart';
 import 'ticket_screen.dart';
@@ -40,6 +44,7 @@ class _ElderScreenState extends State<ElderScreen> {
 
   @override
   void dispose() {
+    Speaker.stop();
     _textController.dispose();
     _receiptController.dispose();
     super.dispose();
@@ -445,7 +450,16 @@ class _ElderScreenState extends State<ElderScreen> {
               body = _today(snap.data!);
             }
             return AppPage(
-              top: const AppTopBar(title: ''),
+              top: const AppTopBar(
+                title: '',
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  NotificationBell(roles: ['elder']),
+                  SizedBox(width: 8),
+                  SettingsButton(),
+                  SizedBox(width: 8),
+                  LogoutButton(),
+                ]),
+              ),
               children: body,
               bottom: Row(
                 children: [
@@ -470,7 +484,11 @@ class _ElderScreenState extends State<ElderScreen> {
                       height: 84,
                       fontSize: 16,
                       stacked: true,
-                      onPressed: () => showNote(context, '소리 안내는 준비 중이에요.'),
+                      onPressed: () async {
+                        final c = _current;
+                        final ok = await Speaker.toggle(c == null ? Speaker.noTrip : Speaker.forTrip(c));
+                        if (!ok && context.mounted) showNote(context, '이 기기에서는 소리로 읽어 줄 수 없어요.');
+                      },
                     ),
                   ),
                 ],

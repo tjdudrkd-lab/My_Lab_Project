@@ -22,6 +22,8 @@ from pathlib import Path
 from . import config, llm
 
 TARGETS = ("senior", "guardian", "driver")
+# 보호자 안내문 위치 문구 (D 위치 기능: 어르신이 탄 차가 운행 중일 때만 보호자 앱에 보임)
+LOCATION_NOTE = "어르신이 차에 타시면 한걸음 앱에서 셔틀 위치를 볼 수 있어요."
 WEEKDAYS = "월화수목금토일"
 PROMPT_DIR = Path(__file__).parent / "prompts"
 
@@ -150,6 +152,7 @@ def _template_guardian(f: dict) -> str:
         lines.append("· 동행: 필요합니다. 병원 동행 또는 귀가 시 마중이 가능한지 운영센터에 알려 주세요.")
     if f["status"] == "확인 필요":
         lines.append("· 확인 필요: " + "; ".join(f["issues"]) + " → 예약 문자를 다시 확인해 주세요.")
+    lines.append(f"· 셔틀 위치: {LOCATION_NOTE}")
     lines.append(f"· 문의: {config.CENTER_NAME} {f['center_phone']}")
     return "\n".join(lines)
 

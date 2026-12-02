@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>다음 예약 요청서 - $name</title>
+<style>
+  /* 앱 색 (app/lib/app_colors.dart, docs/design/DESIGN.md) */
+  :root { --navy:#0B3D91; --night:#0B1F3A; --yellow:#FFC800; --yellow-tint:#FFF4CC; --amber:#8A5D00;
+          --ink:#0B1F3A; --sub:#4A5568; --line:#D5DDE8; }
+  @page { size: A5 portrait; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 148mm; height: 210mm; padding: 8mm 9mm 7mm; overflow: hidden;
+    font-family: "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    color: var(--ink); background: #fff; word-break: keep-all;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    display: flex; flex-direction: column; gap: 3mm;
+  }
+  .title { display: flex; justify-content: space-between; align-items: center; gap: 3mm; }
+  .title h1 { font-size: 25pt; font-weight: 900; color: var(--navy); letter-spacing: -0.5pt; }
+  .tag { flex: none; background: var(--yellow); color: var(--ink); font-size: 11pt; font-weight: 900;
+         border-radius: 10mm; padding: 1.5mm 3.5mm; }
+  .lead { font-size: 12.5pt; line-height: 1.5; color: var(--sub); border-bottom: 0.5mm solid var(--line); padding-bottom: 2.5mm; }
+  .lead b { color: var(--ink); }
+  .to { font-size: 12pt; font-weight: 800; color: var(--navy); }
+  .who { font-size: 12.5pt; line-height: 1.5; }
+  .who b { font-size: 15pt; }
+  .ask { background: var(--yellow-tint); border-radius: 3mm; padding: 2.5mm 4mm; font-size: 12.5pt; line-height: 1.5; }
+  .ask strong { color: var(--navy); }
+
+  .fill { border: 0.7mm dashed var(--yellow); border-radius: 4mm; padding: 3mm 4mm 2.5mm; }
+  .fill h2 { font-size: 13pt; color: var(--amber); margin-bottom: 2.5mm; }
+  .line { display: flex; align-items: flex-end; gap: 2mm; font-size: 13.5pt; margin-bottom: 3mm; white-space: nowrap; }
+  .line .label { min-width: 30mm; font-weight: 800; }
+  .blank { flex: 1; height: 9mm; background: var(--yellow-tint); border-bottom: 0.5mm solid var(--amber); border-radius: 1.5mm 1.5mm 0 0; }
+  .unit { color: var(--sub); font-weight: 700; }
+  .checks { font-size: 12.5pt; line-height: 1.8; }
+  .box { display: inline-block; width: 4.5mm; height: 4.5mm; border: 0.45mm solid var(--ink); border-radius: 0.8mm;
+         vertical-align: -0.7mm; margin-right: 1.2mm; background: #fff; }
+
+  .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 3mm;
+          border-top: 0.4mm dashed var(--line); padding-top: 2.5mm; }
+  .foot .next { font-size: 11.5pt; line-height: 1.45; }
+  .foot .next b { color: var(--navy); }
+  .foot .tel { flex: none; text-align: right; font-size: 10pt; color: var(--sub); }
+  .foot .tel b { display: block; font-size: 14pt; color: var(--night); }
+</style>
+</head>
+<body>
+  <div class="title"><h1>다음 예약 요청서</h1><span class="tag">빈칸을 채워 주세요</span></div>
+  <div class="lead">
+    <b>아직 예약된 것이 아니에요.</b> 진료가 끝나면 접수창구에 보여 주세요.<br>
+    선생님이 다음 예약을 잡고 아래 빈칸을 적어 주시면 돼요.
+  </div>
+
+  <div class="to">$hospital 접수창구 선생님께</div>
+  <div class="who">
+    <b>$name</b> 어르신 · $stop · 진료일 $visit_date<br>
+    외래 동행 셔틀 <b>$service</b>을 타고 오시는 분이에요. 셔틀 시간에 맞춰 예약해 주세요.
+  </div>
+
+  <div class="ask">
+    <strong>$days $time_from ~ $time_to</strong> 사이 예약이 가장 좋아요.<br>
+    $closed_note 진료가 끝나면 $return_note
+  </div>
+
+  <div class="fill">
+    <h2>✎ 접수창구에서 적어 주세요</h2>
+    <div class="line"><span class="label">다음 진료 예약</span><span class="blank"></span><span class="unit">월</span><span class="blank"></span><span class="unit">일</span></div>
+    <div class="line"><span class="label">예약 시각</span><span class="blank"></span><span class="unit">시</span><span class="blank"></span><span class="unit">분</span><span class="unit" style="font-size:10.5pt">(24시간, 예: 14시)</span></div>
+    <div class="line"><span class="label">진료과</span><span class="blank"></span></div>
+    <div class="line"><span class="label">준비할 것</span><span class="blank"></span></div>
+    <div class="checks">
+      <span class="box"></span>금식 필요 &nbsp; <span class="box"></span>보호자 동반 필요<br>
+      <span class="box"></span>수면·마취·눈동자 키우는 검사 (혼자 귀가 어려움)
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="next">빈칸이 채워지면 <b>사진을 찍어 앱에 보내 주세요.</b><br>그때 다음 셔틀 예약이 돼요.</div>
+    <div class="tel">$center_name<b>$center_phone</b></div>
+  </div>
+</body>
+</html>

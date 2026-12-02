@@ -229,8 +229,11 @@ class PillButton extends StatelessWidget {
             children: [
               if (iconWidget != null) ...[iconWidget, const SizedBox(width: 8)],
               Flexible(
-                child: Text(label,
-                    style: textStyle, overflow: TextOverflow.ellipsis),
+                // 글자가 커져서 칸보다 길면 "…"로 자르지 않고 칸에 맞게 줄임 (설정 > 글자 크기)
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, style: textStyle, maxLines: 1),
+                ),
               ),
             ],
           );

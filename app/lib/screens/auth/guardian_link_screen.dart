@@ -75,7 +75,7 @@ class _GuardianLinkScreenState extends State<GuardianLinkScreen> {
         const Text('어르신 화면의\n숫자 6개를 입력해 주세요',
             style: TextStyle(fontSize: 24, height: 1.35, fontWeight: FontWeight.w900, color: AppColors.ink, letterSpacing: -0.5)),
         const SizedBox(height: 6),
-        const Text('어르신 앱 [보호자 연결 번호] 화면에 나와요',
+        const Text('어르신 앱 [보호자 연결] 화면에 나와요',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: AppColors.sub)),
         const SizedBox(height: 18),
         TextField(

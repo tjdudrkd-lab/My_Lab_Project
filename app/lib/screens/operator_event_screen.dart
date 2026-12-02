@@ -9,7 +9,9 @@ import '../widgets/common.dart';
 /// 운영자: 그날 일이 생겼을 때 운행 계획 다시 짜기 (서버 POST /plans/{date}/events → B replan).
 /// - 진료 지연: 몇 분 늦어지는지 + 누가 (안 고르면 아직 "진료 끝" 안 한 전원)
 /// - 추가 검사: 누가 + 무슨 검사 (검사마다 걸리는 시간은 B 설정)
-/// - 결행: 운행 하나 취소 (가는 편이면 대체 이동, 귀가 편이면 다음 차로)
+/// - 결행: 운행 하나 취소 (가는 편이면 대체 이동, 귀가 편이면 다음 차로).
+///   승인 안 한 운행은 고를 수 없음 (회색). 아직 정해진 운행이 아니라 결행할 게 없고,
+///   잘못 고르면 승인 전 운행이 새로 생겨 기사 화면에 보이던 문제를 막음
 /// 바뀐 사람에게는 서버가 변경 안내문을 새로 만듦. 다시 짰으면 true 를 돌려줌.
 class OperatorEventScreen extends StatefulWidget {
   final Plan plan;
@@ -58,7 +60,9 @@ class _OperatorEventScreenState extends State<OperatorEventScreen> {
       case '추가검사':
         return _one == null ? null : {'type': '추가검사', 'reservation_id': _one, 'test': _test};
       default:
-        return _tripId == null ? null : {'type': '결행', 'trip_id': _tripId};
+        final legs = widget.plan.legs.where((l) => l.tripId == _tripId);
+        if (legs.isEmpty || !widget.plan.isLegApproved(legs.first)) return null;
+        return {'type': '결행', 'trip_id': _tripId};
     }
   }
 
@@ -89,7 +93,7 @@ class _OperatorEventScreenState extends State<OperatorEventScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('계획을 다시 짤까요?'),
-        content: Text('${_summary()}\n\n시간이 바뀐 분께는 변경 안내문이 새로 만들어져요.'),
+        content: Text('${_summary()}\n\n시간이 바뀐 분께는 변경 안내가 바로 보여요.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('다시 짜기')),
@@ -226,18 +230,27 @@ class _OperatorEventScreenState extends State<OperatorEventScreen> {
         return [
           _Section(
             title: '취소할 운행',
-            hint: '가는 편이면 대체 이동이 필요해요. 귀가 편이면 다음 차로 옮겨요',
+            hint: '가는 편이면 대체 이동이 필요해요. 귀가 편이면 다음 차로 옮겨요.\n'
+                '승인 전 운행(회색)은 결행할 수 없어요.',
             child: legs.isEmpty
                 ? const Text('운행이 없어요', style: TextStyle(color: AppColors.sub))
                 : Column(
                     children: [
                       for (final l in legs)
-                        _PickRow(
-                          title: _legLabel(l),
-                          sub: '${l.routeName} · ${l.passengerCount}명',
-                          selected: _tripId == l.tripId,
-                          onTap: () => setState(() => _tripId = l.tripId),
-                        ),
+                        if (widget.plan.isLegApproved(l))
+                          _PickRow(
+                            title: _legLabel(l),
+                            sub: '${l.routeName} · ${l.passengerCount}명',
+                            selected: _tripId == l.tripId,
+                            onTap: () => setState(() => _tripId = l.tripId),
+                          )
+                        else
+                          _PickRow(
+                            title: _legLabel(l),
+                            sub: '승인 전',
+                            selected: false,
+                            onTap: null,
+                          ),
                     ],
                   ),
           ),
@@ -297,7 +310,7 @@ class _PickRow extends StatelessWidget {
   final String title;
   final String sub;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap; // null 이면 회색 (고를 수 없음)
 
   const _PickRow({
     required this.title,
@@ -308,6 +321,7 @@ class _PickRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final off = onTap == null;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -316,16 +330,17 @@ class _PickRow extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              selected ? Icons.check_circle : Icons.radio_button_unchecked,
+              off ? Icons.block : (selected ? Icons.check_circle : Icons.radio_button_unchecked),
               size: 26,
               color: selected ? AppColors.navy : AppColors.faint,
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(title,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  style: TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w800, color: off ? AppColors.faint : AppColors.ink)),
             ),
-            Text(sub, style: const TextStyle(fontSize: 13, color: AppColors.sub)),
+            Text(sub, style: TextStyle(fontSize: 13, color: off ? AppColors.faint : AppColors.sub)),
           ],
         ),
       ),

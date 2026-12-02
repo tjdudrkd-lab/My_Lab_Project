@@ -6,9 +6,15 @@
 - 안내문 고치기: notifications/{날짜}_{예약}_{대상} 글을 운영자가 고침. 처음 글은 original_message 에 남김.
   이미 보낸 안내문(send_status 보냄)은 못 고침
 - 운영자 메모: 운영자끼리만 보는 메모 (어르신·보호자에게 안 감). operator_memos/{날짜}_{예약}
+- 안내문 보내기: 승인한 운행 탑승자의 '전날안내'를 운영자가 [보내기]로 보냄 (D notify.send_notification).
+  보내기 전에는 어르신·보호자·기사 앱 알림함에 안 보임. 변경안내·탑승알림은 지금처럼 바로 보임.
+  보낸 결과: send_status "보냄" / "못 보냄"(보호자 연결 없음 등 → send_detail 에 이유, 전화로 안내)
+- 안 보낸 안내문 목록: 오늘 이후 날짜에서 승인했는데 아직 안 보낸 전날안내 → 운영자 알림
 
 AI 운영 매니저 계획(plan["manager"])은 매니저 승인(/manager/{날짜}/approve)으로 한 번에 승인함.
 """
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
@@ -17,6 +23,11 @@ import auth
 import service
 from auth_routes import current_user
 from store import get_store, now_iso
+
+try:  # D: 앱 알림함 + 휴대폰 푸시 발송
+    import notify
+except Exception:  # noqa: BLE001  (시험용 등에서 없으면 보내기만 막힘)
+    notify = None
 
 router = APIRouter(tags=["운영자 도구"])
 
@@ -178,3 +189,99 @@ def get_memos(date: str, user=Depends(current_user)):
 def post_memo(date: str, reservation_id: str, body: MemoIn, user=Depends(current_user)):
     _operator(user)
     return set_memo(date, reservation_id, body.memo, user["uid"])
+
+
+# ---------- 안내문 보내기 ----------
+FIRST = "전날안내"       # 운영자가 [보내기]를 눌러야 가는 안내문
+SENDABLE = ("", "실패", "승인됨-발송 기능 없음")   # 아직 안 보냄 (AI 매니저 '실패'는 다시 보내기)
+KST = timezone(timedelta(hours=9))
+
+
+class SendIn(BaseModel):
+    reservation_ids: list[str] = []   # 비우면 보낼 수 있는 것 전부
+
+
+def _riders(plan, trip_ids):
+    ids = set(trip_ids)
+    return {r.get("reservation_id") for t in plan.get("trips", []) if t.get("trip_id") in ids
+            for s in t.get("stops", []) for r in s.get("riders", [])}
+
+
+def _waiting(n):
+    """운영자가 보내야 하는데 아직 안 보낸 안내문인지"""
+    return (n.get("type", FIRST) == FIRST and n.get("sent") is not True
+            and (n.get("send_status") or "") in SENDABLE)
+
+
+def unsent(date, plan=None):
+    """그날 승인한 운행 탑승자의 안 보낸 전날안내"""
+    plan = plan or service.get_plan(date)
+    if not plan:
+        return []
+    riders = _riders(plan, approved_trips(date, plan))
+    return [n for n in service.list_notifications(date=date)
+            if n.get("reservation_id") in riders and _waiting(n)]
+
+
+def send_guides(date, operator_id, reservation_ids=None):
+    """[보내기]: 안 보낸 전날안내를 보내고 결과를 기록. 보낸 뒤에는 고칠 수 없음 (edit_guide 가 막음)"""
+    plan = service.get_plan(date)
+    if plan is None:
+        raise LookupError("그 날짜의 운행 계획이 없어요.")
+    notes = unsent(date, plan)
+    if reservation_ids:
+        notes = [n for n in notes if n.get("reservation_id") in set(reservation_ids)]
+    if not notes:
+        raise ValueError("보낼 안내문이 없어요. 승인한 운행의 안내문만 보낼 수 있어요.")
+    if notify is None:
+        raise ValueError("서버에 발송 기능(notify.py)이 없어요.")
+    store, at = get_store(), now_iso()
+    sent, failed = 0, []
+    for n in notes:
+        doc_id = f"{date}_{n['reservation_id']}_{n['target']}"
+        try:
+            res = notify.send_notification(n)
+        except Exception as e:  # noqa: BLE001  한 건이 고장 나도 나머지는 보냄
+            res = {"ok": False, "detail": f"보내다가 오류: {e}"}
+        fields = {"sent_at": at, "sent_by": operator_id, "send_detail": res.get("detail", "")}
+        if res.get("ok"):
+            store.update("notifications", doc_id, {**fields, "sent": True, "send_status": "보냄",
+                                                   "channel": res.get("channel", "app")})
+            sent += 1
+        else:
+            store.update("notifications", doc_id, {**fields, "send_status": "못 보냄"})
+            failed.append({"reservation_id": n["reservation_id"], "target": n["target"],
+                           "detail": res.get("detail", "")})
+    return {"sent": sent, "failed": failed}
+
+
+@router.post("/guides/{date}/send", summary="운영자: 승인한 운행의 안내문 보내기 (보낸 뒤에는 못 고침)")
+def post_send_guides(date: str, body: SendIn, user=Depends(current_user)):
+    _operator(user)
+    try:
+        return send_guides(date, user["uid"], body.reservation_ids)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+def unsent_list(today=None):
+    """오늘 이후 날짜마다 승인했는데 안 보낸 안내문 수 → 운영자 알림"""
+    today = today or datetime.now(KST).strftime("%Y-%m-%d")
+    out = []
+    for plan in get_store().find("plans"):
+        date = plan.get("date", "")
+        if date < today:
+            continue
+        notes = unsent(date, plan)
+        if notes:
+            out.append({"date": date, "count": len(notes),
+                        "people": len({n.get("reservation_id") for n in notes})})
+    return sorted(out, key=lambda x: x["date"])
+
+
+@router.get("/guides/unsent", summary="운영자: 승인했는데 아직 안 보낸 안내문 (날짜별)")
+def get_unsent(user=Depends(current_user)):
+    _operator(user)
+    return unsent_list()

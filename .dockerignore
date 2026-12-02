@@ -1,0 +1,11 @@
+# Docker 로 서버를 만들 때 넣지 않을 것 (열쇠·데이터·앱)
+.git
+app
+docs
+**/serviceAccountKey.json
+**/.file_secret
+**/local_data.json
+**/test_*_data.json
+backend/files
+**/__pycache__
+ai_reader/tests/photo_cases

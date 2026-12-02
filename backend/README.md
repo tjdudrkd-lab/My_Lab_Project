@@ -27,7 +27,7 @@ A·B의 함수를 불러서 결과를 창고(Firestore)에 넣어 주는 통로.
 | `service.py` | 통로 5개의 실제 동작 |
 | `store.py` | 저장소. 열쇠 파일이 있으면 Firestore, 없으면 `local_data.json` |
 | `access.py` | 누가 무엇을 볼 수 있는지 (주소 잠그기) |
-| `files_link.py` | 탑승권·음성 파일 서명 주소 (1시간) |
+| `files_link.py` | 탑승권·음성 파일 서명 주소 (24시간) |
 | `location.py` | 차량 위치 (최근 1건만, 운행 끝나면 삭제) |
 | `notify.py` | 안내문 발송: 앱 알림함 + 휴대폰 푸시(FCM) |
 | `test_*.py` | 서버 없이 시험 (아래 '시험 한 번에') |
@@ -73,7 +73,7 @@ py -m uvicorn main:app --reload
 
 추천 순서:
 1. `GET /` → `"store": "firestore"` 면 Firebase 연결 성공
-2. `POST /reservations/fake` → B의 가짜 예약 30명 + 가짜 이름
+2. (가짜 예약 넣기 주소는 12/1 삭제. 실제 서버에는 실제 가입·예약만 들어감. 시험 데이터는 `test_*.py` 가 따로 만듦)
 3. `POST /reservations/text` → 예시 문장 그대로 Execute
 4. `POST /plans/{date}` → date 칸에 `2026-11-20`
 5. `POST /plans/{date}/guides` → 안내 문구 만들기
@@ -166,9 +166,9 @@ py -m uvicorn main:app --reload
 ## 파일 잠그기 · 차량 위치 · 휴대폰 푸시 (11/30)
 
 ### 파일 잠그기 (`files_link.py`)
-- 앱이 탑승권을 **브라우저 새 탭**으로 열어서 로그인 열쇠를 못 보냄 → 서버가 권한 확인 뒤 **1시간짜리 서명 주소**를 줌
+- 앱이 탑승권을 **브라우저 새 탭**으로 열어서 로그인 열쇠를 못 보냄 → 서버가 권한 확인 뒤 **24시간짜리 서명 주소**를 줌
   `/files/2026-11-30/r001/ticket.pdf?exp=…&sig=…`
-- 서명이 없거나, 주소를 바꾸거나, 1시간이 지나면 403. 앱에서 다시 누르면 새 주소가 나옴 (앱 수정 필요 없음)
+- 서명이 없거나, 주소를 바꾸거나, 24시간이 지나면 403. 앱에서 다시 누르면 새 주소가 나옴 (앱 수정 필요 없음)
 - 열 수 있는 파일 이름은 `ticket.pdf`, `ticket.html`, `voice.mp3` 만
 - 서명용 비밀값: 환경변수 `HANGEOREUM_FILE_SECRET`, 없으면 `backend/.file_secret` 자동 생성 (GitHub 에 안 올라감)
 
@@ -201,6 +201,34 @@ py -m uvicorn main:app --reload
 - 앱(C)에서 할 것: `firebase_messaging` 패키지로 토큰 받기 → `POST /push-tokens`. 웹은 Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → **웹 푸시 인증서(VAPID 키)** 필요
 - 1건 시험: 보호자 계정으로 앱에서 알림 허락 → 기사 계정으로 그 어르신 [승차] → 보호자 휴대폰(또는 브라우저)에 "…타셨어요" 알림
 
+## A 기능 연결 (12/2): 다음 예약 요청 카드 · 남용 방지 ③
+
+| 주소 | 누가 | 하는 일 |
+|---|---|---|
+| `POST /reservations/{예약}/next-visit-card` | 본인·가족·운영자 | 병원 접수창구용 **다음 예약 요청 카드** (A `card.py`). 이름은 가려서(김*자), 24시간 서명 주소 |
+| `GET /receipt-flags` | 운영자 | '이용 제한 검토' 표시된 어르신 목록 |
+| `GET /users/{uid}/receipt-check` | 운영자 | 영수증 불일치 기록 보기 |
+| `POST /users/{uid}/receipt-check/clear` `{"note": "..."}` | 운영자 | 사정을 확인하고 표시 풀기 (푼 사람 = 로그인한 운영자) |
+
+- 남용 방지 ③ (A `abuse.py`): 영수증은 또렷한데 병원·날짜가 예약과 60일 안에 3번 안 맞으면 '이용 제한 검토'
+- 표시된 어르신이 **직접 넣은 예약**도 "확인 필요" → 운영자가 보고 확정. 병원 이용을 자동으로 막지는 않음
+- 운영자가 예약을 고쳐 확정하는 것은 막지 않음
+- 보호자 안내문에 "어르신이 차에 타시면 한걸음 앱에서 셔틀 위치를 볼 수 있어요." 한 줄 (A `guide.py`)
+- 앱(C)에서 할 것: 어르신·보호자 탑승권 화면에 [다음 예약 카드] 버튼, 운영자 화면에 표시 목록·풀기
+
+## 사진 판독 (API 없이, 12/2)
+
+`/reservations/photo`, `/receipts/photo` 는 이제 **API 키가 없으면 무료 OCR(Tesseract)** 로 읽어요 (A `ocr.py` → `local_ocr.py`).
+- 키가 있으면 AI(LLM) 판독, 없으면 OCR. 결과에 `read_by: "llm" | "ocr"`
+- OCR 이 **자신 없게 읽은 숫자**(자신감 70점 미만)가 있으면 예약을 **'확인 필요'** 로 → 운영자가 보고 확정
+  (영수증 사진이면 자동 등록된 다음 예약도 '확인 필요')
+- 정확도 (`ai_reader/tests/run_photo_eval.py`, A 시험 서류 52장을 사진으로 만들어 측정):
+  깨끗한 사진 98%, 휴대폰 사진(기울기·그림자·흐림) 93%, **틀린 값으로 바로 확정 0건**
+- 노트북에서 쓰려면: [UB-Mannheim Tesseract 설치 파일](https://github.com/UB-Mannheim/tesseract/wiki) →
+  설치 중 **Additional language data → Korean** 체크 → 기본 위치(`C:\Program Files\Tesseract-OCR`) 그대로.
+  그다음 `py -3.12 -m pip install -r requirements.txt` (opencv 추가됨)
+- 배포 서버: Docker 방식으로 바꿔야 함 → `docs/배포_안내.md` '사진 판독 켜기'
+
 ### 시험 한 번에 (backend 폴더에서)
 ```
 py -3.12 test_auth.py
@@ -210,6 +238,9 @@ py -3.12 test_manager.py
 py -3.12 test_notify.py
 py -3.12 test_access.py
 py -3.12 test_d_final.py
+py -3.12 test_a_connect.py
+py -3.12 test_photo_ocr.py
+py -3.12 test_reset.py
 ```
 모두 `모두 통과 ✅` 이면 성공. 배포는 `../docs/배포_안내.md`.
 

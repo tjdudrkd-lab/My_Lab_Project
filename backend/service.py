@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "ai_reader"))  # A
 from planner import confirm_return, make_plan, replan  # noqa: E402  (B)
 from travel import HOSPITAL_BY_NAME, STOPS            # noqa: E402  (B)
 from ai_reader import make_guide, make_ticket_pdf, make_voice, read_text  # noqa: E402  (A)
+from ai_reader.card import make_next_visit_card                           # noqa: E402  (A)
 
 from store import BACKEND_DIR, get_store, now_iso  # noqa: E402
 
@@ -74,12 +75,17 @@ def _backend_checks(r, store):
     return reasons
 
 
-def add_reservation_from_text(text, user_id, pickup_stop, today=None, use_llm=True):
-    """글자 입력 -> A 판독 -> 모양 맞추기 -> 검증 -> 저장."""
+def add_reservation_from_text(text, user_id, pickup_stop, today=None, use_llm=True, extra_reasons=()):
+    """글자 입력 -> A 판독 -> 모양 맞추기 -> 검증 -> 저장. extra_reasons: 사진이 흐림 등 밖에서 본 확인할 점."""
     store = get_store()
     a = read_text(text, today=today, use_llm=use_llm)
     r = to_reservation(a, user_id, pickup_stop)
     r["check_reasons"] += _backend_checks(r, store)
+    # 남용 방지 ③ (A abuse.py): 영수증 불일치가 반복된 어르신은 운영자가 보고 확정. 병원 이용을 막지는 않음
+    flag = (store.get("users", user_id) or {}).get("receipt_flag")
+    if flag:
+        r["check_reasons"].append(f"영수증 불일치 반복({flag.get('count')}회): 운영자 확인 후 확정")
+    r["check_reasons"] += list(extra_reasons)
     r["status"] = "확인 필요" if (a.get("status") != "정상" or r["check_reasons"]) else "확정"
     r["created_at"] = now_iso()
     store.put("reservations", r["reservation_id"], r)
@@ -398,6 +404,29 @@ def _boarding_note(log, trip, stop, store):
 
 def list_trip_logs(date=None, trip_id=None, reservation_id=None):
     return get_store().find("trip_logs", date=date, trip_id=trip_id, reservation_id=reservation_id)
+
+
+def next_visit_card(reservation_id):
+    """다음 예약 요청 카드 (병원 접수창구용, A card.py). 진료 날 들고 가서 다음 예약 잡을 때 보여 줌.
+
+    이름은 가려서(김*자) 넣음. files/{날짜}/{예약}/card.pdf (PDF 도구가 없으면 card.html) 주소를 돌려줌.
+    """
+    store = get_store()
+    r = store.get("reservations", reservation_id)
+    if r is None:
+        raise LookupError(f"없는 예약: {reservation_id}")
+    user = store.get("users", r.get("user_id")) or {}
+    folder = FILES_DIR / r["date"] / reservation_id
+    senior = {"name": user.get("name"), "pickup_stop": r.get("pickup_stop") or user.get("pickup_stop")}
+    result = {"card_url": None, "errors": []}
+    try:
+        pdf = make_next_visit_card(senior, folder / "card.pdf", visit_date=r["date"])  # A
+        result["card_url"] = f"/files/{r['date']}/{reservation_id}/{pdf.name}"
+    except Exception as e:  # PDF 변환 도구가 없으면 HTML 은 남아 있음
+        result["errors"].append(str(e))
+        if (folder / "card.html").exists():
+            result["card_url"] = f"/files/{r['date']}/{reservation_id}/card.html"
+    return result
 
 
 def make_ticket(date, reservation_id, today=None, voice=True):

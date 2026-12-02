@@ -89,4 +89,10 @@ assert len(gm.map_points()["stops"]) == 7 and len(gm.map_points()["demo_path"]) 
 print("   카카오 키:", "있음" if gm.kakao_key() else "없음 (지도 자리에 안내 문구가 나와요)")
 
 store._store.path.unlink(missing_ok=True)
+print("⑦ 기사 길안내 지도: 정류장 순서 + 점선 길 (도로 좌표 포함)")
+page = gm.route_map_page()
+html = page.body.decode("utf-8")
+assert "__POINTS__" not in html and "shortdash" in html and '"S1>WJSV"' in html and '"id": "WJSV"' in html
+print(f"   페이지 {len(html) // 1024}KB")
+
 print("\n보호자 지도 시험 모두 통과 ✅")

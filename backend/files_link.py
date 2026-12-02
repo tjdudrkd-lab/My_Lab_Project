@@ -5,7 +5,7 @@
 
     /files/2026-11-30/r001/ticket.pdf?exp=1764480000&sig=ab12...
 
-- exp: 이 시각(초)이 지나면 안 열림 (기본 1시간)
+- exp: 이 시각(초)이 지나면 안 열림 (기본 24시간)
 - sig: 서버만 아는 비밀값으로 만든 서명. 주소를 한 글자라도 바꾸면 안 열림
 - 비밀값: 환경변수 HANGEOREUM_FILE_SECRET, 없으면 backend/.file_secret 파일을 만들어 씀 (GitHub 에 안 올라감)
 """
@@ -18,8 +18,8 @@ from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parent
 SECRET_FILE = BACKEND_DIR / ".file_secret"
-TTL = 60 * 60  # 1시간
-ALLOWED = {"ticket.pdf", "ticket.html", "voice.mp3"}
+TTL = 24 * 60 * 60  # 24시간 (아침에 받은 링크를 그날 내내 쓸 수 있게)
+ALLOWED = {"ticket.pdf", "ticket.html", "voice.mp3", "card.pdf", "card.html"}  # card: 다음 예약 요청 카드
 
 
 def _secret():

@@ -1,11 +1,14 @@
-/// 알림 한 건. 나중에 Firestore notifications 컬렉션에서 읽어옴.
-/// 임시 모양: firestore_structure.md 확정되면 필드 이름 맞출 것.
+/// 알림 한 건 (알림 종 → 알림 화면). 서버 notifications 문서나 운영자 할 일에서 만듦.
 class AppNotification {
-  final String type; // schedule / boarding / return / check
+  final String type; // schedule / boarding / return / check / drive / todo
   final String title;
   final String body;
   final String time; // "2026-11-20 07:42"
   final bool read;
+
+  /// 누르면 갈 곳 (운영자 할 일). "guides:2026-12-10" / "checks" / "flags" / "review". 없으면 빈 칸
+  /// 할 일은 처리할 때까지 계속 '새 알림'으로 보임
+  final String link;
 
   const AppNotification({
     required this.type,
@@ -13,6 +16,7 @@ class AppNotification {
     required this.body,
     required this.time,
     required this.read,
+    this.link = '',
   });
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {

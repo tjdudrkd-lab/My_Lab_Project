@@ -7,6 +7,7 @@ import '../models/reservation.dart';
 import '../models/trip.dart';
 import '../utils/format.dart';
 import 'api.dart';
+import 'auth_repository.dart';
 import 'fake_data.dart';
 import 'session.dart';
 import 'trip_builder.dart';
@@ -245,10 +246,7 @@ class ReservationRepository {
           query: {'reservation_id': rid, 'target': 'guardian'}) as List;
       for (final e in notes) {
         final n = Map<String, dynamic>.from(e as Map);
-        // 운영자 승인 전(승인 대기)·반려·발송 실패 안내문은 보호자에게 안 보임.
-        // send_status 가 없는 것(탑승알림·변경안내·승인 뒤 만든 안내문)은 바로 보임 (D notify.py)
-        final st = n['send_status'];
-        if (st != null && st != '보냄') continue;
+        if (!shownToFamily(n)) continue;
         final changed = n['type'] == '변경안내';
         final boarding = n['type'] == '탑승알림'; // 기사가 탑승 확인을 누르면 서버가 만듦
         list.add(AppNotification(
@@ -257,12 +255,138 @@ class ReservationRepository {
               ? '${trip.relation} 차를 타셨어요'
               : (changed ? '${trip.relation} 일정이 바뀌었어요' : '${trip.relation} 병원 일정 안내'),
           body: n['message'] as String? ?? '',
-          time: _localTime(n['created_at'] as String? ?? ''),
-          read: !changed && !boarding,
+          time: _noteTime(n),
+          read: false,
         ));
       }
     }
     list.sort((a, b) => b.time.compareTo(a.time));
+    return list;
+  }
+
+  /// 어르신·보호자·기사 알림함에 보이는 안내문인지.
+  /// 전날안내는 운영자가 [보내기]를 눌러야 보임 (send_status "보냄", C operator_tools.py).
+  /// 변경안내·탑승알림은 바로 보임. AI 매니저 안내문(승인 대기·반려·실패)은 보낸 것만.
+  static bool shownToFamily(Map<String, dynamic> n) {
+    final st = (n['send_status'] as String?) ?? '';
+    if (st == '보냄' || n['sent'] == true) return true;
+    if (st.isNotEmpty) return false;
+    return (n['type'] ?? '전날안내') != '전날안내';
+  }
+
+  /// 알림 시각: 보낸 시각, 없으면 만든 시각
+  String _noteTime(Map<String, dynamic> n) =>
+      _localTime((n['sent_at'] as String?) ?? (n['created_at'] as String? ?? ''));
+
+  /// 어르신 알림함: 나에게 온 안내문 (보낸 전날안내 + 변경안내)
+  Future<List<AppNotification>> getElderInbox() async {
+    if (!isServer) {
+      return fakeElderNotificationJson.map(AppNotification.fromJson).toList()
+        ..sort((a, b) => b.time.compareTo(a.time));
+    }
+    final notes = await Api.get('/notifications', query: {'target': 'senior'}) as List;
+    final list = <AppNotification>[];
+    for (final e in notes) {
+      final n = Map<String, dynamic>.from(e as Map);
+      if (!shownToFamily(n)) continue;
+      final changed = n['type'] == '변경안내';
+      list.add(AppNotification(
+        type: changed ? 'return' : 'schedule',
+        title: changed
+            ? '${formatShortDate(n['date'] as String? ?? '')} 일정이 바뀌었어요'
+            : '${formatShortDate(n['date'] as String? ?? '')} 병원 가는 날 안내',
+        body: n['message'] as String? ?? '',
+        time: _noteTime(n),
+        read: false,
+      ));
+    }
+    list.sort((a, b) => b.time.compareTo(a.time));
+    return list;
+  }
+
+  /// 기사 알림함: 내 차 승객 안내 (운영자가 보낸 것). 전날안내는 하루치를 한 건으로 묶음
+  Future<List<AppNotification>> getDriverInbox() async {
+    if (!isServer) {
+      return fakeDriverNotificationJson.map(AppNotification.fromJson).toList();
+    }
+    final date = await pickServiceDate();
+    final plan = await getPlan(date);
+    if (plan == null) return const [];
+    final mine = {
+      for (final l in plan.legs.where((l) => l.vehicle == myVehicleId))
+        for (final s in l.stops)
+          for (final p in s.passengers) p.reservationId,
+    };
+    final notes = await Api.get('/notifications', query: {'target': 'driver', 'date': date}) as List;
+    final first = <Map<String, dynamic>>[];
+    final list = <AppNotification>[];
+    for (final e in notes) {
+      final n = Map<String, dynamic>.from(e as Map);
+      if (!mine.contains(n['reservation_id']) || !shownToFamily(n)) continue;
+      if (n['type'] == '변경안내') {
+        list.add(AppNotification(
+          type: 'return',
+          title: '운행이 바뀌었어요',
+          body: n['message'] as String? ?? '',
+          time: _noteTime(n),
+          read: false,
+        ));
+      } else {
+        first.add(n);
+      }
+    }
+    if (first.isNotEmpty) {
+      final lines = [for (final n in first) n['message'] as String? ?? '']..sort();
+      final times = [for (final n in first) _noteTime(n)]..sort();
+      list.add(AppNotification(
+        type: 'drive',
+        title: '${formatShortDate(date)} ${vehicleLabel(myVehicleId)} 승객 ${first.length}명',
+        body: lines.join('\n'),
+        time: times.last,
+        read: false,
+      ));
+    }
+    list.sort((a, b) => b.time.compareTo(a.time));
+    return list;
+  }
+
+  /// 운영자 할 일: 안 보낸 안내문 · 확인 필요 예약 · 가입 심사 · 이용 제한 검토.
+  /// 처리하면 목록에서 사라짐. 하나를 못 불러와도 나머지는 보여 줌
+  Future<List<AppNotification>> getOperatorTodos() async {
+    final now = _localTime(DateTime.now().toUtc().toIso8601String());
+    final list = <AppNotification>[];
+    AppNotification todo(String title, String body, String link) =>
+        AppNotification(type: 'todo', title: title, body: body, time: now, read: false, link: link);
+
+    try {
+      for (final u in await getUnsentGuides()) {
+        list.add(todo(
+          '안내문을 아직 안 보냈어요',
+          '${formatShortDate(u.date)} 승인한 운행 · ${u.people}명 (${u.count}건)\n눌러서 확인하고 [안내문 보내기]를 눌러 주세요.',
+          'guides:${u.date}',
+        ));
+      }
+    } catch (_) {}
+    try {
+      final checks = await getCheckReservations();
+      if (checks.isNotEmpty) {
+        list.add(todo('확인이 필요한 예약 ${checks.length}건', '판독이 애매한 예약이에요. 확정하거나 고쳐 주세요.', 'checks'));
+      }
+    } catch (_) {}
+    if (isServer) {
+      try {
+        final waiting = await AuthRepository().requests();
+        if (waiting.isNotEmpty) {
+          list.add(todo('가입 신청 ${waiting.length}건', '서류를 확인하고 승인해 주세요.', 'review'));
+        }
+      } catch (_) {}
+      try {
+        final flags = await getReceiptFlags();
+        if (flags.isNotEmpty) {
+          list.add(todo('이용 제한 검토 ${flags.length}명', '영수증이 여러 번 맞지 않았어요. 사정을 확인해 주세요.', 'flags'));
+        }
+      } catch (_) {}
+    }
     return list;
   }
 
@@ -291,6 +415,37 @@ class ReservationRepository {
     String? full(dynamic path) =>
         path is String && path.isNotEmpty ? '${Api.baseUrl}$path' : null;
     return (ticketUrl: full(res['ticket_url']), voiceUrl: full(res['voice_url']));
+  }
+
+  /// 다음 예약 요청 카드 (병원 접수창구에 보여 주는 카드, A card.py)
+  /// 서버 POST /reservations/{예약}/next-visit-card → 24시간 열리는 주소 (PDF, 없으면 HTML)
+  Future<String> nextVisitCard(Trip trip) async {
+    final id = trip.reservation.id;
+    if (!isServer || id.isEmpty) {
+      throw const UserMessage('다음 예약 카드는 로그인해서 서버에 연결하면 볼 수 있어요.');
+    }
+    final res = Map<String, dynamic>.from(
+        await Api.post('/reservations/${Uri.encodeComponent(id)}/next-visit-card') as Map);
+    final path = res['card_url'];
+    if (path is! String || path.isEmpty) {
+      throw const UserMessage('다음 예약 카드를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    }
+    return '${Api.baseUrl}$path';
+  }
+
+  // ── 운영자: 남용 방지 ③ (A abuse.py) ────────────────────
+
+  /// '이용 제한 검토' 표시된 어르신 목록 (서버 GET /receipt-flags)
+  /// 영수증의 병원·날짜가 예약과 60일 안에 3번 안 맞으면 표시됨. 앱 이용을 자동으로 막지는 않음
+  Future<List<Map<String, dynamic>>> getReceiptFlags() async {
+    if (!isServer) return const [];
+    final res = await Api.get('/receipt-flags') as List;
+    return [for (final r in res) Map<String, dynamic>.from(r as Map)];
+  }
+
+  /// 운영자가 사정을 확인하고 표시 풀기 (서버 POST /users/{uid}/receipt-check/clear)
+  Future<void> clearReceiptFlag(String userId, String note) async {
+    await Api.post('/users/${Uri.encodeComponent(userId)}/receipt-check/clear', {'note': note.trim()});
   }
 
   // ── 기사·운영자 ──────────────────────────────────────
@@ -333,6 +488,7 @@ class ReservationRepository {
   static final Map<String, Set<String>> _fakeApproved = {};
   static final Map<String, String> _fakeGuideEdits = {}; // "날짜|예약|대상" → 고친 글
   static final Map<String, String> _fakeMemos = {}; // "날짜|예약" → 메모
+  static final Map<String, Set<String>> _fakeSent = {}; // 날짜 → 안내문 보낸 예약 번호
 
   /// 운영자: 그날 예약으로 운행 계획 만들기 (B make_plan) → 승인 대기
   Future<Plan> createPlan(String date) async {
@@ -355,7 +511,7 @@ class ReservationRepository {
     final affected = (res['affected'] as List? ?? const []).length;
     return [
       res['message'] as String? ?? '계획을 다시 짰어요',
-      if (affected > 0) '바뀐 사람 $affected명에게 변경 안내문을 만들었어요',
+      if (affected > 0) '바뀐 사람 $affected명에게 변경 안내가 바로 보여요',
     ].join('\n');
   }
 
@@ -436,6 +592,51 @@ class ReservationRepository {
     return Guide.fromJson(Map<String, dynamic>.from(res));
   }
 
+  /// 운영자: 승인한 운행의 안 보낸 안내문 보내기 (서버 POST /guides/{날짜}/send, C operator_tools.py).
+  /// 돌려주는 값: 보낸 건수, 못 보낸 것 [{reservation_id, target, detail}]
+  Future<({int sent, List<Map<String, dynamic>> failed})> sendGuides(String date) async {
+    if (!isServer) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      final plan = await getPlan(date);
+      final riders = plan == null ? <String>{} : _approvedRiders(plan);
+      final sent = _fakeSent.putIfAbsent(date, () => {});
+      final before = sent.length;
+      sent.addAll(riders);
+      return (sent: (sent.length - before) * 3, failed: const <Map<String, dynamic>>[]);
+    }
+    final res = Map<String, dynamic>.from(await Api.post('/guides/$date/send', {}) as Map);
+    return (
+      sent: (res['sent'] as num?)?.toInt() ?? 0,
+      failed: [for (final f in (res['failed'] as List? ?? const [])) Map<String, dynamic>.from(f as Map)],
+    );
+  }
+
+  /// 운영자: 날짜마다 승인했는데 안 보낸 안내문 수 (오늘 이후)
+  Future<List<({String date, int count, int people})>> getUnsentGuides() async {
+    if (!isServer) {
+      final plan = await getPlan(fakePlanJson['date'] as String);
+      if (plan == null) return const [];
+      final left = _approvedRiders(plan).difference(_fakeSent[plan.date] ?? {});
+      return left.isEmpty ? const [] : [(date: plan.date, count: left.length * 3, people: left.length)];
+    }
+    final list = await Api.get('/guides/unsent') as List;
+    return [
+      for (final e in list)
+        (
+          date: (e as Map)['date'] as String? ?? '',
+          count: (e['count'] as num?)?.toInt() ?? 0,
+          people: (e['people'] as num?)?.toInt() ?? 0,
+        ),
+    ];
+  }
+
+  /// 승인된 운행에 탄 사람 (예약 번호)
+  Set<String> _approvedRiders(Plan plan) => {
+        for (final l in plan.legs.where(plan.isLegApproved))
+          for (final s in l.stops)
+            for (final p in s.passengers) p.reservationId,
+      };
+
   /// 운영자 메모 (운영자끼리만 봄). 예약 번호 → 메모
   Future<Map<String, String>> getMemos(String date) async {
     if (!isServer) {
@@ -515,7 +716,8 @@ class ReservationRepository {
                 type: '전날안내',
                 message: message,
                 writtenBy: 'template',
-                sent: false, // 체험 모드는 실제로 보내지 않음 (서버도 발송 기능 전엔 false)
+                sent: _fakeSent[plan.date]?.contains(p.reservationId) ?? false, // 체험 모드: 앱 안에서만
+                sendStatus: (_fakeSent[plan.date]?.contains(p.reservationId) ?? false) ? '보냄' : '',
                 createdAt: '${plan.date}T00:00:00',
               );
           final name = p.displayName;

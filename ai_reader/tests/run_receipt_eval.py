@@ -24,14 +24,22 @@ FIELDS = ["hospital", "visit_date", "done_time", "next_visit_date", "next_visit_
 HERE = Path(__file__).parent
 
 
+
+def _suffix(file: str) -> str:
+    """기본 파일이면 예전 이름 그대로, 아니면 파일 이름을 붙여서 (예: results_holdout_sentences_rule.md)"""
+    stem = Path(file).stem
+    return "" if stem in ("sentences", "receipts") else f"_{stem}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rule", action="store_true")
+    ap.add_argument("--file", default="receipts.json", help="테스트 파일 (tests 폴더 안). 예: holdout_receipts.json")
     args = ap.parse_args()
     use_llm = not args.rule and llm.available()
     mode = "llm" if use_llm else "rule"
 
-    data = json.loads((HERE / "receipts.json").read_text(encoding="utf-8"))
+    data = json.loads((HERE / args.file).read_text(encoding="utf-8"))
     today = date.fromisoformat(data["today"])
     hit = {f: [0, 0] for f in FIELDS}
     rows, outputs = [], []
@@ -59,8 +67,8 @@ def main():
     for c, r, m in rows:
         lines.append(f"| {c['id']} | {c['kind']} | {m['hospital']} | {m['visit_date']} | {m['done_time']} | {m['next_visit_date']} | "
                      f"{m['next_visit_time']} | {m['status']} | {'; '.join(r['issues'])} |")
-    (HERE / f"results_receipt_{mode}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    (HERE / f"results_receipt_{mode}.json").write_text(json.dumps(outputs, ensure_ascii=False, indent=2),
+    (HERE / f"results_receipt{_suffix(args.file)}_{mode}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (HERE / f"results_receipt{_suffix(args.file)}_{mode}.json").write_text(json.dumps(outputs, ensure_ascii=False, indent=2),
                                                       encoding="utf-8")
     print("\n".join(lines))
 

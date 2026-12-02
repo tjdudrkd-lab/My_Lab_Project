@@ -91,10 +91,13 @@ def read_text(text: str, today: date | None = None, use_llm: bool = True) -> dic
             result = _llm_parse(text, today)
         except llm.LLMUnavailable as e:
             notes.append(f"LLM 사용 못 함({e}) → 규칙 기반으로 판독")
+    clean = normalize_text(text)  # 사진 판독 잡음 정리 (규칙 판독·검증용, 원문은 그대로 남김)
     if result is None:
-        result = rule_parse(text, today)
+        result = rule_parse(clean, today)
     result["notes"] = notes + result.get("notes", [])
-    return validate_rules(result, text, today)
+    out = validate_rules(result, clean, today)
+    out["source_text"] = text
+    return out
 
 
 # ---------------------------------------------------------------- LLM 판독
@@ -125,23 +128,58 @@ def _llm_parse(text: str, today: date) -> dict:
 # ---------------------------------------------------------------- 규칙 기반 판독 (LLM 없을 때)
 
 _WD_AFTER = re.compile(r"\s*(?:\(\s*([월화수목금토일])(?:요일)?\s*\)|([월화수목금토일])요일)")
+_FULLWIDTH = str.maketrans("０１２３４５６７８９：／．－", "0123456789:/.-")
+
+
+def normalize_text(text: str) -> str:
+    """사진 판독에서 자주 생기는 잡음 정리: 전각 숫자, "10 : 30", 숫자 사이 알파벳 O(→0)"""
+    t = text.translate(_FULLWIDTH)
+    t = re.sub(r"(?<=\d)[Oo](?=[\d:])|(?<=[\d:])[Oo](?=\d)|(?<![A-Za-z])[Oo](?=\d:)", "0", t)
+    t = re.sub(r"(?<=\d)\s*:\s*(?=\d)", ":", t)
+    return t
+
+
+# 날짜·시각 바로 앞 항목 이름 (가까운 것이 이김)
+_LABEL_SKIP = r"출력|발행|인쇄|발급|생년월일|생년|출생|작성|등록일|접수일|조회"
+# "예약증", "예약 안내", "예약번호"는 서류 제목·번호라 날짜 이름이 아님
+_LABEL_WANT = r"예약(?!\s*(?:증|안내|번호|센터|문의|확인서|되었|하였))|진료일|진료\s*일자|내원|방문|검사일|수술일|외래일"
+_LABEL_ANY = re.compile(f"(?P<skip>{_LABEL_SKIP})|(?P<want>{_LABEL_WANT})")
+
+
+def label_before(text: str, pos: int, back: int = 24) -> str | None:
+    """pos 앞(같은 줄, back 글자 안)의 가장 가까운 항목 이름: "skip"(출력일 등) / "want"(예약일 등) / None"""
+    start = max(text.rfind("\n", 0, pos) + 1, pos - back)
+    last = None
+    for m in _LABEL_ANY.finditer(text, start, pos):
+        last = "skip" if m.group("skip") else "want"
+    return last
+
+
 _P_YMD = re.compile(r"(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?")
+_P_YMD2 = re.compile(r"(?<![\d.])(\d{2})\.\s?(\d{1,2})\.\s?(\d{1,2})(?![\d])")  # 26.12.10
 _P_MD_KO = re.compile(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일")
 _P_MD_SLASH = re.compile(r"(?<![\d/:])(\d{1,2})\s*/\s*(\d{1,2})(?![\d/:])")
-_P_REL = re.compile(r"오늘|내일|모레|글피|(이번\s*주|다음\s*주|담주)\s*([월화수목금토일])요일")
+_P_REL = re.compile(r"오늘|내일|모레|모래|글피|(이번\s*주|다음\s*주|담주)\s*([월화수목금토일])요일")
 
 _P_TIME_KO = re.compile(
-    r"(오전|오후|아침|낮|저녁|밤|새벽)?\s*(\d{1,2})\s*시(?!간)\s*(?:(\d{1,2})\s*분|(반))?")
-_P_TIME_COLON = re.compile(r"(오전|오후|아침|낮|저녁|밤|새벽)?\s*(\d{1,2}):(\d{2})")
+    r"(오전|오후|아침|낮|저녁|밤|새벽|AM|PM|am|pm|A\.M\.|P\.M\.)?\s*(\d{1,2})\s*시(?!간)\s*(?:(\d{1,2})\s*분|(반))?")
+_P_TIME_COLON = re.compile(r"(오전|오후|아침|낮|저녁|밤|새벽|AM|PM|am|pm|A\.M\.|P\.M\.)?\s*(\d{1,2}):(\d{2})")
 _KO_HOURS = {"한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8,
              "아홉": 9, "열": 10, "열한": 11, "열두": 12}
 _P_TIME_WORD = re.compile(
-    r"(오전|오후|아침|낮|저녁|밤|새벽)?\s*(열한|열두|다섯|여섯|일곱|여덟|아홉|열|한|두|세|네)\s*시(?!간)\s*(반)?")
+    r"(오전|오후|아침|낮|저녁|밤|새벽|AM|PM|am|pm|A\.M\.|P\.M\.)?\s*(열한|열두|다섯|여섯|일곱|여덟|아홉|열|한|두|세|네)\s*시(?!간)\s*(반)?")
 
 _PREP_HINT = re.compile(r"금식|이후|부터|전까지|까지|굶|복용|전에")
+_RANGE_AFTER = re.compile(r"\s*[~∼〜]")
+_RANGE_BEFORE = re.compile(r"[~∼〜]\s*(?:오전|오후|AM|PM)?\s*$")
+# 시각 바로 뒤에 이 말이 붙으면 진료 시각이 아니라 준비사항의 시각
+_AFTER_PREP = re.compile(r"\s*(이후|이전|부터|까지|전까지|전에|전부터)")
 _PREP_KW = re.compile(
     r"금식|굶|공복|지참|가져|가지고|챙기|복용|중단|끊|도착|오세요|오십시오|오시기|내원|준비|신분증|"
     r"약\s*봉투|장정결|관장|제거|운전하지|권장|주의|어지러")
+# 표 제목줄 (낱말이 모두 항목 이름)
+_TABLE_HEADER = re.compile(r"(?:(?:순서|내원장소|주요내용|진료 전 준비사항|시행예정일|비고|진료과|주치의|진료장소|진료일정"
+                           r"|진료 준비사항|준비사항)\s*)+")
 _COMP_POS = re.compile(
     r"보호자[^.\n]{0,10}?(동반|동행|필수|함께|같이)|혼자\s*(오시면|귀가)[^.\n]{0,6}(안|불가)")
 _COMP_NEG = re.compile(r"보호자\s*(동반|동행)?\s*(불필요|필요\s*없|없이)")
@@ -161,13 +199,15 @@ def find_dates(text: str, today: date) -> list[dict]:
         m = _WD_AFTER.match(text, end)
         return (m.group(1) or m.group(2)) if m else None
 
-    for pat, has_year in ((_P_YMD, True), (_P_MD_KO, False), (_P_MD_SLASH, False)):
+    for pat, has_year in ((_P_YMD, True), (_P_YMD2, True), (_P_MD_KO, False), (_P_MD_SLASH, False)):
         for m in pat.finditer(text):
             if overlaps(m.start(), m.end()):
                 continue
             taken.append((m.start(), m.end()))
             y, mo, d = (int(m.group(1)), int(m.group(2)), int(m.group(3))) if has_year else \
                 (today.year, int(m.group(1)), int(m.group(2)))
+            if has_year and y < 100:  # 26.12.10 → 2026
+                y += 2000
             item = {"start": m.start(), "raw": m.group(0), "weekday": weekday_after(m.end()),
                     "date": None, "error": None}
             try:
@@ -185,7 +225,7 @@ def find_dates(text: str, today: date) -> list[dict]:
             dt = today
         elif word.startswith("내일"):
             dt = today + timedelta(days=1)
-        elif word.startswith("모레"):
+        elif word.startswith(("모레", "모래")):  # 모래: 자주 나오는 오타
             dt = today + timedelta(days=2)
         elif word.startswith("글피"):
             dt = today + timedelta(days=3)
@@ -202,7 +242,7 @@ def find_dates(text: str, today: date) -> list[dict]:
 def _segments(text: str) -> list[tuple[int, str]]:
     """문장 단위로 자르기 (시작 위치, 문장)"""
     out, start = [], 0
-    for m in re.finditer(r"[.\n!?※,]|$", text):
+    for m in re.finditer(r"\n|[!?※]|[.,](?=\s|$)|(?<![\d(])\.(?![\d)])|$", text):
         seg = text[start:m.start()]
         if seg.strip():
             out.append((start, seg))
@@ -226,9 +266,13 @@ def find_times(text: str, skip_prep: bool = True) -> list[dict]:
             if any(m.start() < te and ts < m.end() for ts, te in taken):
                 continue
             taken.append((m.start(), m.end()))
-            if skip_prep and _PREP_HINT.search(_segment_at(segs, m.start())):
+            if skip_prep and _AFTER_PREP.match(text, m.end()):  # "9시 이후 금식", "8시 30분까지 오세요"
                 continue
+            if _RANGE_AFTER.match(text, m.end()) or _RANGE_BEFORE.search(text, 0, m.start()):
+                continue  # "평일 07:00~17:50" 같은 운영시간
             ap = m.group(1)
+            if ap and ap.replace(".", "").upper() in ("AM", "PM"):
+                ap = "오전" if ap.upper().startswith("A") else "오후"
             if pat is _P_TIME_WORD:  # "열시", "두시 반" 같은 한글 숫자
                 h, mi = _KO_HOURS[m.group(2)], 30 if m.group(3) else 0
             elif pat is _P_TIME_COLON:
@@ -284,13 +328,24 @@ def estimate_stay_hours(text: str) -> float:
 
 def rule_parse(text: str, today: date) -> dict:
     notes = ["규칙 기반 판독 (LLM 미사용)"]
-    dates = [d for d in find_dates(text, today) if d["date"]]
-    times = find_times(text)
+    all_dates = [d for d in find_dates(text, today) if d["date"]]
+    dates = [d for d in all_dates if label_before(text, d["start"]) != "skip"]
+    if len(dates) < len(all_dates):
+        notes.append("출력일·생년월일 같은 날짜는 예약일에서 뺌")
+    wanted = [d for d in dates if label_before(text, d["start"]) == "want"]
+    times = [x for x in find_times(text) if label_before(text, x["start"], back=34) != "skip"]
+
+    # 항목 이름 없는 서로 다른 날짜가 여러 개면 (예: 인쇄 시각 + 예약일) 어느 것인지 추측하지 않고 사람에게
+    ambiguous = (not wanted and not _CHANGE.search(text)
+                 and len({d["date"] for d in dates}) > 1)
+    if ambiguous:
+        notes.append("항목 이름 없는 날짜가 여러 개라 예약일을 확실히 모름")
 
     chosen = None
     if dates:
-        chosen = dates[-1] if (_CHANGE.search(text) and len(dates) > 1) else dates[0]
-        if chosen is dates[-1] and len(dates) > 1:
+        pool = wanted or dates
+        chosen = pool[-1] if (_CHANGE.search(text) and len(pool) > 1) else pool[0]
+        if chosen is pool[-1] and len(pool) > 1:
             notes.append("예약 변경 문자로 보고 마지막 날짜 사용")
     t = None
     if times:
@@ -311,7 +366,8 @@ def rule_parse(text: str, today: date) -> dict:
         need_comp = False
     elif _COMP_POS.search(text):
         need_comp = True
-    elif m := _COMP_RISK.search(text):
+    elif m := next((x for x in _COMP_RISK.finditer(text)
+                    if not re.match(r"[가-힣]*(센터|실|병동|층)", text[x.end():x.end() + 8])), None):
         need_comp = True
         notes.append(f"'{m.group(0)}' 때문에 동행 필요로 판단")
     else:
@@ -319,13 +375,17 @@ def rule_parse(text: str, today: date) -> dict:
 
     prep = []
     for _, seg in _segments(text):
-        s = seg.strip(" ※-·•\t")
+        s = re.sub(r"\s*\|\s*", " ", seg).strip(" ※-·•\t[]")  # 표 칸 기호 정리
+        if not s or s.startswith(("▶", "■")) or _TABLE_HEADER.fullmatch(s):
+            continue
         if _PREP_KW.search(s) and not _P_MD_KO.search(s):
             prep.append(s)
 
     conf = 0.85
     conf -= 0.2 * sum(x is None for x in (chosen, t, hospital))
     conf -= 0.05 * (len(notes) - 1)
+    if ambiguous:
+        conf = min(conf, 0.5)
 
     return {
         "hospital": hospital,
@@ -345,8 +405,13 @@ def rule_parse(text: str, today: date) -> dict:
 
 # ---------------------------------------------------------------- 규칙 검증 (LLM·규칙 공통)
 
+_AFTER_VISIT_DOC = re.compile(r"진료\s*후\s*안내|진료비\s*(계산서|영수증)|처\s*방\s*전\s*\n|수납\s*영수증|약제비")
+
+
 def validate_rules(r: dict, text: str, today: date) -> dict:
     issues: list[str] = []
+    if _AFTER_VISIT_DOC.search(text[:120]):  # 서류 제목이 맨 위에 있음
+        issues.append("예약 안내가 아니라 진료 후 서류(안내문·영수증·처방전) → 영수증 판독으로 보내 주세요")
 
     # 1) 등록 병원
     canon = normalize_hospital(r.get("hospital"))
@@ -378,6 +443,9 @@ def validate_rules(r: dict, text: str, today: date) -> dict:
             if d["date"] == vd and d["weekday"] and WEEKDAYS[vd.weekday()] != d["weekday"]:
                 issues.append(f"요일 불일치: {d['raw']}({d['weekday']})인데 실제는 "
                               f"{WEEKDAYS[vd.weekday()]}요일")
+        closed = config.closed_day(vd)
+        if closed:
+            issues.append(f"병원 쉬는 날: {vd.isoformat()} {closed}")
     elif not any(d["error"] for d in text_dates):
         issues.append("예약 날짜를 찾지 못함")
 

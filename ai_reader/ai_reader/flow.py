@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from . import backend_bridge as bridge
+from .abuse import mismatch_reason, record
 from .receipt import read_receipt
 
 
@@ -28,7 +29,8 @@ def after_visit(receipt_text: str, reservation_id: str | None = None, user_id: s
     {"status": "정상" | "확인 필요", "receipt": read_receipt 결과,
      "reservation_id", "visit_confirmed": bool,
      "return": B confirm_return 결과 요약 또는 None,
-     "next_reservation": 새 예약 또는 None, "actions": [...], "issues": [...]}
+     "next_reservation": 새 예약 또는 None, "actions": [...], "issues": [...],
+     "abuse": 영수증 불일치 기록 상태 (기록했을 때만)}
     """
     svc, st = bridge.service(), bridge.store()
     today = today or date.today()
@@ -90,6 +92,16 @@ def after_visit(receipt_text: str, reservation_id: str | None = None, user_id: s
                 except ValueError as e:  # 계획에 없는 예약 등
                     rep["issues"].append(f"귀가 회차 확정 실패: {e}")
 
+    # 3-1) 남용 방지 ③: 영수증이 또렷한데 예약과 안 맞으면 기록 (3번이면 "이용 제한 검토" 표시)
+    uid = (res or {}).get("user_id") or (None if reservation_id else user_id)
+    reason = mismatch_reason(r, res)
+    if uid and reason:
+        status = record(uid, reason, r, rep["reservation_id"], today)
+        rep["abuse"] = status
+        rep["actions"].append(f"영수증 불일치 기록 ({status['count']}/{status['limit']}): {reason}")
+        if status["flagged"]:
+            rep["issues"].append(f"영수증 불일치 {status['count']}회 → 이용 제한 검토 (운영자 확인)")
+
     # 4) 다음 외래 자동 등록
     if not r["next_visit_date"]:
         rep["actions"].append("다음 예약 없음")
@@ -111,6 +123,9 @@ def after_visit(receipt_text: str, reservation_id: str | None = None, user_id: s
             }
             new = svc.to_reservation(a, res["user_id"], res.get("pickup_stop"), doc_type="영수증")
             new["check_reasons"] += svc._backend_checks(new, st)
+            flag = (st.get("users", res["user_id"]) or {}).get("receipt_flag")
+            if flag:  # 남용 방지 ③: 표시된 어르신은 자동 등록도 운영자 확인을 거침
+                new["check_reasons"].append(f"영수증 불일치 반복({flag.get('count')}회): 운영자 확인 후 확정")
             new["status"] = "확인 필요" if new["check_reasons"] else "확정"
             new.update(created_by="영수증 자동 등록", from_reservation=res["reservation_id"],
                        created_at=datetime.now().isoformat(timespec="seconds"))

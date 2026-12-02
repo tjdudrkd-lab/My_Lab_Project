@@ -1,0 +1,18 @@
+{
+  "today": "2026-12-02",
+  "about": "정확도 재측정용 새 예약 문장 12개 (2026-12-02 작성). 규칙을 고치기 전에 한 번만 측정한 결과가 공식 점수. 이 문장을 보고 규칙을 고치면 이 점수는 더 이상 공정하지 않음. 기준일 2026-12-02(수).",
+  "cases": [
+    {"id": "h01", "kind": "병원 문자 (슬래시 날짜, 24시간)", "text": "[원주세브란스기독병원] 최*순 님, 12/9(수) 14:30 순환기내과 외래 예약이 확정되었습니다. 변경 시 1577-0000", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-09", "visit_time": "14:30", "need_companion": false, "status": "정상"}},
+    {"id": "h02", "kind": "보호자 메모, 줄임말 병원 이름, 한글 시각", "text": "엄마 다음주 목요일 오전 아홉시 반 원주기독 안과 백내장 검사 동공 키우는 약 넣는대", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-10", "visit_time": "09:30", "need_companion": true, "status": "정상"}},
+    {"id": "h03", "kind": "예약 안내 (/ 구분, 금식 시간)", "text": "원주세브란스기독병원 진료예약 안내 / 예약일시: 2026년 12월 14일(월) 오전 08:40 / 진료과: 내분비내과 / 채혈 후 진료, 8시간 금식", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-14", "visit_time": "08:40", "need_companion": false, "status": "정상"}},
+    {"id": "h04", "kind": "요일 글자, 한글 시각", "text": "12월 7일 월요일 원주 세브란스 정형외과 오후 세시", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-07", "visit_time": "15:00", "need_companion": false, "status": "정상"}},
+    {"id": "h05", "kind": "[Web발신] 문자, 조영제 MRI", "text": "[Web발신] 원주세브란스기독병원 예약안내 김*호님 2026-12-11 10:00 신경과 MRI(조영제) 검사 4시간전 금식, 보호자 동반 권장", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-11", "visit_time": "10:00", "need_companion": true, "status": "정상"}},
+    {"id": "h06", "kind": "맞춤법 틀림 (모래)", "text": "모래 오전 11시 원주기독병원 이비인후과", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-04", "visit_time": "11:00", "need_companion": false, "status": "정상"}},
+    {"id": "h07", "kind": "병원 이름 애매 (세브란스만)", "text": "세브란스 소화기내과 12월 16일 오전 8시 대장내시경 보호자 필수", "expect": {"visit_date": "2026-12-16", "visit_time": "08:00", "need_companion": true, "status": "확인 필요"}},
+    {"id": "h08", "kind": "시각 미정", "text": "원주세브란스기독병원 12/18 비뇨의학과 진료 (시간 미정, 추후 연락)", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-18", "visit_time": null, "status": "확인 필요"}},
+    {"id": "h09", "kind": "내일, 몇 시 몇 분", "text": "원주세브란스기독병원 피부과 12월 3일 오후 1시 20분", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-03", "visit_time": "13:20", "need_companion": false, "status": "정상"}},
+    {"id": "h10", "kind": "반복 예약 (매주)", "text": "원주세브란스기독병원 재활의학과 물리치료 매주 화요일 오전 10시 (12월 8일부터)", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-08", "visit_time": "10:00", "need_companion": false, "status": "정상"}},
+    {"id": "h11", "kind": "등록 안 된 병원 (서울)", "text": "서울대병원 12월 10일 오전 10시 혈액종양내과", "expect": {"hospital": "서울대병원", "visit_date": "2026-12-10", "visit_time": "10:00", "status": "확인 필요"}},
+    {"id": "h12", "kind": "일요일 예약 (병원 휴진일)", "text": "원주세브란스기독병원 12월 20일(일) 오전 10시 가정의학과", "expect": {"hospital": "원주세브란스기독병원", "visit_date": "2026-12-20", "visit_time": "10:00", "status": "확인 필요"}}
+  ]
+}

@@ -102,3 +102,40 @@ async def receipt_photo(file: UploadFile = File(...), user_id: str | None = Form
         raise HTTPException(422, str(e))
     return after_visit(text, reservation_id=reservation_id, user_id=user_id, done_time=done_time)
 ```
+
+---
+
+## 추가 (2026-12-02): 남용 방지 ③ — 영수증 불일치 반복
+
+A가 하는 일 (이미 들어 있음): `after_visit()`이 영수증을 확인할 때, 영수증은 또렷한데 병원·날짜가 예약과 안 맞으면
+`users/{uid}.receipt_checks`에 기록해요. 60일 안에 3번이면 `users/{uid}.receipt_flag`를 붙여요
+(`{"status": "이용 제한 검토", "count", "since", "reasons", "at"}`). A가 자동 등록하는 다음 예약은 이 표시가 있으면 "확인 필요"가 돼요.
+
+D에 부탁 (선택): 어르신이 직접 넣는 예약도 같은 규칙을 따르게, 그리고 운영자가 보고 풀 수 있게.
+
+**1) `service.add_reservation_from_text` 안, `check_reasons`를 정한 바로 뒤에 2줄**
+```python
+    flag = (store.get("users", user_id) or {}).get("receipt_flag")
+    if flag:
+        r["check_reasons"].append(f"영수증 불일치 반복({flag.get('count')}회): 운영자 확인 후 확정")
+```
+(그 뒤에 status를 정하는 줄이 있으면 "확인 필요"가 돼요. 병원 이용을 막지는 않고 운영자가 보고 확정해요.)
+
+**2) `main.py`에 운영자용 주소 2개**
+```python
+from ai_reader.abuse import abuse_status, clear_flag  # noqa: E402
+
+
+@app.get("/users/{user_id}/receipt-check", summary="A: 영수증 불일치 기록·이용 제한 검토 표시 보기 (운영자)")
+def receipt_check(user_id: str):
+    return abuse_status(user_id)
+
+
+@app.post("/users/{user_id}/receipt-check/clear", summary="A: 운영자가 사정을 확인하고 표시 풀기")
+def receipt_check_clear(user_id: str, note: str = "", operator_id: str = "operator"):
+    try:
+        return clear_flag(user_id, operator_id, note)
+    except LookupError as e:
+        _not_found(e)
+```
+역할 확인(운영자만)은 D가 쓰는 방식대로 붙여 주세요.

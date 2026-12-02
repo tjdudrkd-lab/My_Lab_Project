@@ -1,0 +1,153 @@
+[
+  {
+    "id": "k01",
+    "text": "원주세브란스기독병원 외래 진료비 영수증 환자: 이*순 진료일: 2026.12.02 수납: 11:48 다음진료: 2026.12.30 (수) 09:20 내분비내과",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "doc_type": "영수증",
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "내분비내과",
+      "visit_date": "2026-12-02",
+      "done_time": "11:48",
+      "next_visit_date": "2026-12-30",
+      "next_visit_time": "09:20",
+      "next_department": "내분비내과",
+      "next_purpose": "외래 진료",
+      "source": "rule",
+      "source_text": "원주세브란스기독병원 외래 진료비 영수증 환자: 이*순 진료일: 2026.12.02 수납: 11:48 다음진료: 2026.12.30 (수) 09:20 내분비내과"
+    }
+  },
+  {
+    "id": "k02",
+    "text": "원주세브란스기독병원\n처방전\n교부번호 2026-1202-0331\n교부일 2026년 12월 2일\n다음 내원일 : 2027년 1월 6일 오후 2시",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "doc_type": "처방전",
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": null,
+      "visit_date": "2026-12-02",
+      "done_time": null,
+      "next_visit_date": "2027-01-06",
+      "next_visit_time": "14:00",
+      "next_department": null,
+      "next_purpose": "외래 진료",
+      "source": "rule",
+      "source_text": "원주세브란스기독병원\n처방전\n교부번호 2026-1202-0331\n교부일 2026년 12월 2일\n다음 내원일 : 2027년 1월 6일 오후 2시"
+    }
+  },
+  {
+    "id": "k03",
+    "text": "진료비 계산서 영수증 / 원주 세브란스 / 진료기간 2026-12-02 / 수납일시 2026-12-02 15:07:33 / 차기 예약 없음",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "doc_type": "영수증",
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": null,
+      "visit_date": "2026-12-02",
+      "done_time": "15:07",
+      "next_visit_date": null,
+      "next_visit_time": null,
+      "next_department": null,
+      "next_purpose": null,
+      "source": "rule",
+      "source_text": "진료비 계산서 영수증 / 원주 세브란스 / 진료기간 2026-12-02 / 수납일시 2026-12-02 15:07:33 / 차기 예약 없음"
+    }
+  },
+  {
+    "id": "k04",
+    "text": "원주세브란스기독병원 예약증 다음 진료일 12월 23일 수요일 오전 열시 반 소화기내과 검사결과 상담",
+    "result": {
+      "status": "확인 필요",
+      "confidence": 0.65,
+      "issues": [
+        "진료일을 찾지 못함",
+        "신뢰도 낮음 (0.65)"
+      ],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "doc_type": "예약 안내",
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": "소화기내과",
+      "visit_date": null,
+      "done_time": null,
+      "next_visit_date": "2026-12-23",
+      "next_visit_time": "10:30",
+      "next_department": "소화기내과",
+      "next_purpose": "외래 진료",
+      "source": "rule",
+      "source_text": "원주세브란스기독병원 예약증 다음 진료일 12월 23일 수요일 오전 열시 반 소화기내과 검사결과 상담"
+    }
+  },
+  {
+    "id": "k05",
+    "text": "원주세브란스기독병원 영수증 진료일 2026-12-02 수납 10:15 재진 2026-12-09 14시",
+    "result": {
+      "status": "정상",
+      "confidence": 0.85,
+      "issues": [],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)"
+      ],
+      "doc_type": "영수증",
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": null,
+      "visit_date": "2026-12-02",
+      "done_time": "10:15",
+      "next_visit_date": "2026-12-09",
+      "next_visit_time": "14:00",
+      "next_department": null,
+      "next_purpose": "외래 진료",
+      "source": "rule",
+      "source_text": "원주세브란스기독병원 영수증 진료일 2026-12-02 수납 10:15 재진 2026-12-09 14시"
+    }
+  },
+  {
+    "id": "k06",
+    "text": "아빠 원주기독병원 다녀옴 영수증 잃어버림 담에 12월 21일 오후 두시 오라고 함",
+    "result": {
+      "status": "확인 필요",
+      "confidence": 0.6,
+      "issues": [
+        "진료일을 찾지 못함",
+        "신뢰도 낮음 (0.60)"
+      ],
+      "notes": [
+        "규칙 기반 판독 (LLM 미사용)",
+        "'12월 21일'을 다음 예약일로 추정"
+      ],
+      "doc_type": "영수증",
+      "hospital": "원주세브란스기독병원",
+      "hospital_registered": true,
+      "department": null,
+      "visit_date": null,
+      "done_time": null,
+      "next_visit_date": "2026-12-21",
+      "next_visit_time": "14:00",
+      "next_department": null,
+      "next_purpose": "외래 진료",
+      "source": "rule",
+      "source_text": "아빠 원주기독병원 다녀옴 영수증 잃어버림 담에 12월 21일 오후 두시 오라고 함"
+    }
+  }
+]

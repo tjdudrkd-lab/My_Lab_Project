@@ -20,42 +20,68 @@ from pathlib import Path
 from string import Template
 
 from . import config
-from .guide import _easy_prep, _facts
+from .guide import _easy_prep, _facts, korean_time
 
 TEMPLATE = Path(__file__).parent / "templates" / "ticket.html"
 
 
+def _car_label(vehicle: str | None) -> str:
+    """V1 → 1호차 (앱·D와 같은 표기)"""
+    if not vehicle:
+        return "셔틀"
+    v = str(vehicle)
+    return f"{v[1:]}호차" if v[:1] in ("V", "v") and v[1:].isdigit() else v
+
+
+def _clock(hhmm: str | None) -> tuple[str, str]:
+    """'08:40' → ('아침', '8:40')  (앱처럼 큰 숫자 + 어르신용 때 표시)"""
+    if not hhmm:
+        return "", "--:--"
+    h, m = map(int, hhmm.split(":"))
+    part = (korean_time(hhmm) or "").split(" ")[0]
+    return part, f"{h if h <= 12 else h - 12}:{m:02d}"
+
+
+def _short_hospital(name: str | None) -> str:
+    return (name or "").replace("기독병원", "") or "병원"
+
+
 def render_ticket_html(reservation: dict, plan: dict, today: date | None = None) -> str:
+    """앱 탑승권 화면(ticket_screen.dart)과 같은 구성·색(남색·노랑)의 A5 탑승권"""
     f = _facts(reservation, plan, today or date.today())
     e = lambda s: html.escape(str(s)) if s else ""  # noqa: E731
 
-    must = [_easy_prep(p, prefix=False) for p in f["prep"]]  # 인쇄물은 언제 볼지 몰라 "전날" 그대로
-    must_box = ""
-    if must:
-        items = "".join(f"<li>{e(m)}</li>" for m in must)
-        must_box = f'<div class="must"><h2>꼭 지켜 주세요</h2><ul>{items}</ul></div>'
+    # 잊지 마세요: 준비사항(쉬운 말) + 동행. 인쇄물은 언제 볼지 몰라 "전날"은 그대로
+    items = [e(_easy_prep(p, prefix=False)).replace("아무것도 드시지 마세요", "<strong>아무것도 드시지 마세요</strong>")
+             for p in f["prep"]]
+    if f["need_companion"]:
+        items.append("<strong>보호자</strong>와 함께 오세요")
+    if not (plan.get("return_at") or ""):  # 귀가는 호출형: 진료 끝 알림을 받아야 귀가 차가 정해짐 (B)
+        items.append("진료가 끝나면 앱에서 <strong>진료 끝났어요</strong>를 눌러 주세요")
+    remember = ""
+    if items:
+        lis = "".join(f"<li>{x}</li>" for x in items)
+        remember = f'<div class="remember"><div class="mark">!</div><ul>{lis}</ul></div>'
 
-    driver = ""
-    if f["driver"]:
-        driver = f"기사 {e(f['driver'])}" + (f" · 차량 {e(f['vehicle'])}" if f["vehicle"] else "") + \
-                 (f" · {e(f['driver_phone'])}" if f["driver_phone"] else "")
-        driver = f"<div>{driver}</div>"
-
+    part, clock = _clock(f["pickup_hm"])
+    ret = (plan.get("return_at") or "")[11:16]
+    hosp = e(_short_hospital(f["hospital"])) + (f"<br><small>{e(f['department'])}</small>" if f["department"] else "")
+    driver = f"기사 {e(f['driver'])}" + (f" {e(f['driver_phone'])}" if f["driver_phone"] else "") + " · " \
+        if f["driver"] else ""
     values = {
+        "brand": e(config.SERVICE_NAME),
+        "car": e(_car_label(f["vehicle"])),
         "name": e(f["name"]),
-        "ticket_no": e(plan.get("ticket_no") or ""),
-        "date": e(f["date"]),
-        "pickup": e(f["pickup"]),
+        "date": e((f["date"] or "").replace("(", " (")),
+        "part": e(part),
+        "clock": e(clock),
         "place": e(f["place"]),
-        "hospital": e(f["hospital"]),
-        "department": e(f["department"]),
-        "visit": e(f["visit"]),
-        "purpose": e(f["purpose"]),
-        "return_row": f'<div class="row"><b>귀가</b>{e(f["return"])}쯤 집 도착</div>' if f["return"] else "",
-        "companion_row": '<div class="row"><span class="badge">보호자와 함께 가세요</span></div>'
-        if f["need_companion"] else "",
-        "must_box": must_box,
+        "visit": e(f["visit_hm"] or "-"),
+        "hospital_short": hosp,
+        "return_text": f"{e(ret)}쯤" if ret else "진료 끝나면<br>불러요",  # 아래 칸은 앱처럼 24시간 (오후 혼동 방지)
+        "remember_box": remember,
         "driver_line": driver,
+        "ticket_no": f"탑승권 {e(plan.get('ticket_no'))}" if plan.get("ticket_no") else "",
         "center_phone": e(config.CENTER_PHONE),
         "center_name": e(config.CENTER_NAME),
     }
