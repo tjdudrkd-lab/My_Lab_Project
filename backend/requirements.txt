@@ -5,3 +5,5 @@ python-multipart
 firebase-admin
 # optional: voice guide files for elders (A make_voice)
 edge-tts
+# photo reading without API key: image cleanup for free OCR (tesseract is installed by Dockerfile)
+opencv-python-headless
