@@ -1,0 +1,784 @@
+{
+ "total": {
+  "clean": [
+   249,
+   254
+  ],
+  "phone": [
+   236,
+   254
+  ],
+  "base": [
+   253,
+   254
+  ]
+ },
+ "silent": {
+  "clean": 0,
+  "phone": 0
+ },
+ "flagged": {
+  "clean": 2,
+  "phone": 5
+ },
+ "rows": [
+  {
+   "set": "sentences.json",
+   "id": "t01",
+   "kind": "기본 예시",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t02",
+   "kind": "병원 문자 (슬래시 날짜, 오후 HH:MM)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {
+    "visit_time": null,
+    "status": "확인 필요"
+   }
+  },
+  {
+   "set": "sentences.json",
+   "id": "t03",
+   "kind": "병원 문자 (연도 포함, 산동검사)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t04",
+   "kind": "병원 별칭(원주기독병원), 공복 검사",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {
+    "hospital": "린주기독병원",
+    "status": "확인 필요"
+   }
+  },
+  {
+   "set": "sentences.json",
+   "id": "t05",
+   "kind": "검사 전 시간 금식 (시각 함정)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t06",
+   "kind": "상대 날짜 (내일)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t07",
+   "kind": "상대 날짜 (모레), 9시 반",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t08",
+   "kind": "다음 주 요일, 오전/오후 없음",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t09",
+   "kind": "등록 안 된 병원",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t10",
+   "kind": "병원 이름이 애매함 (서울·원주 구분 안 됨)",
+   "fields": [
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t11",
+   "kind": "없는 날짜",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t12",
+   "kind": "시각 없음",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {
+    "visit_date": null
+   }
+  },
+  {
+   "set": "sentences.json",
+   "id": "t13",
+   "kind": "대장내시경, 장정결제",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t14",
+   "kind": "요일이 날짜와 안 맞음",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t15",
+   "kind": "지난 날짜",
+   "fields": [
+    "hospital",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t16",
+   "kind": "항암치료, 동반 권장",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {
+    "visit_time": null,
+    "status": "확인 필요"
+   }
+  },
+  {
+   "set": "sentences.json",
+   "id": "t17",
+   "kind": "외래 시간 밖",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t18",
+   "kind": "보호자 메모, 한글 숫자 시각",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t19",
+   "kind": "예약 변경 문자",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t20",
+   "kind": "수술 당일 입원",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "sentences.json",
+   "id": "t21",
+   "kind": "등록 안 된 병원 (강원 다른 지역)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_sentences.json",
+   "id": "h01",
+   "kind": "병원 문자 (슬래시 날짜, 24시간)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_sentences.json",
+   "id": "h02",
+   "kind": "보호자 메모, 줄임말 병원 이름, 한글 시각",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {
+    "visit_time": null,
+    "need_companion": false,
+    "status": "확인 필요"
+   },
+   "phone": {
+    "visit_time": null,
+    "need_companion": false,
+    "status": "확인 필요"
+   }
+  },
+  {
+   "set": "holdout_sentences.json",
+   "id": "h03",
+   "kind": "예약 안내 (/ 구분, 금식 시간)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_sentences.json",
+   "id": "h04",
+   "kind": "요일 글자, 한글 시각",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_sentences.json",
+   "id": "h05",
+   "kind": "[Web발신] 문자, 조영제 MRI",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {
+    "status": "확인 필요"
+   },
+   "phone": {
+    "status": "확인 필요"
+   }
+  },
+  {
+   "set": "holdout_sentences.json",
+   "id": "h06",
+   "kind": "맞춤법 틀림 (모래)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_sentences.json",
+   "id": "h07",
+   "kind": "병원 이름 애매 (세브란스만)",
+   "fields": [
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_sentences.json",
+   "id": "h08",
+   "kind": "시각 미정",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_sentences.json",
+   "id": "h09",
+   "kind": "내일, 몇 시 몇 분",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {
+    "visit_time": "13:00",
+    "status": "확인 필요"
+   }
+  },
+  {
+   "set": "holdout_sentences.json",
+   "id": "h10",
+   "kind": "반복 예약 (매주)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "need_companion",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_sentences.json",
+   "id": "h11",
+   "kind": "등록 안 된 병원 (서울)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_sentences.json",
+   "id": "h12",
+   "kind": "일요일 예약 (병원 휴진일)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "receipts.json",
+   "id": "c01",
+   "kind": "진료비 영수증 + 다음 예약",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "done_time",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "receipts.json",
+   "id": "c02",
+   "kind": "처방전 (다음 예약 없음)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "done_time",
+    "next_visit_date",
+    "status"
+   ],
+   "clean": {
+    "status": "확인 필요"
+   },
+   "phone": {
+    "status": "확인 필요"
+   }
+  },
+  {
+   "set": "receipts.json",
+   "id": "c03",
+   "kind": "예약 안내지 (연도 없음)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "receipts.json",
+   "id": "c04",
+   "kind": "재진 예약 + 검사",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "done_time",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {
+    "next_visit_time": null,
+    "status": "확인 필요"
+   }
+  },
+  {
+   "set": "receipts.json",
+   "id": "c05",
+   "kind": "다음 예약 시각 없음",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "receipts.json",
+   "id": "c06",
+   "kind": "등록 안 된 병원",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "receipts.json",
+   "id": "c07",
+   "kind": "다음 예약일이 진료일보다 빠름 (잘못 적힘)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "next_visit_date",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "receipts.json",
+   "id": "c08",
+   "kind": "요일 불일치",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "receipts.json",
+   "id": "c09",
+   "kind": "표시 없는 날짜 두 개 (추정)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "receipts.json",
+   "id": "c10",
+   "kind": "보호자가 받아 적은 메모",
+   "fields": [
+    "hospital",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "receipts.json",
+   "id": "c11",
+   "kind": "한 줄로 붙여 쓴 영수증 (앱 입력)",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "done_time",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "receipts.json",
+   "id": "c12",
+   "kind": "한 줄, / 로 구분",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "done_time",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "receipts.json",
+   "id": "c13",
+   "kind": "한 줄, 예약 안내지",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {
+    "next_visit_date": null,
+    "next_visit_time": null
+   }
+  },
+  {
+   "set": "holdout_receipts.json",
+   "id": "k01",
+   "kind": "한 줄 영수증, 줄임 항목 이름",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "done_time",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_receipts.json",
+   "id": "k02",
+   "kind": "처방전, 교부번호에 날짜 같은 숫자",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "done_time",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_receipts.json",
+   "id": "k03",
+   "kind": "초까지 적힌 수납 시각, 다음 예약 없음",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "done_time",
+    "next_visit_date",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_receipts.json",
+   "id": "k04",
+   "kind": "예약증 (진료일 없음)",
+   "fields": [
+    "hospital",
+    "next_visit_date",
+    "next_visit_time"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_receipts.json",
+   "id": "k05",
+   "kind": "14시 표기",
+   "fields": [
+    "hospital",
+    "visit_date",
+    "done_time",
+    "next_visit_date",
+    "next_visit_time",
+    "status"
+   ],
+   "clean": {},
+   "phone": {}
+  },
+  {
+   "set": "holdout_receipts.json",
+   "id": "k06",
+   "kind": "영수증 없이 보호자 메모",
+   "fields": [
+    "hospital",
+    "next_visit_date",
+    "next_visit_time"
+   ],
+   "clean": {},
+   "phone": {}
+  }
+ ]
+}

@@ -439,7 +439,9 @@ def receipt_text(body: ReceiptTextIn, user=Depends(current_user)):
 # (A 재서가 작성한 코드 그대로: ai_reader/docs/for_D_server.md '사진 판독 주소')
 # 키가 없으면 422 + "사진 판독이 아직 켜져 있지 않아요. \"글자로 입력\"을 써 주세요." → 앱은 그대로 보여 주면 됨
 from fastapi import File, Form, UploadFile  # noqa: E402
-from ai_reader import PhotoReadingUnavailable, image_to_text  # noqa: E402
+from ai_reader import PhotoReadingUnavailable, read_photo  # noqa: E402
+# 키가 없으면 무료 OCR(Tesseract)로 읽음. OCR 이 자신 없게 읽은 숫자가 있으면 '확인 필요' (D, 12/2)
+UNSURE_NOTE = "사진 글자가 흐린 곳이 있어요 ({}): 날짜·시각을 한 번 더 확인해 주세요"
 
 
 @app.post("/reservations/photo", summary="① 예약 문자·안내지 사진 → 글자 → 판독 → 저장")
@@ -447,10 +449,12 @@ async def add_by_photo(file: UploadFile = File(...), user_id: str | None = Form(
                        pickup_stop: str | None = Form(None), user=Depends(current_user)):
     uid = _guard(access.user_id_for_write, user, user_id)
     try:
-        text = image_to_text(await file.read())
+        photo = read_photo(await file.read())
     except PhotoReadingUnavailable as e:
         raise HTTPException(422, str(e))
-    return labels.readable(service.add_reservation_from_text(text, uid, _pickup_for(uid, pickup_stop)))
+    extra = [UNSURE_NOTE.format(", ".join(photo["unsure"][:3]))] if photo["unsure"] else []
+    r = service.add_reservation_from_text(photo["text"], uid, _pickup_for(uid, pickup_stop), extra_reasons=extra)
+    return labels.readable({**r, "read_by": photo["engine"]})
 
 
 @app.post("/receipts/photo", summary="A: 영수증 사진 → 진료 확인 → 귀가 확정 → 다음 예약 자동 등록")
@@ -459,7 +463,19 @@ async def receipt_photo(file: UploadFile = File(...), user_id: str | None = Form
                         user=Depends(current_user)):
     uid = _receipt_owner(user, reservation_id, user_id)
     try:
-        text = image_to_text(await file.read())
+        photo = read_photo(await file.read())
     except PhotoReadingUnavailable as e:
         raise HTTPException(422, str(e))
-    return after_visit(text, reservation_id=reservation_id, user_id=uid, done_time=done_time)
+    rep = after_visit(photo["text"], reservation_id=reservation_id, user_id=uid, done_time=done_time)
+    rep["read_by"] = photo["engine"]
+    if photo["unsure"]:  # 흐린 사진: 자동 등록된 다음 예약도 운영자가 보고 확정
+        note = UNSURE_NOTE.format(", ".join(photo["unsure"][:3]))
+        rep.setdefault("issues", []).append(note)
+        rep["status"] = "확인 필요"
+        nxt = rep.get("next_reservation")
+        if nxt and nxt.get("status") == "확정":
+            reasons = (nxt.get("check_reasons") or []) + [note]
+            service.get_store().update("reservations", nxt["reservation_id"],
+                                       {"status": "확인 필요", "check_reasons": reasons})
+            rep["next_reservation"] = {**nxt, "status": "확인 필요", "check_reasons": reasons}
+    return rep

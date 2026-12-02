@@ -75,8 +75,8 @@ def _backend_checks(r, store):
     return reasons
 
 
-def add_reservation_from_text(text, user_id, pickup_stop, today=None, use_llm=True):
-    """글자 입력 -> A 판독 -> 모양 맞추기 -> 검증 -> 저장."""
+def add_reservation_from_text(text, user_id, pickup_stop, today=None, use_llm=True, extra_reasons=()):
+    """글자 입력 -> A 판독 -> 모양 맞추기 -> 검증 -> 저장. extra_reasons: 사진이 흐림 등 밖에서 본 확인할 점."""
     store = get_store()
     a = read_text(text, today=today, use_llm=use_llm)
     r = to_reservation(a, user_id, pickup_stop)
@@ -85,6 +85,7 @@ def add_reservation_from_text(text, user_id, pickup_stop, today=None, use_llm=Tr
     flag = (store.get("users", user_id) or {}).get("receipt_flag")
     if flag:
         r["check_reasons"].append(f"영수증 불일치 반복({flag.get('count')}회): 운영자 확인 후 확정")
+    r["check_reasons"] += list(extra_reasons)
     r["status"] = "확인 필요" if (a.get("status") != "정상" or r["check_reasons"]) else "확정"
     r["created_at"] = now_iso()
     store.put("reservations", r["reservation_id"], r)

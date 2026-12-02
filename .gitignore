@@ -234,3 +234,5 @@ backend/test_d_final_data.json
 backend/test_labels_data.json
 backend/test_reset_data.json
 backend/test_a_connect_data.json
+backend/test_photo_ocr_data.json
+ai_reader/tests/photo_cases/

@@ -216,6 +216,19 @@ py -m uvicorn main:app --reload
 - 보호자 안내문에 "어르신이 차에 타시면 한걸음 앱에서 셔틀 위치를 볼 수 있어요." 한 줄 (A `guide.py`)
 - 앱(C)에서 할 것: 어르신·보호자 탑승권 화면에 [다음 예약 카드] 버튼, 운영자 화면에 표시 목록·풀기
 
+## 사진 판독 (API 없이, 12/2)
+
+`/reservations/photo`, `/receipts/photo` 는 이제 **API 키가 없으면 무료 OCR(Tesseract)** 로 읽어요 (A `ocr.py` → `local_ocr.py`).
+- 키가 있으면 AI(LLM) 판독, 없으면 OCR. 결과에 `read_by: "llm" | "ocr"`
+- OCR 이 **자신 없게 읽은 숫자**(자신감 70점 미만)가 있으면 예약을 **'확인 필요'** 로 → 운영자가 보고 확정
+  (영수증 사진이면 자동 등록된 다음 예약도 '확인 필요')
+- 정확도 (`ai_reader/tests/run_photo_eval.py`, A 시험 서류 52장을 사진으로 만들어 측정):
+  깨끗한 사진 98%, 휴대폰 사진(기울기·그림자·흐림) 93%, **틀린 값으로 바로 확정 0건**
+- 노트북에서 쓰려면: [UB-Mannheim Tesseract 설치 파일](https://github.com/UB-Mannheim/tesseract/wiki) →
+  설치 중 **Additional language data → Korean** 체크 → 기본 위치(`C:\Program Files\Tesseract-OCR`) 그대로.
+  그다음 `py -3.12 -m pip install -r requirements.txt` (opencv 추가됨)
+- 배포 서버: Docker 방식으로 바꿔야 함 → `docs/배포_안내.md` '사진 판독 켜기'
+
 ### 시험 한 번에 (backend 폴더에서)
 ```
 py -3.12 test_auth.py
@@ -226,6 +239,7 @@ py -3.12 test_notify.py
 py -3.12 test_access.py
 py -3.12 test_d_final.py
 py -3.12 test_a_connect.py
+py -3.12 test_photo_ocr.py
 py -3.12 test_reset.py
 ```
 모두 `모두 통과 ✅` 이면 성공. 배포는 `../docs/배포_안내.md`.
