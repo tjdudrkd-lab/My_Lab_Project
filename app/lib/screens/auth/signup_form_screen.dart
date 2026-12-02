@@ -139,7 +139,7 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.addRole ? '${roleKo[_role]} 이용 추가 신청' : '${roleKo[_role]} 가입';
+    final title = widget.addRole ? (addRoleLabel[_role] ?? '${roleKo[_role]} 이용 신청') : '${roleKo[_role]} 가입';
     final docNotice = {
       'elder': '신분증(또는 주민등록등본)은 읍면사무소·복지관에서 담당자가 직접 확인해요. 사진으로 올리지 않아도 돼요.',
       'guardian': '가족관계증명서(요양보호사는 재직 확인서)는 복지관에서 담당자가 직접 확인해요.',
@@ -164,7 +164,7 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
             onChanged: (_) => setState(() {}),
           ),
           if (_role == 'guardian' && (ageFrom(_birth.text) ?? 0) >= 65)
-            const NoticeBox('만 65세 이상이시네요. 셔틀을 직접 타시려면 가입한 뒤 [어르신 이용 추가 신청]도 할 수 있어요.'),
+            const NoticeBox('만 65세 이상이시네요. 셔틀을 직접 타시려면 가입한 뒤 [나도 셔틀 타기]도 할 수 있어요.'),
           LabeledField(
             label: '휴대폰 번호 (로그인 아이디)',
             controller: _phone,
@@ -230,7 +230,7 @@ class _SignupFormScreenState extends State<SignupFormScreen> {
           _check('(필수) 운행 중 차량 위치 수집에 동의해요', _agreeLocation, (v) => _agreeLocation = v),
         ],
         const SizedBox(height: 16),
-        WideButton(label: widget.addRole ? '추가 신청하기' : '가입 신청하기', busy: _busy, onPressed: _submit),
+        WideButton(label: widget.addRole ? '신청하기' : '가입 신청하기', busy: _busy, onPressed: _submit),
       ],
     );
   }

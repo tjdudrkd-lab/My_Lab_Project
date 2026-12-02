@@ -56,7 +56,8 @@ class BigButton extends StatelessWidget {
       child: Icon(icon, color: _dark ? Colors.white : AppColors.navy, size: large ? 30 : 26),
     );
 
-    final end = _dark
+    // 크게(large)는 색과 상관없이 동그란 화살표 (어르신·보호자 큰 카드가 같은 모양)
+    final end = (_dark || large)
         ? Container(
             width: large ? 56 : 44,
             height: large ? 56 : 44,
@@ -127,6 +128,10 @@ class BigButton extends StatelessWidget {
             if (_dark) ...[
               Positioned(right: -36, top: -36, child: _circle(large ? 170 : 110, AppColors.navySoft)),
               if (large) Positioned(right: 70, top: 78, child: _circle(56, AppColors.navySoft.withAlpha(200))),
+            ] else if (large && !_white) ...[
+              // 노랑 큰 카드: 흰 반투명 장식 원
+              Positioned(right: -36, top: -36, child: _circle(170, Colors.white.withAlpha(90))),
+              Positioned(right: 70, top: 78, child: _circle(56, Colors.white.withAlpha(70))),
             ],
             body,
           ],

@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'data/api.dart';
 import 'data/session.dart';
+import 'data/text_size.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/start_screen.dart';
 
 /// 어느 화면에서든 로그인 화면으로 보낼 때 씀 (로그인 만료)
 final navigatorKey = GlobalKey<NavigatorState>();
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await TextSize.load(); // 설정에서 고른 글자 크기
   // 쓰는 중에 서버가 "로그인 만료(401)"라고 하면: 저장된 로그인 지우고 로그인 화면으로
   Api.onLoginExpired = () async {
     if (!Session.loggedIn) return;
@@ -29,6 +32,17 @@ class HangeoleumApp extends StatelessWidget {
     return MaterialApp(
       navigatorKey: navigatorKey,
       title: '한걸음',
+      // 글자 크기: 휴대폰 설정 × 앱 설정(톱니바퀴). 바꾸면 모든 화면이 바로 다시 그려짐
+      builder: (context, child) => ValueListenableBuilder<int>(
+        valueListenable: TextSize.level,
+        builder: (context, _, __) {
+          final mq = MediaQuery.of(context);
+          return MediaQuery(
+            data: mq.copyWith(textScaler: TextSize.combine(mq.textScaler)),
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
+      ),
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

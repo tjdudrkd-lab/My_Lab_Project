@@ -7,6 +7,8 @@ import '../data/stops.dart';
 import '../models/plan.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/logout_button.dart';
+import '../widgets/settings_button.dart';
 import '../widgets/open_link.dart';
 
 /// 기사: 오늘 운행표. 내 차의 운행(가는 편·귀가 편)을 시간 순서대로.
@@ -168,7 +170,16 @@ class _DriverScreenState extends State<DriverScreen> {
         } else {
           body = _schedule(snap.data!);
         }
-        return AppPage(top: const AppTopBar(title: '오늘 운행표'), children: body);
+        return AppPage(
+            top: const AppTopBar(
+              title: '오늘 운행표',
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                SettingsButton(),
+                SizedBox(width: 8),
+                LogoutButton(compact: true),
+              ]),
+            ),
+            children: body);
       },
     );
   }

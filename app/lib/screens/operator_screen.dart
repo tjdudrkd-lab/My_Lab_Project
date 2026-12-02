@@ -7,6 +7,8 @@ import '../models/plan.dart';
 import '../models/reservation.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/logout_button.dart';
+import '../widgets/settings_button.dart';
 import '../widgets/stat_box.dart';
 import 'auth/operator_review_screen.dart';
 import 'operator_event_screen.dart';
@@ -32,7 +34,8 @@ class _OperatorScreenState extends State<OperatorScreen> {
   bool _working = false; // 버튼 연속 누름 방지
   final Set<String> _selected = {}; // 골라서 승인할 운행 id
   String? _error;
-  int _tab = 0; // 0: 운행 계획, 1: 확인 필요
+  int _tab = 0; // 0: 운행 계획, 1: 확인 필요, 2: 이용 제한 검토
+  List<Map<String, dynamic>> _flags = const []; // '이용 제한 검토' 표시된 어르신 (남용 방지 ③)
 
   @override
   void initState() {
@@ -65,10 +68,17 @@ class _OperatorScreenState extends State<OperatorScreen> {
     try {
       final plan = await _repo.getPlan(_date);
       final checks = await _repo.getCheckReservations();
+      List<Map<String, dynamic>> flags = const [];
+      try {
+        flags = await _repo.getReceiptFlags();
+      } catch (_) {
+        // 이용 제한 목록을 못 받아도 운행 계획·확인 필요는 보여 줌
+      }
       if (!mounted) return;
       setState(() {
         _plan = plan;
         _checks = checks;
+        _flags = flags;
         _loaded = true;
         _error = null;
       });
@@ -256,7 +266,11 @@ class _OperatorScreenState extends State<OperatorScreen> {
     } else if (_error != null) {
       body = [CenterMessage(text: _error)];
     } else {
-      body = _tab == 0 ? _planTab(plan) : _checksTab(checks ?? const []);
+      body = switch (_tab) {
+        0 => _planTab(plan),
+        1 => _checksTab(checks ?? const []),
+        _ => _flagsTab(_flags),
+      };
     }
 
     Widget? bottom;
@@ -309,8 +323,11 @@ class _OperatorScreenState extends State<OperatorScreen> {
     return AppPage(
       top: AppTopBar(
         title: '운영자',
-        trailing: _repo.isServer
-            ? TextButton.icon(
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_repo.isServer)
+              TextButton.icon(
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const OperatorReviewScreen()),
@@ -319,22 +336,33 @@ class _OperatorScreenState extends State<OperatorScreen> {
                 label: const Text('가입 심사',
                     style: TextStyle(
                         fontWeight: FontWeight.w800, color: AppColors.navy)),
-              )
-            : null,
+              ),
+            const SizedBox(width: 4),
+            const SettingsButton(),
+            const SizedBox(width: 8),
+            const LogoutButton(compact: true),
+          ],
+        ),
       ),
       children: [
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             ChoiceChipButton(
               label: '운행 계획',
               selected: _tab == 0,
               onTap: () => setState(() => _tab = 0),
             ),
-            const SizedBox(width: 8),
             ChoiceChipButton(
               label: checkCount > 0 ? '확인 필요 $checkCount' : '확인 필요',
               selected: _tab == 1,
               onTap: () => setState(() => _tab = 1),
+            ),
+            ChoiceChipButton(
+              label: _flags.isNotEmpty ? '이용 제한 검토 ${_flags.length}' : '이용 제한 검토',
+              selected: _tab == 2,
+              onTap: () => setState(() => _tab = 2),
             ),
           ],
         ),
@@ -560,6 +588,74 @@ class _OperatorScreenState extends State<OperatorScreen> {
     ];
   }
 
+  /// 이용 제한 검토 풀기: 사정을 한 줄 적고 풀기 (서버가 푼 운영자·메모를 기록함)
+  Future<void> _clearFlag(Map<String, dynamic> f) async {
+    final name = (f['name'] ?? '이 어르신').toString();
+    final ctrl = TextEditingController();
+    final note = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('$name 님 이용 제한 검토 풀기'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('어떤 사정인지 확인했는지 적어 주세요. 기록으로 남아요.'),
+              const SizedBox(height: 10),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  hintText: '예) 보호자와 통화, 다른 병원 영수증을 잘못 올림',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('풀기')),
+        ],
+      ),
+    );
+    if (note == null || !mounted) return;
+    if (note.trim().isEmpty) {
+      showNote(context, '확인한 사정을 한 줄 적어 주세요.');
+      return;
+    }
+    await _run(() => _repo.clearReceiptFlag(f['user_id'].toString(), note),
+        done: '$name 님 표시를 풀었어요.', local: () => _flags = [..._flags]..remove(f));
+  }
+
+  /// 남용 방지 ③: 영수증의 병원·날짜가 예약과 반복해서 안 맞은 어르신 (A abuse.py)
+  List<Widget> _flagsTab(List<Map<String, dynamic>> flags) {
+    const about = Text(
+      '영수증은 또렷한데 병원·날짜가 예약과 여러 번 안 맞은 어르신이에요. '
+      '셔틀 이용을 자동으로 막지는 않고, 이분이 직접 넣은 예약은 "확인 필요"로 와요. '
+      '보호자와 통화하는 등 사정을 확인한 뒤 풀어 주세요.',
+      style: TextStyle(fontSize: 14, height: 1.5, color: AppColors.sub),
+    );
+    if (!_repo.isServer) {
+      return const [about, SizedBox(height: 12), CenterMessage(text: '로그인하면 서버의 목록을 볼 수 있어요')];
+    }
+    if (flags.isEmpty) {
+      return const [about, SizedBox(height: 12), CenterMessage(text: '검토할 어르신이 없어요')];
+    }
+    return [
+      about,
+      const SizedBox(height: 12),
+      for (final f in flags) ...[
+        _FlagCard(flag: f, busy: _working, onClear: () => _clearFlag(f)),
+        const SizedBox(height: 12),
+      ],
+    ];
+  }
+
   List<Widget> _checksTab(List<Reservation> checks) {
     if (checks.isEmpty) {
       return const [CenterMessage(text: '확인할 예약이 없어요')];
@@ -581,6 +677,95 @@ class _OperatorScreenState extends State<OperatorScreen> {
         const SizedBox(height: 12),
       ],
     ];
+  }
+}
+
+/// 이용 제한 검토 카드: 이름 · 몇 번 안 맞았는지 · 안 맞은 기록 · [풀기]
+class _FlagCard extends StatelessWidget {
+  final Map<String, dynamic> flag;
+  final bool busy;
+  final VoidCallback onClear;
+
+  const _FlagCard({required this.flag, required this.busy, required this.onClear});
+
+  static String _md(String? iso) {
+    if (iso == null || iso.length < 10) return iso ?? '';
+    final d = DateTime.tryParse(iso.substring(0, 10));
+    return d == null ? iso : '${d.month}/${d.day}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final info = Map<String, dynamic>.from((flag['flag'] as Map?) ?? const {});
+    final recent = [
+      for (final r in (flag['recent'] as List? ?? const [])) Map<String, dynamic>.from(r as Map),
+    ];
+    final count = flag['count'] ?? info['count'] ?? recent.length;
+    final days = flag['window_days'] ?? 60;
+    final limit = flag['limit'] ?? 3;
+    final since = _md(info['since']?.toString());
+    final lines = recent.isNotEmpty
+        ? [
+            for (final r in recent.reversed.take(5))
+              [
+                _md(r['at']?.toString()),
+                if ((r['receipt_hospital'] ?? '').toString().isNotEmpty) '영수증 ${r['receipt_hospital']}',
+                if ((r['receipt_date'] ?? '').toString().isNotEmpty) '${_md(r['receipt_date']?.toString())} 진료',
+                if ((r['reason'] ?? '').toString().isNotEmpty) '${r['reason']}',
+              ].join(' · '),
+          ]
+        : [for (final r in (info['reasons'] as List? ?? const [])) r.toString()];
+    return SoftCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('${flag['name'] ?? '(이름 없음)'}',
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.ink)),
+              ),
+              const Tag(text: '이용 제한 검토', background: AppColors.redTint, foreground: AppColors.red),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '최근 $days일 동안 영수증이 예약과 $count번 안 맞았어요 (기준 $limit번)'
+            '${since.isEmpty ? '' : ' · $since부터'}',
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.sub),
+          ),
+          if (lines.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(14)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final l in lines)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text('• $l', style: const TextStyle(fontSize: 13, height: 1.45, color: AppColors.ink)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          PillButton(
+            label: '사정 확인하고 풀기',
+            icon: Icons.lock_open,
+            background: Colors.white,
+            foreground: AppColors.navy,
+            borderColor: AppColors.line,
+            height: 52,
+            fontSize: 16,
+            onPressed: busy ? null : onClear,
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -293,6 +293,37 @@ class ReservationRepository {
     return (ticketUrl: full(res['ticket_url']), voiceUrl: full(res['voice_url']));
   }
 
+  /// 다음 예약 요청 카드 (병원 접수창구에 보여 주는 카드, A card.py)
+  /// 서버 POST /reservations/{예약}/next-visit-card → 24시간 열리는 주소 (PDF, 없으면 HTML)
+  Future<String> nextVisitCard(Trip trip) async {
+    final id = trip.reservation.id;
+    if (!isServer || id.isEmpty) {
+      throw const UserMessage('다음 예약 카드는 로그인해서 서버에 연결하면 볼 수 있어요.');
+    }
+    final res = Map<String, dynamic>.from(
+        await Api.post('/reservations/${Uri.encodeComponent(id)}/next-visit-card') as Map);
+    final path = res['card_url'];
+    if (path is! String || path.isEmpty) {
+      throw const UserMessage('다음 예약 카드를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    }
+    return '${Api.baseUrl}$path';
+  }
+
+  // ── 운영자: 남용 방지 ③ (A abuse.py) ────────────────────
+
+  /// '이용 제한 검토' 표시된 어르신 목록 (서버 GET /receipt-flags)
+  /// 영수증의 병원·날짜가 예약과 60일 안에 3번 안 맞으면 표시됨. 앱 이용을 자동으로 막지는 않음
+  Future<List<Map<String, dynamic>>> getReceiptFlags() async {
+    if (!isServer) return const [];
+    final res = await Api.get('/receipt-flags') as List;
+    return [for (final r in res) Map<String, dynamic>.from(r as Map)];
+  }
+
+  /// 운영자가 사정을 확인하고 표시 풀기 (서버 POST /users/{uid}/receipt-check/clear)
+  Future<void> clearReceiptFlag(String userId, String note) async {
+    await Api.post('/users/${Uri.encodeComponent(userId)}/receipt-check/clear', {'note': note.trim()});
+  }
+
   // ── 기사·운영자 ──────────────────────────────────────
 
   /// 화면에 처음 띄울 운행 날짜: 다가오는 예약 날짜 (없으면 가장 최근)
