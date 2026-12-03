@@ -301,7 +301,7 @@ class _Ticket extends StatelessWidget {
                   child: _Fact(
                     label: '돌아오는 차',
                     value: trip.hasReturn
-                        ? '${formatHm(trip.returnTime)}쯤'
+                        ? '${formatHm(trip.returnTime)} 예정'
                         : '진료 후',
                   ),
                 ),
@@ -378,12 +378,18 @@ class _Fact extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            fontFeatures: [FontFeature.tabularFigures()],
+        // "13:30 예정"이 칸보다 길면 한 줄 그대로 글자만 줄임
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
           ),
         ),
       ],

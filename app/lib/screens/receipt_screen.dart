@@ -6,7 +6,7 @@ import '../utils/format.dart';
 import '../widgets/common.dart';
 
 /// 어르신: 진료 끝 · 영수증 (DESIGN_v2 4-3). 화면은 고르기만 하고 돌려줌
-/// → 'camera' / 'gallery' / 'text'(테스트용 글자 입력). 사진 고르기·보내기는 어르신 화면이 그대로 함
+/// → 'camera' / 'gallery' / 'text'(영수증 글자를 직접 입력). 사진 고르기·보내기는 어르신 화면이 그대로 함
 class ReceiptScreen extends StatelessWidget {
   const ReceiptScreen({super.key});
 
@@ -78,10 +78,15 @@ class ReceiptScreen extends StatelessWidget {
             fontSize: 19,
             onPressed: () => Navigator.pop(context, 'gallery'),
           ),
-          // 테스트용: 눈에 덜 띄게
+          // 사진이 어려우면 영수증 글자를 직접 입력
           TextButton(
             onPressed: () => Navigator.pop(context, 'text'),
-            child: const Text('글자로 입력 (테스트용)', style: TextStyle(fontSize: 13, color: AppColors.sub)),
+            child: const Text('글자로 입력하기',
+                style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                    decoration: TextDecoration.underline)),
           ),
         ],
       ),
