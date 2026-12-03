@@ -6,6 +6,7 @@ import '../../data/session.dart';
 import '../../widgets/big_button.dart';
 import '../../widgets/common.dart';
 import '../../widgets/logo.dart';
+import '../../widgets/logout_button.dart';
 import '../../widgets/notification_bell.dart';
 import '../../widgets/settings_button.dart';
 import '../driver_screen.dart';
@@ -40,7 +41,7 @@ const addRoleSub = {
   'guardian': '배우자·부모님의 병원 일정과 탑승 알림을 받아요',
 };
 
-/// 내 화면 모음: 승인된 역할의 화면 + 역할별 추가 기능 + 역할 추가 신청 + 로그아웃
+/// 내 화면 모음: 승인된 역할의 화면 + 역할별 추가 기능 + 역할 추가 신청. 오른쪽 위: 알림 · 설정 · 로그아웃
 class HubScreen extends StatelessWidget {
   const HubScreen({super.key});
 
@@ -88,6 +89,9 @@ class HubScreen extends StatelessWidget {
           // 내 역할 알림을 한곳에서 (운영자 할 일 포함)
           if (Session.loggedIn) ...[NotificationBell(roles: roles), const SizedBox(width: 8)],
           const SettingsButton(),
+          // 로그아웃: 다른 화면들과 같은 자리 (오른쪽 위 맨 끝)
+          const SizedBox(width: 8),
+          const LogoutButton(compact: true),
         ]),
         const SizedBox(height: 28),
         Text('${Session.name} 님, 안녕하세요',
@@ -196,15 +200,6 @@ class HubScreen extends StatelessWidget {
               onTap: () => _go(context, SignupFormScreen(role: r, addRole: true)),
             ),
         ],
-        const SizedBox(height: 8),
-        Center(
-          child: TextButton.icon(
-            onPressed: () => logoutAndGoLogin(context),
-            icon: const Icon(Icons.logout, color: AppColors.sub, size: 20),
-            label: const Text('로그아웃',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.sub)),
-          ),
-        ),
       ],
     );
   }

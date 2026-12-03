@@ -100,7 +100,7 @@ class _GuardianMapScreenState extends State<GuardianMapScreen> {
         : min != null
             ? '약 $min분'
             : eta.isNotEmpty
-                ? '${formatHm(eta)}쯤'
+                ? '${formatHm(eta)} 예정'
                 : '이동 중';
     final car = (d?['vehicle'] as String?) ?? '';
     return Container(

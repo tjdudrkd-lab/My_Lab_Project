@@ -111,7 +111,7 @@ class _ElderScreenState extends State<ElderScreen> {
               ),
               _SheetItem(
                 icon: Icons.keyboard_outlined,
-                label: '글자로 입력 (테스트용)',
+                label: '글자로 입력',
                 onTap: () => Navigator.pop(ctx, 'text'),
               ),
             ],
@@ -208,7 +208,7 @@ class _ElderScreenState extends State<ElderScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('영수증 글자를 넣어 주세요 (테스트용)',
+            const Text('영수증에 적힌 글자를 넣어 주세요',
                 style: TextStyle(fontSize: 14, color: AppColors.sub)),
             const SizedBox(height: 10),
             TextField(
@@ -272,7 +272,7 @@ class _ElderScreenState extends State<ElderScreen> {
     final text = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('글자로 입력 (테스트용)'),
+        title: const Text('글자로 입력'),
         content: TextField(
           controller: _textController,
           maxLines: 4,

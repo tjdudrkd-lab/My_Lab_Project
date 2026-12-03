@@ -93,7 +93,7 @@ class Speaker {
       lines.add('${spokenTime(r.time)}에 ${r.hospital}에서 진료를 받아요.');
       if (t.hasReturn) {
         lines.add('${spokenTime(t.returnTime)}에 ${t.returnPoint}에서 돌아오는 차를 타요.');
-        if (t.homeTime.isNotEmpty) lines.add('집에는 ${spokenTime(t.homeTime)}쯤 도착해요.');
+        if (t.homeTime.isNotEmpty) lines.add('집에는 ${spokenTime(t.homeTime)}에 도착할 예정이에요.');
       } else {
         lines.add('돌아오는 차 시간은 진료가 끝나면 알려 드려요.');
       }

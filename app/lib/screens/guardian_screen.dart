@@ -267,7 +267,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
     final lines = painter.width <= width ? 1 : 2;
     painter.dispose();
     final s = scaler.scale(1).clamp(1.0, 1.35).toDouble();
-    // 집 도착 칸(큰 숫자 + "쯤 예정")은 최소 두 줄 높이
+    // 집 도착 칸(큰 숫자 + "도착 예정")은 최소 두 줄 높이
     return 36 + 21 * s + 10 + (lines == 1 ? 58 : 77) * s;
   }
 
@@ -381,10 +381,10 @@ class _HomeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 큰 글자(14:30 / 진료 후) 한 줄 + 아래 작은 글자(쯤 예정 / 알려드려요) 한 줄.
+    // 큰 글자(14:30 / 진료 후) 한 줄 + 아래 작은 글자(도착 예정 / 알려드려요) 한 줄.
     // 큰 글자는 칸 폭에 꽉 차게 (넘치면 줄이고, 남으면 키움)
     final big = trip.hasReturn ? formatHm(trip.homeTime) : '진료 후';
-    final small = trip.hasReturn ? '쯤 예정' : '알려드려요';
+    final small = trip.hasReturn ? '도착 예정' : '알려드려요';
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
       decoration: BoxDecoration(
