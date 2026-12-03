@@ -112,10 +112,10 @@ def plan_view(user, plan):
                     rd.update(name="", user_id="", note="")
         trips.append(t)
     out["trips"] = trips
-    for key in ("excluded", "fallback", "reservations", "cancelled"):
+    for key in ("excluded", "fallback", "reservations", "cancelled", "absent"):
         if key in out:
             out[key] = [x for x in out[key] if x.get("reservation_id") in mine]
-    for key in ("warnings", "history", "manager", "approved_by"):
+    for key in ("warnings", "alerts", "history", "manager", "approved_by"):  # alerts: 운영자 알림 (B)
         out.pop(key, None)
     return out
 

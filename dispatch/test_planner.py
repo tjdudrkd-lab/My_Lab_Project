@@ -443,6 +443,18 @@ class SameDayCancel(unittest.TestCase):
                 self.assertIn(rider_view(new, rid)["status"], ("취소", "안 나오심"))
                 self.assertEqual(new["absent"][0]["reservation_id"], rid)
 
+    def test_restore_after_mistake(self):
+        # 잘못 누른 안 나오심을 되돌리면 원래 계획과 같아진다
+        plan, ids = self._called(42)
+        rid = ids[5]
+        gone = replan(plan, {"type": "안나오심", "reservation_id": rid})["plan"]
+        back = replan(gone, {"type": "복구", "reservation_id": rid})["plan"]
+        self.assertEqual(self._outbound(plan, None), self._outbound(back, None))
+        self.assertEqual(sorted(self._seats(plan)), sorted(self._seats(back)))
+        self.assertEqual(back["absent"], [])
+        with self.assertRaises(ValueError):
+            replan(back, {"type": "복구", "reservation_id": rid})
+
     def test_whole_trip_cancelled(self):
         plan = make_plan(make_fake_reservations())
         t0 = next(t for t in plan["trips"] if t["direction"] == "가는편")

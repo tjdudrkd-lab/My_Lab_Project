@@ -40,7 +40,7 @@ cd dispatch
 python run_demo.py      # 운행 계획 → "진료 끝" 호출 3건 → 재계획 4건
 python simulate.py      # 귀가 방식 비교 (고정 회차 vs 호출형 15·30·45·60분)
 python api_example.py   # D(백엔드) 연결 예제: 언제 무엇을 부르고 저장·알림하나
-python test_planner.py  # 자동 테스트 42개, 호출·재계획은 데이터 6세트에서 확인 (코드를 고친 뒤 전부 OK인지)
+python test_planner.py  # 자동 테스트 43개, 호출·재계획은 데이터 6세트에서 확인 (코드를 고친 뒤 전부 OK인지)
 ```
 결과: 터미널 출력 + `output/` 폴더 (`plan_example.json` → `plan_after_calls.json` → `plan_after_replan.json`, `simulation_result.csv`)
 
@@ -130,6 +130,7 @@ info = rider_live(plan, "r014", last["lat"], last["lng"], last["time"], passed=�
 | 회차 결행 | `{"type": "결행", "date": ..., "round": "14:00"}` → 고정 회차 방식 전용 |
 | 당일 취소 | `{"type": "취소", "reservation_id": "r005"}` → 가는 편·귀가 모두 뺌. `"direction": "오는편"`이면 귀가만 뺌 (가족 차로 귀가 등) |
 | 안 나오심 | `{"type": "안나오심", "reservation_id": "r005", "time": "07:52"}` → 가는 편·귀가 모두 뺌 |
+| 되돌리기 | `{"type": "복구", "reservation_id": "r005"}` → 취소·안 나오심을 잘못 눌렀을 때 원래 자리·시각으로 |
 
 **당일 취소·안 나오심 규칙**
 - 다른 어르신의 **탑승 시각·차량·약속된 귀가 출발은 바뀌지 않는다** (이미 안내한 시각). 빠진 사람도 시각 계산에는 그대로 두고 명단에서만 뺀다
