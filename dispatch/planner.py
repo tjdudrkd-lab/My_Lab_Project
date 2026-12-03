@@ -900,6 +900,8 @@ def replan(plan: dict, event: dict) -> dict:
       {"type": "안나오심", "reservation_id": "r005", "time": "07:52"(선택)}
           -> 기사가 정류장에서 기다렸는데 안 나오심. 가는 편·귀가 모두 빠짐 (보호자에게 알림 필요)
          두 경우 모두 다른 어르신의 탑승 시각·차량은 바뀌지 않는다 (이미 안내한 시각).
+      {"type": "복구", "reservation_id": "r005"}
+          -> 취소·안 나오심을 잘못 눌렀을 때 되돌림 (원래 자리·시각으로 돌아감)
 
     반환: {"plan": 새 계획, "changes": [바뀐 승객], "affected": [예약번호], "message": 설명}
     """
@@ -961,6 +963,13 @@ def replan(plan: dict, event: dict) -> dict:
         if event.get("time"):
             r["absent_time"] = event["time"]
         r.pop("promised", None)
+    elif kind == "복구":
+        r = by_id.get(event.get("reservation_id"))
+        if r is None or not (r.get("absent") or r.get("return_cancelled")):
+            raise ValueError(f"취소·안 나오심 상태가 아닌 예약: {event.get('reservation_id')}")
+        for k in ("absent", "absent_time", "return_cancelled"):
+            r.pop(k, None)
+        message = f"{r['reservation_id']} 취소·안 나오심 되돌림"
     else:
         raise ValueError(f"모르는 이벤트: {kind}")
 

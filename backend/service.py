@@ -338,11 +338,17 @@ def add_trip_log(date, trip_id, reservation_id, event, driver_id="driver"):
     """기사가 승객을 눌러 탑승 확인 → trip_logs 저장 + 보호자 알림(승차·하차).
 
     한 운행·한 승객당 문서 1개 (마지막 상태만 남김). 잘못 눌러 되돌리면 event="취소".
+    가는 편 '미탑승' → B replan "안나오심": 그 어르신만 가는 편·귀가에서 빠지고(다른 사람 시각·차량 그대로)
+    보호자에게 알림. 잘못 눌러 '취소'하면 B replan "복구"로 원래 자리로 되돌림.
     """
     if event not in LOG_EVENTS:
         raise ValueError(f"event 는 {', '.join(LOG_EVENTS)} 중 하나예요: {event}")
     store = get_store()
     plan = _need_plan(date)
+    log_id = f"{date}_{trip_id}_{reservation_id}"
+    before = store.get("trip_logs", log_id) or {}
+    if event == "취소" and before.get("event") == "미탑승" and before.get("replanned"):
+        return _undo_no_show(date, plan, before, driver_id, store)   # 계획에서 빠진 사람이라 아래 확인 전에 처리
     trip = next((t for t in plan.get("trips", []) if t.get("trip_id") == trip_id), None)
     if trip is None:
         raise LookupError(f"{date} 계획에 없는 운행: {trip_id}")
@@ -351,7 +357,6 @@ def add_trip_log(date, trip_id, reservation_id, event, driver_id="driver"):
     if found is None:
         raise LookupError(f"이 운행에 없는 승객: {reservation_id}")
     stop, rider = found
-    log_id = f"{date}_{trip_id}_{reservation_id}"
     doc = {
         "log_id": log_id,
         "date": date,
@@ -365,9 +370,49 @@ def add_trip_log(date, trip_id, reservation_id, event, driver_id="driver"):
         "driver_id": driver_id,
         "time": now_iso(),
     }
+    if event == "미탑승" and trip.get("direction") == "가는편":
+        res = replan(plan, {"type": "안나오심", "reservation_id": reservation_id,
+                            "time": datetime.now(KST).strftime("%H:%M")})  # B
+        _save_new_plan(date, plan, res["plan"], f"{res['message']} (기사 미탑승)")
+        doc["replanned"] = res["message"]
     store.put("trip_logs", log_id, doc)
     if event in ("승차", "하차"):
         _boarding_note(doc, trip, stop, store)
+    elif doc.get("replanned"):
+        _no_show_note(doc, stop, store)
+    return doc
+
+
+def _guardians_of(user_id, store):
+    return [l["guardian_id"] for l in store.find("links", elder_id=user_id) if l.get("status") == "active"]
+
+
+def _no_show_note(log, stop, store):
+    """보호자에게 '정류장에 안 나오셔서 차가 먼저 출발했어요' 알림 (type=미탑승알림)."""
+    name = (store.get("users", log["user_id"]) or {}).get("name", "어르신")
+    hm = datetime.now(KST).strftime("%H:%M")
+    msg = (f"{name} 님이 {hm}에 {stop.get('stop_name')}에 나오지 않으셔서 차가 먼저 출발했어요. "
+           f"오늘 병원 셔틀은 취소됐어요. 다시 가셔야 하면 운영센터로 연락해 주세요.")
+    nid = f"{log['log_id']}_미탑승"
+    store.put("notifications", nid, {
+        "reservation_id": log["reservation_id"], "date": log["date"], "target_user_id": log["user_id"],
+        "target": "guardian", "type": "미탑승알림", "message": msg, "written_by": "template",
+        "file_url": "", "sent": False, "created_at": now_iso(),
+    })
+    import notify
+    pushed, _ = notify.push(_guardians_of(log["user_id"], store), msg,
+                            data={"reservation_id": log["reservation_id"], "type": "미탑승알림"})
+    if pushed:
+        store.update("notifications", nid, {"pushed": pushed})
+
+
+def _undo_no_show(date, plan, before, driver_id, store):
+    """잘못 누른 '미탑승' 되돌리기 → B replan "복구" + 보호자 알림 지우기."""
+    res = replan(plan, {"type": "복구", "reservation_id": before["reservation_id"]})  # B
+    _save_new_plan(date, plan, res["plan"], f"{res['message']} (기사 미탑승 취소)")
+    store.delete("notifications", f"{before['log_id']}_미탑승")
+    doc = {**before, "event": "취소", "driver_id": driver_id, "time": now_iso(), "replanned": res["message"]}
+    store.put("trip_logs", before["log_id"], doc)
     return doc
 
 
