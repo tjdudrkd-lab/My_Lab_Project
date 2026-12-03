@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../app_colors.dart';
+import '../../data/api.dart';
+import '../../data/reservation_repository.dart';
 import '../../data/session.dart';
 import '../../widgets/big_button.dart';
+import '../../widgets/common.dart';
 import '../../widgets/logo.dart';
 import '../../widgets/notification_bell.dart';
 import '../../widgets/settings_button.dart';
@@ -9,6 +12,7 @@ import '../driver_screen.dart';
 import '../elder_screen.dart';
 import '../guardian_screen.dart';
 import '../operator_screen.dart';
+import '../ticket_screen.dart';
 import 'auth_widgets.dart';
 import 'guardian_link_screen.dart';
 import 'link_code_screen.dart';
@@ -42,6 +46,23 @@ class HubScreen extends StatelessWidget {
 
   void _go(BuildContext context, Widget screen) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
+
+  /// 내 탑승권 보기: 다가오는 예약의 탑승권. 없으면 안내
+  Future<void> _openTicket(BuildContext context) async {
+    try {
+      final trip = await ReservationRepository().getElderToday();
+      if (!context.mounted) return;
+      if (trip == null) {
+        showNote(context, '다가오는 병원 예약이 없어요. [내 병원 셔틀]에서 서류를 찍어 주세요.');
+        return;
+      }
+      _go(context, TicketScreen(trip: trip));
+    } catch (e) {
+      if (context.mounted) {
+        showNote(context, e is ApiException ? e.message : '탑승권을 불러오지 못했어요.');
+      }
+    }
   }
 
   @override
@@ -84,6 +105,14 @@ class HubScreen extends StatelessWidget {
             color: AppColors.navy,
             large: true,
             onTap: () => _go(context, const ElderScreen()),
+          ),
+          const SizedBox(height: 12),
+          BigButton(
+            label: '내 탑승권 보기',
+            description: '차 타는 시간과 장소를 크게 봐요',
+            icon: Icons.confirmation_number_outlined,
+            color: AppColors.yellow,
+            onTap: () => _openTicket(context),
           ),
           const SizedBox(height: 12),
           BigButton(

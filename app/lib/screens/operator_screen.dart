@@ -8,6 +8,7 @@ import '../models/reservation.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/logout_button.dart';
+import '../widgets/manager_card.dart';
 import '../widgets/notification_bell.dart';
 import '../widgets/settings_button.dart';
 import '../widgets/stat_box.dart';
@@ -17,7 +18,8 @@ import 'operator_guides_screen.dart';
 import 'reservation_edit_screen.dart';
 
 /// 운영자: 운행 계획(만들기·AI 매니저·승인 → 안내문 보내기) + 확인 필요 예약 + 이용 제한 검토
-/// 오른쪽 위: 알림(할 일) · 가입 심사 · 설정 · 로그아웃
+/// 오른쪽 위: 알림(할 일) · 가입 심사 · 설정 · 로그아웃. 날짜는 운행 계획 카드의 날짜 알약
+/// 디자인: DESIGN_v2 4-7 (AI 매니저 네이비 카드 늘 위, 맨 아래 [지연·추가 검사·결행] + [전체 승인])
 class OperatorScreen extends StatefulWidget {
   final int initialTab; // 알림에서 '확인 필요'·'이용 제한 검토'로 바로 올 때
 
@@ -29,7 +31,6 @@ class OperatorScreen extends StatefulWidget {
 
 class _OperatorScreenState extends State<OperatorScreen> {
   final _repo = ReservationRepository();
-  final _managerText = TextEditingController(text: '내일 운행 계획 만들어줘');
 
   String _date = '';
   Plan? _plan;
@@ -47,12 +48,6 @@ class _OperatorScreenState extends State<OperatorScreen> {
   void initState() {
     super.initState();
     _start();
-  }
-
-  @override
-  void dispose() {
-    _managerText.dispose();
-    super.dispose();
   }
 
   String _errorText(Object e) {
@@ -182,69 +177,24 @@ class _OperatorScreenState extends State<OperatorScreen> {
     }
   }
 
-  Future<void> _changeDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.tryParse(_date) ?? now,
-      firstDate: DateTime(2026),
-      lastDate: DateTime(now.year + 1, 12, 31),
-      helpText: '운행 날짜',
-      cancelText: '취소',
-      confirmText: '확인',
-    );
-    if (picked == null) return;
+  /// 날짜 알약에서 고른 날짜로 다시 불러오기
+  Future<void> _setDate(String date) async {
     setState(() {
-      _date = ymd(picked);
+      _date = date;
       _loaded = false;
+      _selected.clear();
     });
+    await _load();
+  }
+
+  /// AI 매니저가 계획을 만든 뒤: 그 날짜로 다시 불러오기
+  Future<void> _afterManager(String? date) async {
+    if (date != null && date.isNotEmpty) _date = date;
     await _load();
   }
 
   Future<void> _createPlan() =>
       _run(() => _repo.createPlan(_date), done: '운행 계획을 만들었어요. 확인하고 승인해 주세요.');
-
-  Future<void> _askManager() async {
-    final request = _managerText.text.trim();
-    if (request.isEmpty) {
-      showNote(context, '부탁할 내용을 적어 주세요.');
-      return;
-    }
-    if (_working) return;
-    setState(() => _working = true);
-    try {
-      final r = await _repo.askManager(request);
-      if (!mounted) return;
-      final date = r['date'] as String?;
-      if (date != null && date.isNotEmpty) _date = date;
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('AI 운영 매니저'),
-          content: Text(
-            [
-              r['summary'] as String? ?? '',
-              for (final w in (r['warnings'] as List? ?? const [])) '· $w',
-              if ((r['agent_message'] as String? ?? '').isNotEmpty)
-                r['agent_message'] as String,
-            ].where((t) => t.isNotEmpty).join('\n'),
-            style: const TextStyle(fontSize: 15, height: 1.5),
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('확인'),
-            ),
-          ],
-        ),
-      );
-      await _load();
-    } catch (e) {
-      if (mounted) showNote(context, _errorText(e));
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
-  }
 
   Future<void> _approve(Plan plan) async {
     final ok = await showDialog<bool>(
@@ -346,53 +296,6 @@ class _OperatorScreenState extends State<OperatorScreen> {
       };
     }
 
-    Widget? bottom;
-    if (_tab == 0 && plan != null) {
-      bottom = Row(
-        children: [
-          if (plan.byManager && !plan.isApproved && !plan.isRejected) ...[
-            SizedBox(
-              width: 96,
-              child: PillButton(
-                label: '반려',
-                background: Colors.white,
-                foreground: AppColors.ink,
-                borderColor: AppColors.line,
-                height: 60,
-                fontSize: 17,
-                onPressed: _working ? null : () => _reject(plan),
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Builder(builder: (context) {
-              final picked = plan.legs
-                  .where((l) => _selected.contains(l.tripId) && !plan.isLegApproved(l))
-                  .length;
-              return PillButton(
-                label: plan.isApproved
-                    ? '승인 완료'
-                    : picked > 0
-                        ? '고른 운행 $picked개 승인'
-                        : plan.isPartlyApproved
-                            ? '남은 운행 모두 승인'
-                            : '운행 계획 전체 승인',
-                icon: plan.isApproved ? Icons.check_circle : Icons.check,
-                height: 60,
-                fontSize: 19,
-                onPressed: (plan.isApproved || _working)
-                    ? null
-                    : picked > 0
-                        ? () => _approveSelected(plan)
-                        : () => _approve(plan),
-              );
-            }),
-          ),
-        ],
-      );
-    }
-
     return AppPage(
       top: AppTopBar(
         title: '운영자',
@@ -422,298 +325,292 @@ class _OperatorScreenState extends State<OperatorScreen> {
         ),
       ),
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        // 탭 알약 줄 (DESIGN_v2 P2, 글자 13). 넘치면 가로로 밀어서 봄
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ChoiceChipButton(
+                label: '운행 계획',
+                small: true,
+                selected: _tab == 0,
+                onTap: () => setState(() => _tab = 0),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChipButton(
+                label: checkCount > 0 ? '확인 필요 $checkCount' : '확인 필요',
+                small: true,
+                selected: _tab == 1,
+                onTap: () => setState(() => _tab = 1),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChipButton(
+                label: _flags.isNotEmpty ? '이용 제한 검토 ${_flags.length}' : '이용 제한 검토',
+                small: true,
+                selected: _tab == 2,
+                onTap: () => setState(() => _tab = 2),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        ...body,
+      ],
+      bottom: _tab == 0 && plan != null ? _planButtons(plan) : null,
+    );
+  }
+
+  /// 맨 아래: [지연·추가 검사·결행 생겼어요] (흰 보조) 위, [운행 계획 전체 승인] (노랑) 아래
+  Widget _planButtons(Plan plan) {
+    final picked = plan.legs.where((l) => _selected.contains(l.tripId) && !plan.isLegApproved(l)).length;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_repo.isServer) ...[
+          PillButton(
+            label: '지연·추가 검사·결행 생겼어요',
+            icon: Icons.edit_calendar,
+            iconColor: AppColors.amber,
+            background: Colors.white,
+            foreground: AppColors.ink,
+            borderColor: AppColors.line,
+            height: 52,
+            fontSize: 15,
+            onPressed: _working
+                ? null
+                : () async {
+                    final changed = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(builder: (_) => OperatorEventScreen(plan: plan)),
+                    );
+                    if (changed == true && mounted) await _load();
+                  },
+          ),
+          const SizedBox(height: 8),
+        ],
+        Row(
           children: [
-            ChoiceChipButton(
-              label: '운행 계획',
-              selected: _tab == 0,
-              onTap: () => setState(() => _tab = 0),
-            ),
-            ChoiceChipButton(
-              label: checkCount > 0 ? '확인 필요 $checkCount' : '확인 필요',
-              selected: _tab == 1,
-              onTap: () => setState(() => _tab = 1),
-            ),
-            ChoiceChipButton(
-              label: _flags.isNotEmpty ? '이용 제한 검토 ${_flags.length}' : '이용 제한 검토',
-              selected: _tab == 2,
-              onTap: () => setState(() => _tab = 2),
+            if (plan.byManager && !plan.isApproved && !plan.isRejected) ...[
+              SizedBox(
+                width: 96,
+                child: PillButton(
+                  label: '반려',
+                  background: Colors.white,
+                  foreground: AppColors.red,
+                  borderColor: AppColors.line,
+                  onPressed: _working ? null : () => _reject(plan),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: PillButton(
+                label: plan.isApproved
+                    ? '승인 완료'
+                    : picked > 0
+                        ? '고른 운행 $picked개 승인'
+                        : plan.isPartlyApproved
+                            ? '남은 운행 모두 승인'
+                            : '운행 계획 전체 승인',
+                icon: plan.isApproved ? Icons.check_circle : null,
+                background: AppColors.yellow,
+                foreground: AppColors.ink,
+                onPressed: (plan.isApproved || _working)
+                    ? null
+                    : picked > 0
+                        ? () => _approveSelected(plan)
+                        : () => _approve(plan),
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        ...body,
       ],
-      bottom: bottom,
     );
   }
 
-  /// 날짜 줄: "11월 20일 (금) 운행 계획  [날짜 바꾸기]"
-  Widget _dateRow(Plan? plan) {
+  /// 계획 카드 머리: "운행 계획 [승인 대기]   [11/20(금) ▾]"
+  Widget _cardHead(Plan? plan) {
+    final Widget? state = plan == null
+        ? null
+        : plan.isApproved
+            ? const Tag.done('승인됨')
+            : plan.isRejected
+                ? const Tag.danger('반려')
+                : plan.isPartlyApproved
+                    ? Tag.info('일부 승인 ${plan.approvedLegCount}/${plan.legs.length}')
+                    : const Tag.warn('승인 대기');
     return Row(
       children: [
-        Expanded(
-          child: Text(
-            '${formatShortDate(_date)} 운행 계획',
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-          ),
-        ),
-        if (plan != null)
-          Tag(
-            text: plan.isApproved
-                ? '승인됨'
-                : plan.isRejected
-                    ? '반려'
-                    : plan.isPartlyApproved
-                        ? '일부 승인 ${plan.approvedLegCount}/${plan.legs.length}'
-                        : '승인 대기',
-            background: plan.isApproved ? AppColors.navyTint : AppColors.yellowTint,
-            foreground: plan.isApproved ? AppColors.navy : AppColors.amber,
-          ),
-        if (_repo.isServer)
-          IconButton(
-            tooltip: '날짜 바꾸기',
-            icon: const Icon(Icons.calendar_month, color: AppColors.navy),
-            onPressed: _working ? null : _changeDate,
-          ),
+        const Text('운행 계획', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        if (state != null) ...[const SizedBox(width: 8), state],
+        const Spacer(),
+        DatePill(date: _date, onPicked: (_working || !_repo.isServer) ? null : _setDate),
       ],
-    );
-  }
-
-  /// AI 운영 매니저에게 한 줄로 부탁하기 (서버 연결 때만)
-  Widget _managerCard() {
-    return SoftCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.auto_awesome, color: AppColors.navy, size: 20),
-              SizedBox(width: 6),
-              Text('AI 운영 매니저',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-            ],
-          ),
-          const SizedBox(height: 4),
-          const Text('부탁하면 배차와 안내문까지 만들어 승인 대기로 올려요',
-              style: TextStyle(fontSize: 13, color: AppColors.sub)),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _managerText,
-            onSubmitted: (_) => _askManager(),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: AppColors.background,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          PillButton(
-            label: _working ? '처리 중…' : 'AI에게 부탁하기',
-            icon: Icons.send,
-            height: 50,
-            fontSize: 16,
-            onPressed: _working ? null : _askManager,
-          ),
-        ],
-      ),
     );
   }
 
   List<Widget> _planTab(Plan? plan) {
+    final manager = ManagerCard(onDone: _afterManager);
     if (plan == null) {
       return [
-        _dateRow(null),
-        const SizedBox(height: 16),
+        manager,
+        const SizedBox(height: 14),
         SoftCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('이 날 운행 계획이 아직 없어요',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              _cardHead(null),
+              const SizedBox(height: 14),
+              const Text('이 날 운행 계획이 아직 없어요', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               const Text('확정된 예약으로 배차를 만들어요. 확인 필요 예약은 빠져요.',
                   style: TextStyle(fontSize: 14, color: AppColors.sub)),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               PillButton(
                 label: '운행 계획 만들기',
                 icon: Icons.route,
                 height: 52,
-                fontSize: 17,
+                fontSize: 16,
                 onPressed: _working ? null : _createPlan,
               ),
             ],
           ),
         ),
-        if (_repo.isServer) ...[
-          const SizedBox(height: 12),
-          _managerCard(),
-        ],
       ];
     }
     final vehicles = plan.vehicles;
     final spareUsed = vehicles.where((v) => v.isSpare).length;
+    final canPick = !(plan.isApproved || plan.isRejected || plan.byManager || _working);
     return [
-      _dateRow(plan),
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          Expanded(
-            child: StatBox(
-              label: '차량',
-              value: spareUsed > 0
-                  ? '${vehicles.length - spareUsed}대 + 예비'
-                  : '${vehicles.length}대',
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(child: StatBox(label: '승객', value: '${plan.passengerCount}명')),
-          const SizedBox(width: 8),
-          Expanded(
-            child: StatBox(
-              label: '동행 필요',
-              value: '${plan.companionCount}명',
-              highlight: plan.companionCount > 0,
-            ),
-          ),
-        ],
-      ),
-      for (final w in plan.warnings) ...[
-        const SizedBox(height: 8),
-        _WarnLine(text: w),
-      ],
-      if (plan.excluded.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        _WarnLine(
-          text: '배차에서 빠진 예약 ${plan.excluded.length}건 '
-              '(${plan.excluded.map((e) => e.reason).toSet().join(', ')}) → 확인 필요 탭에서 정리해 주세요',
+      manager,
+      const SizedBox(height: 14),
+      SoftCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _cardHead(plan),
+            const SizedBox(height: 12),
+            StatRow([
+              StatBox(label: spareUsed > 0 ? '차량 (예비 $spareUsed)' : '차량', value: '${vehicles.length}대'),
+              StatBox(label: '승객', value: '${plan.passengerCount}명'),
+              StatBox(label: '동행 필요', value: '${plan.companionCount}명', highlight: plan.companionCount > 0),
+            ]),
+            for (final w in plan.warnings) ...[
+              const SizedBox(height: 8),
+              NoticeLine(w, tone: Tone.warn),
+            ],
+            if (plan.excluded.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              NoticeLine(
+                '배차에서 빠진 예약 ${plan.excluded.length}건 → 확인 필요 탭에서 정리해 주세요'
+                ' (${plan.excluded.map((e) => e.reason).toSet().join(', ')})',
+                tone: Tone.danger,
+                onTap: () => setState(() => _tab = 1),
+              ),
+            ],
+            for (final v in vehicles)
+              _VehicleRows(
+                vehicle: v,
+                plan: plan,
+                selected: _selected,
+                onToggle: canPick ? _toggleLeg : null,
+              ),
+          ],
         ),
-      ],
-      const SizedBox(height: 12),
+      ),
+      const SizedBox(height: 10),
+      if (canPick)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 10),
+          child: Text('운행을 눌러 고르면 그 운행만 먼저 승인할 수 있어요',
+              style: TextStyle(fontSize: 13, color: AppColors.sub)),
+        ),
       if (_unsent > 0) ...[
-        _UnsentCard(count: _unsent, onTap: _openGuides),
+        NoticeLine(
+          '승인했지만 안내문 $_unsent건을 아직 안 보냈어요. 보내기 전에는 어르신·보호자·기사에게 안 가요.',
+          tone: Tone.danger,
+          icon: Icons.campaign_outlined,
+          onTap: _openGuides,
+        ),
         const SizedBox(height: 8),
       ],
       PillButton(
         label: _unsent > 0 ? '안내문 확인하고 보내기' : '안내문 확인하기',
         icon: _unsent > 0 ? Icons.send : Icons.mark_chat_read_outlined,
-        background: _unsent > 0 ? AppColors.navy : Colors.white,
-        foreground: _unsent > 0 ? Colors.white : AppColors.navy,
-        borderColor: AppColors.navy,
+        iconColor: _unsent > 0 ? AppColors.yellow : null,
+        background: _unsent > 0 ? AppColors.night : Colors.white,
+        foreground: _unsent > 0 ? AppColors.yellow : AppColors.navy,
+        borderColor: _unsent > 0 ? null : AppColors.line,
         height: 52,
-        fontSize: 16,
+        fontSize: 15,
         onPressed: _openGuides,
       ),
-      if (_repo.isServer) ...[
-        const SizedBox(height: 8),
-        PillButton(
-          label: '지연·추가 검사·결행 생겼어요',
-          icon: Icons.edit_calendar,
-          background: Colors.white,
-          foreground: AppColors.amber,
-          borderColor: AppColors.yellow,
-          height: 52,
-          fontSize: 16,
-          onPressed: _working
-              ? null
-              : () async {
-                  final changed = await Navigator.push<bool>(
-                    context,
-                    MaterialPageRoute(builder: (_) => OperatorEventScreen(plan: plan)),
-                  );
-                  if (changed == true && mounted) await _load();
-                },
+      if (_repo.isServer && !plan.isApproved)
+        Center(
+          child: TextButton.icon(
+            onPressed: _working ? null : _createPlan,
+            icon: const Icon(Icons.refresh, color: AppColors.navy, size: 20),
+            label: const Text('예약이 바뀌었으면 계획 다시 만들기',
+                style: TextStyle(color: AppColors.navy, fontSize: 14, fontWeight: FontWeight.w700)),
+          ),
         ),
-      ],
-      const SizedBox(height: 16),
-      // 운행별 선택 승인: AI 매니저 계획·반려·전체 승인된 계획은 고를 수 없음
-      if (!plan.isApproved && !plan.isRejected && !plan.byManager) ...[
-        const Text('운행을 눌러 고르면 그 운행만 먼저 승인할 수 있어요',
-            style: TextStyle(fontSize: 13, color: AppColors.sub)),
-        const SizedBox(height: 8),
-      ],
-      for (final v in vehicles) ...[
-        _VehicleCard(
-          vehicle: v,
-          plan: plan,
-          selected: _selected,
-          onToggle: (plan.isApproved || plan.isRejected || plan.byManager || _working)
-              ? null
-              : _toggleLeg,
-        ),
-        const SizedBox(height: 12),
-      ],
-      if (_repo.isServer && !plan.isApproved) ...[
-        TextButton.icon(
-          onPressed: _working ? null : _createPlan,
-          icon: const Icon(Icons.refresh, color: AppColors.navy),
-          label: const Text('예약이 바뀌었으면 계획 다시 만들기',
-              style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.w700)),
-        ),
-        const SizedBox(height: 4),
-        _managerCard(),
-      ],
     ];
   }
 
-  /// 이용 제한 검토 풀기: 사정을 한 줄 적고 풀기 (서버가 푼 운영자·메모를 기록함)
+  /// 제한 해제: 메모를 한 줄 적고 해제 (서버가 해제한 운영자·메모를 기록함)
   Future<void> _clearFlag(Map<String, dynamic> f) async {
-    final name = (f['name'] ?? '이 어르신').toString();
+    final name = (f['name'] ?? '이').toString();
     final ctrl = TextEditingController();
     final note = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('$name 님 이용 제한 검토 풀기'),
+        title: Text('$name 어르신 제한 해제'),
         content: SizedBox(
           width: 420,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('어떤 사정인지 확인했는지 적어 주세요. 기록으로 남아요.'),
-              const SizedBox(height: 10),
+              const Text('메모', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink)),
+              const SizedBox(height: 8),
               TextField(
                 controller: ctrl,
                 autofocus: true,
                 minLines: 2,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  hintText: '예) 보호자와 통화, 다른 병원 영수증을 잘못 올림',
-                  border: OutlineInputBorder(),
-                ),
+                style: const TextStyle(fontSize: 14),
+                decoration: const InputDecoration(hintText: '예) 보호자와 통화 완료, 다른 병원 영수증을 잘못 올림'),
               ),
             ],
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('풀기')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.night, foregroundColor: AppColors.yellow),
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: const Text('해제'),
+          ),
         ],
       ),
     );
     if (note == null || !mounted) return;
     if (note.trim().isEmpty) {
-      showNote(context, '확인한 사정을 한 줄 적어 주세요.');
+      showNote(context, '메모를 한 줄 적어 주세요.');
       return;
     }
     await _run(() => _repo.clearReceiptFlag(f['user_id'].toString(), note),
-        done: '$name 님 표시를 풀었어요.', local: () => _flags = [..._flags]..remove(f));
+        done: '$name 어르신 제한을 해제했어요.', local: () => _flags = [..._flags]..remove(f));
   }
 
   /// 남용 방지 ③: 영수증의 병원·날짜가 예약과 반복해서 안 맞은 어르신 (A abuse.py)
   List<Widget> _flagsTab(List<Map<String, dynamic>> flags) {
-    const about = Text(
+    const about = NoticeLine(
       '영수증은 또렷한데 병원·날짜가 예약과 여러 번 안 맞은 어르신이에요. '
-      '셔틀 이용을 자동으로 막지는 않고, 이분이 직접 넣은 예약은 "확인 필요"로 와요. '
-      '보호자와 통화하는 등 사정을 확인한 뒤 풀어 주세요.',
-      style: TextStyle(fontSize: 14, height: 1.5, color: AppColors.sub),
+      '이분이 넣은 예약은 "확인 필요"로 와요. 보호자와 통화하는 등 사정을 확인한 뒤 해제해 주세요.',
+      title: '자동으로 막지 않아요',
+      tone: Tone.warn,
     );
     if (!_repo.isServer) {
       return const [about, SizedBox(height: 12), CenterMessage(text: '로그인하면 서버의 목록을 볼 수 있어요')];
@@ -723,10 +620,10 @@ class _OperatorScreenState extends State<OperatorScreen> {
     }
     return [
       about,
-      const SizedBox(height: 12),
+      const SizedBox(height: 14),
       for (final f in flags) ...[
         _FlagCard(flag: f, busy: _working, onClear: () => _clearFlag(f)),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
       ],
     ];
   }
@@ -738,7 +635,7 @@ class _OperatorScreenState extends State<OperatorScreen> {
     return [
       const Text(
         '판독 신뢰도가 낮거나 확인할 점이 있는 예약이에요. 원본 서류와 비교해 정리해 주세요.',
-        style: TextStyle(fontSize: 14, color: AppColors.sub),
+        style: TextStyle(fontSize: 13, height: 1.45, color: AppColors.sub),
       ),
       const SizedBox(height: 12),
       for (final r in checks) ...[
@@ -749,13 +646,13 @@ class _OperatorScreenState extends State<OperatorScreen> {
           onCancel: () => _cancel(r),
           onEdit: () => _edit(r),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
       ],
     ];
   }
 }
 
-/// 이용 제한 검토 카드: 이름 · 몇 번 안 맞았는지 · 안 맞은 기록 · [풀기]
+/// 이용 제한 검토 카드: [!] 이름 어르신 [이용 제한 검토] · 몇 번 안 맞았는지 · 기록 · [제한 해제]
 class _FlagCard extends StatelessWidget {
   final Map<String, dynamic> flag;
   final bool busy;
@@ -790,24 +687,27 @@ class _FlagCard extends StatelessWidget {
               ].join(' · '),
           ]
         : [for (final r in (info['reasons'] as List? ?? const [])) r.toString()];
+    final name = (flag['name'] ?? '').toString();
     return SoftCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              const IconDot(icon: Icons.warning_amber_rounded, tone: Tone.danger),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text('${flag['name'] ?? '(이름 없음)'}',
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.ink)),
+                child: Text(name.isEmpty ? '(이름 없음)' : '$name 어르신',
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.ink)),
               ),
-              const Tag(text: '이용 제한 검토', background: AppColors.redTint, foreground: AppColors.red),
+              const Tag.danger('이용 제한 검토'),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           Text(
             '최근 $days일 동안 영수증이 예약과 $count번 안 맞았어요 (기준 $limit번)'
             '${since.isEmpty ? '' : ' · $since부터'}',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.sub),
+            style: const TextStyle(fontSize: 14, height: 1.45, color: AppColors.sub),
           ),
           if (lines.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -827,13 +727,13 @@ class _FlagCard extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           PillButton(
-            label: '사정 확인하고 풀기',
+            label: '제한 해제',
             icon: Icons.lock_open,
-            background: Colors.white,
-            foreground: AppColors.navy,
-            borderColor: AppColors.line,
+            iconColor: AppColors.yellow,
+            background: AppColors.night,
+            foreground: AppColors.yellow,
             height: 52,
             fontSize: 16,
             onPressed: busy ? null : onClear,
@@ -844,127 +744,84 @@ class _FlagCard extends StatelessWidget {
   }
 }
 
-class _WarnLine extends StatelessWidget {
-  final String text;
-
-  const _WarnLine({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.yellowTint,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.info, color: AppColors.amber, size: 20),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(text,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 차량 한 대의 하루: 운행마다 한 줄 (가는 편 / 귀가 편)
-class _VehicleCard extends StatelessWidget {
+/// 계획 카드 안 차량 한 대: 구분선 · "1호차  운행 3번 · 07:30 첫 출발 · 동행 1명" · 운행 줄(오른쪽 체크 칸)
+class _VehicleRows extends StatelessWidget {
   final Vehicle vehicle;
   final Plan plan; // 운행별 승인 여부 확인용
   final Set<String> selected; // 운영자가 고른 운행
   final void Function(String tripId)? onToggle; // null 이면 고르기 없음
 
-  const _VehicleCard({
+  const _VehicleRows({
     required this.vehicle,
     required this.plan,
     required this.selected,
     required this.onToggle,
   });
 
-  /// 운행 줄 앞 표시: 승인됨 ✔ / 고름 ☑ / 안 고름 ☐ / 고르기 없음
-  Widget _mark(Leg leg) {
-    if (plan.isLegApproved(leg)) {
-      return const Icon(Icons.check_circle, color: AppColors.navy, size: 22);
-    }
-    if (onToggle == null) return const SizedBox(width: 22);
-    return Icon(
-      selected.contains(leg.tripId) ? Icons.check_box : Icons.check_box_outline_blank,
-      color: selected.contains(leg.tripId) ? AppColors.navy : AppColors.faint,
-      size: 22,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final v = vehicle;
-    return SoftCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Tag(
-                text: vehicleLabel(v.id),
-                background: v.isSpare ? AppColors.yellow : AppColors.navy,
-                foreground: v.isSpare ? AppColors.ink : Colors.white,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Divider(height: 26),
+        Row(
+          children: [
+            Text(vehicleLabel(v.id), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            if (v.isSpare) ...[const SizedBox(width: 6), const Tag.warn('예비')],
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                '운행 ${v.legs.length}번 · ${formatHm(v.firstDepart)} 첫 출발 · 동행 ${v.companionCount}명',
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 13, color: AppColors.sub),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '운행 ${v.legs.length}번 · ${formatHm(v.firstDepart)} 첫 출발',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                ),
-              ),
-              Text('동행 ${v.companionCount}명',
-                  style: const TextStyle(fontSize: 13, color: AppColors.sub)),
-            ],
-          ),
-          const Divider(height: 22, color: AppColors.line),
-          for (final leg in v.legs)
-            InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: (onToggle == null || plan.isLegApproved(leg)) ? null : () => onToggle!(leg.tripId),
-              child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _mark(leg),
-                  const SizedBox(width: 6),
-                  SizedBox(
-                    width: 52,
-                    child: Text(
-                      leg.isOutbound ? '가는 편' : '귀가',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: leg.isOutbound ? AppColors.navy : AppColors.amber,
-                      ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        for (final leg in v.legs)
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: (onToggle == null || plan.isLegApproved(leg)) ? null : () => onToggle!(leg.tripId),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 50,
+                  child: Text(
+                    leg.isOutbound ? '가는 편' : '귀가',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: leg.isOutbound ? AppColors.navy : AppColors.amber,
                     ),
                   ),
-                  Expanded(
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Text(
                       '${formatHm(leg.departTime)}→${formatHm(leg.arriveTime)}  '
                       '${leg.stops.map((s) => '${placeArea(s.name)}(${s.passengers.map((p) => p.displayName).join(', ')})').join(' · ')}',
-                      style: const TextStyle(fontSize: 14, height: 1.5),
+                      style: const TextStyle(fontSize: 13, height: 1.45),
                     ),
                   ),
-                ],
-              ),
+                ),
+                if (plan.isLegApproved(leg))
+                  const Padding(padding: EdgeInsets.only(left: 6), child: Tag.done('승인됨'))
+                else if (onToggle != null)
+                  CheckBox30(value: selected.contains(leg.tripId), onChanged: (_) => onToggle!(leg.tripId))
+                else
+                  const Padding(padding: EdgeInsets.only(left: 6), child: Tag.warn('승인 전')),
+              ],
             ),
-            ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
 
-/// 확인 필요 예약 카드: 판독 내용·이유·신뢰도, 수정/취소/확정
+/// 확인 필요 예약 카드 (DESIGN_v2 4-7): 이름 어르신 + [신뢰도] / 병원 · 날짜 / 확인할 점 / [수정][취소][맞아요, 확정]
 class _CheckCard extends StatelessWidget {
   final Reservation reservation;
   final bool busy;
@@ -983,8 +840,8 @@ class _CheckCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = reservation;
+    final pct = (r.confidence * 100).round();
     return SoftCard(
-      borderColor: AppColors.yellow,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -992,117 +849,86 @@ class _CheckCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  r.date.isEmpty
-                      ? '날짜를 못 읽었어요'
-                      : '${formatShortDate(r.date)} ${formatClock(r.time)}',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  r.patientName.isNotEmpty ? '${r.patientName} 어르신' : '예약 ${r.docType}',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                 ),
               ),
-              Tag(
-                text: '신뢰도 ${(r.confidence * 100).round()}%',
-                background: AppColors.yellowTint,
-                foreground: AppColors.amber,
+              if (r.date.isEmpty) const Tag.warn('날짜를 못 읽었어요') else Tag.warn('신뢰도 $pct%'),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  [
+                    r.hospital.isNotEmpty ? r.hospital : '병원 정보 없음',
+                    if (r.pickupStop.isNotEmpty) placeArea(stopName(r.pickupStop)),
+                    if (r.department.isNotEmpty) r.department,
+                  ].join(' · '),
+                  style: const TextStyle(fontSize: 14, color: AppColors.sub),
+                ),
+              ),
+              Text(
+                r.date.isEmpty ? '—' : '${formatShortDate(r.date)} ${formatHm(r.time)}',
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            [
-              if (r.patientName.isNotEmpty) r.patientName,
-              if (r.pickupStop.isNotEmpty) placeArea(stopName(r.pickupStop)),
-              r.department.isNotEmpty ? r.department : r.docType,
-            ].join(' · '),
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          if (r.needCompanion)
-            const Text('보호자 동행 필요', style: TextStyle(fontSize: 15)),
-          if (r.prep.isNotEmpty)
-            Text('준비: ${r.prep.join(', ')}', style: const TextStyle(fontSize: 15)),
-          if (r.checkReasons.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                '확인할 점: ${r.checkReasons.join(', ')}',
-                style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.red),
-              ),
+          if (r.needCompanion || r.prep.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              [if (r.needCompanion) '보호자 동행 필요', if (r.prep.isNotEmpty) '준비: ${r.prep.join(', ')}'].join(' · '),
+              style: const TextStyle(fontSize: 13, color: AppColors.sub),
             ),
-          const SizedBox(height: 14),
+          ],
+          const SizedBox(height: 10),
+          NoticeLine(
+            r.checkReasons.isEmpty
+                ? '확인할 점: 판독 신뢰도가 낮아요 ($pct%)'
+                : '확인할 점: ${r.checkReasons.join(', ')}',
+            tone: Tone.warn,
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
-              SizedBox(
-                width: 72,
+              Expanded(
                 child: PillButton(
                   label: '수정',
                   background: Colors.white,
                   foreground: AppColors.ink,
                   borderColor: AppColors.line,
-                  height: 48,
-                  fontSize: 15,
+                  height: 46,
+                  fontSize: 14,
                   onPressed: busy ? null : onEdit,
-                ),
-              ),
-              const SizedBox(width: 6),
-              SizedBox(
-                width: 72,
-                child: PillButton(
-                  label: '취소',
-                  background: Colors.white,
-                  foreground: AppColors.red,
-                  borderColor: AppColors.line,
-                  height: 48,
-                  fontSize: 15,
-                  onPressed: busy ? null : onCancel,
                 ),
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: PillButton(
+                  label: '취소',
+                  background: Colors.white,
+                  foreground: AppColors.red,
+                  borderColor: AppColors.line,
+                  height: 46,
+                  fontSize: 14,
+                  onPressed: busy ? null : onCancel,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                flex: 2,
+                child: PillButton(
                   label: '맞아요, 확정',
-                  height: 48,
-                  fontSize: 15,
+                  height: 46,
+                  fontSize: 14,
                   onPressed: busy ? null : onConfirm,
                 ),
               ),
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// 승인했는데 안내문을 안 보냈을 때 (운영자 알림)
-class _UnsentCard extends StatelessWidget {
-  final int count;
-  final VoidCallback onTap;
-
-  const _UnsentCard({required this.count, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.redTint,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.campaign_outlined, color: AppColors.red),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '승인했지만 안내문 $count건을 아직 안 보냈어요.\n보내기 전에는 어르신·보호자·기사에게 안 가요.',
-                style: const TextStyle(fontSize: 14, height: 1.45, fontWeight: FontWeight.w800, color: AppColors.red),
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: AppColors.red),
-          ],
-        ),
       ),
     );
   }

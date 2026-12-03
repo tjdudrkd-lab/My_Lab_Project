@@ -76,6 +76,20 @@ for who in (E1, DRV):
         assert e.status == 403, e.status
         print("  ", e.message)
 
+print("④-2 운영자: 차 한 대 위치 (같은 지도 페이지 #vehicle=)")
+v = gm.vehicle_map(OP, CAR, now=NOW + timedelta(minutes=2))["elders"][0]
+assert v["riding"] and v["lat"] == 37.33 and v["leg"] == "가는편" and len(v["path"]) > 10, v
+print(f"   {v['vehicle']} · {v['message']}")
+for who in (G, DRV):
+    try:
+        gm.vehicle_map(who, CAR, now=NOW)
+        raise AssertionError("막혀야 함")
+    except auth.AuthError as e:
+        assert e.status == 403, e.status
+v = gm.vehicle_map(OP, "V9", now=NOW)["elders"][0]
+assert v["riding"] is False, v
+print("  ", v["message"])
+
 print("⑤ 운행 끝(D location.end) → 차 위치 사라짐")
 location.end(DRV, CAR)
 v = gm.elder_map(G, now=NOW + timedelta(minutes=3))["elders"][0]
@@ -84,7 +98,7 @@ print("  ", v["message"])
 
 print("⑥ 지도 페이지: 거점 7곳 + 체험용 도로, 새 주소를 부름")
 html = gm.map_page().body.decode("utf-8")
-assert "__KAKAO_KEY__" not in html and "/locations/my-elder/map" in html
+assert "__KAKAO_KEY__" not in html and "/locations/my-elder/map" in html and "/locations/vehicles/" in html
 assert len(gm.map_points()["stops"]) == 7 and len(gm.map_points()["demo_path"]) > 10
 print("   카카오 키:", "있음" if gm.kakao_key() else "없음 (지도 자리에 안내 문구가 나와요)")
 

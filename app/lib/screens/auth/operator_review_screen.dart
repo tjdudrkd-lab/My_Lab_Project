@@ -63,7 +63,11 @@ class _OperatorReviewScreenState extends State<OperatorReviewScreen> {
         content: TextField(controller: reason, decoration: const InputDecoration(hintText: '예: 신분증 확인 필요')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('반려')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.night, foregroundColor: AppColors.yellow),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('반려'),
+          ),
         ],
       ),
     );

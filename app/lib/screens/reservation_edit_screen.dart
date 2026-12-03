@@ -400,16 +400,10 @@ class _Input extends StatelessWidget {
       controller: controller,
       onSubmitted: onSubmitted,
       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      // 입력칸 모양은 앱 공통 (흰 바탕 + line 2px, 모서리 16: main.dart inputDecorationTheme)
       decoration: InputDecoration(
         hintText: hint,
-        filled: true,
-        fillColor: AppColors.background,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       ),
     );
   }

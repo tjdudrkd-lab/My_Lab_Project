@@ -122,14 +122,18 @@ class _GuardianScreenState extends State<GuardianScreen> {
   /// 맨 위: 뒤로 / 가족 고르기 / 알림 종 · 설정 · 로그아웃
   Widget _topRow(List<Trip> trips) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 20, 8),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
       child: Row(
         children: [
-          IconButton(
-            icon: const Icon(Icons.chevron_left, size: 32),
-            color: AppColors.ink,
-            onPressed: () => Navigator.pop(context),
-          ),
+          if (Navigator.of(context).canPop()) ...[
+            CircleButton(
+              icon: Icons.chevron_left,
+              size: 40,
+              outlined: true,
+              onTap: () => Navigator.pop(context),
+            ),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -139,7 +143,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChipButton(
-                        label: trips[i].relation,
+                        label: trips[i].relation.isEmpty ? trips[i].elderName : trips[i].relation,
                         selected: i == _selected,
                         onTap: () => setState(() => _selected = i),
                       ),
@@ -162,17 +166,21 @@ class _GuardianScreenState extends State<GuardianScreen> {
     final r = trip.reservation;
     final events = trip.events;
     return [
-      SizedBox(
-        height: 170,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(flex: 3, child: _NowTile(trip: trip)),
-            const SizedBox(width: 10),
-            Expanded(flex: 2, child: _HomeTile(trip: trip)),
-          ],
-        ),
-      ),
+      // 지금 상황(파랑) + 집 도착(노랑): 글자 줄 수에 맞춘 높이 (제목과 큰 글자 사이 빈 칸 없게)
+      LayoutBuilder(builder: (context, box) {
+        final nowWidth = (box.maxWidth - 10) * 3 / 5 - 36;
+        return SizedBox(
+          height: _tileHeight(context, nowWidth, trip.nowStatus),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 3, child: _NowTile(trip: trip)),
+              const SizedBox(width: 10),
+              Expanded(flex: 2, child: _HomeTile(trip: trip)),
+            ],
+          ),
+        );
+      }),
       const SizedBox(height: 12),
       PillButton(
         label: '지금 셔틀 위치 보기',
@@ -186,7 +194,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
           context,
           MaterialPageRoute(
             builder: (_) => GuardianMapScreen(
-                elderName: trip.elderName, relation: trip.relation),
+                elderName: trip.elderName, relation: trip.relation, driverPhone: trip.driverPhone),
           ),
         ),
       ),
@@ -247,6 +255,22 @@ class _GuardianScreenState extends State<GuardianScreen> {
     ];
   }
 
+  /// 두 칸 높이: 위아래 여백 + 제목 한 줄 + 사이 10 + 큰 글자 (한 줄 / 두 줄)
+  double _tileHeight(BuildContext context, double width, String status) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final painter = TextPainter(
+      text: TextSpan(text: status, style: _FitStatus.style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final lines = painter.width <= width ? 1 : 2;
+    painter.dispose();
+    final s = scaler.scale(1).clamp(1.0, 1.35).toDouble();
+    // 집 도착 칸(큰 숫자 + "쯤 예정")은 최소 두 줄 높이
+    return 36 + 21 * s + 10 + (lines == 1 ? 58 : 77) * s;
+  }
+
   Color _dotColor(TripEvent e) => e.isNow
       ? AppColors.red
       : (e.isDone ? AppColors.navy : AppColors.faint);
@@ -268,8 +292,9 @@ class _NowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final who = trip.relation.isEmpty ? '${trip.elderName} 님' : trip.relation;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
       decoration: BoxDecoration(
         color: AppColors.navy,
         borderRadius: BorderRadius.circular(28),
@@ -278,15 +303,19 @@ class _NowTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '지금 ${trip.relation}${josa(trip.relation, '은', '는')}',
+            '지금 $who${josa(who, '은', '는')}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: Colors.white,
             ),
           ),
-          const Spacer(),
-          _FitStatus(text: trip.nowStatus),
+          const SizedBox(height: 10),
+          Expanded(
+            child: Align(alignment: Alignment.topLeft, child: _FitStatus(text: trip.nowStatus)),
+          ),
         ],
       ),
     );
@@ -300,7 +329,7 @@ class _FitStatus extends StatelessWidget {
 
   const _FitStatus({required this.text});
 
-  static const _style = TextStyle(
+  static const style = TextStyle(
     fontSize: 32,
     fontWeight: FontWeight.w900,
     color: Colors.white,
@@ -328,7 +357,7 @@ class _FitStatus extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       final scale = MediaQuery.textScalerOf(context);
       final painter = TextPainter(
-        text: TextSpan(text: text, style: _style),
+        text: TextSpan(text: text, style: style),
         textDirection: TextDirection.ltr,
         textScaler: scale,
         maxLines: 1,
@@ -338,7 +367,7 @@ class _FitStatus extends StatelessWidget {
       return FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
-        child: Text(oneLine ? text : _twoLines(text), style: _style, maxLines: 2),
+        child: Text(oneLine ? text : _twoLines(text), style: style, maxLines: 2),
       );
     });
   }
@@ -352,8 +381,12 @@ class _HomeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 큰 글자(14:30 / 진료 후) 한 줄 + 아래 작은 글자(쯤 예정 / 알려드려요) 한 줄.
+    // 큰 글자는 칸 폭에 꽉 차게 (넘치면 줄이고, 남으면 키움)
+    final big = trip.hasReturn ? formatHm(trip.homeTime) : '진료 후';
+    final small = trip.hasReturn ? '쯤 예정' : '알려드려요';
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
       decoration: BoxDecoration(
         color: AppColors.yellow,
         borderRadius: BorderRadius.circular(28),
@@ -363,40 +396,34 @@ class _HomeTile extends StatelessWidget {
         children: [
           const Text(
             '집 도착',
-            style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink),
+            maxLines: 1,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.ink),
           ),
-          const Spacer(),
-          // "14:30 예정" 한 줄. 칸이 좁으면 글자를 같이 줄여서 한 줄 유지
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  trip.hasReturn ? formatHm(trip.homeTime) : '진료 후',
-                  style: const TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.ink,
-                    height: 1,
-                    letterSpacing: -1.5,
-                    fontFeatures: [FontFeature.tabularFigures()],
+          const SizedBox(height: 10),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.contain,
+              alignment: Alignment.topLeft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    big,
+                    style: const TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.ink,
+                      height: 1.05,
+                      letterSpacing: -1.5,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  trip.hasReturn ? '예정' : '알려 드려요',
-                  style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ink),
-                ),
-              ],
+                  Text(
+                    small,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

@@ -103,7 +103,7 @@ class _GuardianLinkScreenState extends State<GuardianLinkScreen> {
             AuthListTile(
               icon: Icons.hourglass_top,
               title: '${w['elder_name']} 님',
-              trailing: const Tag(text: '기다리는 중', background: AppColors.yellowTint, foreground: AppColors.amber),
+              trailing: const Tag.warn('기다리는 중'),
             ),
           const SizedBox(height: 8),
         ],
@@ -113,7 +113,7 @@ class _GuardianLinkScreenState extends State<GuardianLinkScreen> {
           AuthListTile(
             icon: Icons.elderly,
             title: '${e['elder_name']} 님',
-            trailing: const Tag(text: '연결됨', background: AppColors.navyTint, foreground: AppColors.navy),
+            trailing: const Tag.done('연결됨'),
           ),
         const SizedBox(height: 4),
         Center(

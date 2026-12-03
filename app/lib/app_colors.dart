@@ -17,6 +17,9 @@ class AppColors {
   static const faint = Color(0xFFA9B6C8); // 아직 안 된 단계
   static const line = Color(0xFFD5DDE8);
   static const background = Color(0xFFF1F4F9);
+  static const green = Color(0xFF1B7F4B); // 보호자 역할·귀가 편·완료 글자 (DESIGN_v2 2장)
+  static const greenTint = Color(0xFFE3F4EA); // 위 태그 바탕
+  static const paleBlue = Color(0xFFC9D6EE); // 네이비 카드 위 보조 글자 (연파랑)
 
   // ── 옛 색 이름 (D가 만든 로그인·가입 화면이 씀). 새 색으로 연결해 둠 ──
   static const pine = navy;
