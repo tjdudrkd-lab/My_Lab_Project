@@ -17,9 +17,9 @@ DAY = "2026-11-20"
 db = store.get_store()
 
 
-def fails(fn, *args, kind):
+def fails(fn, *args, kind, **kw):
     try:
-        fn(*args)
+        fn(*args, **kw)
     except kind as e:
         return str(e)
     raise AssertionError("막혀야 하는데 통과함")
@@ -110,6 +110,16 @@ res = ot.send_guides(DAY2, "u_op", [r2])
 assert res["sent"] + len(res["failed"]) == 2, res
 assert len(ot.unsent(DAY2)) == (len(riders2) - 1) * 3
 print(f"   {DAY2}: 승인한 운행 탑승자 {len(riders2)}명만 보낼 대상")
+
+print("⑨ 고른 것만 보내기 · 보낸 것 다시 보내기")
+r3 = sorted(riders2)[-1]
+res = ot.send_guides(DAY2, "u_op", items=[{"reservation_id": r3, "target": "senior"}])
+assert res["sent"] + len(res["failed"]) == 1, res
+assert db.get("notifications", f"{DAY2}_{r3}_guardian").get("send_status", "") == ""   # 안 고른 건 그대로
+print("  ", fails(ot.send_guides, DAY2, "u_op", items=[{"reservation_id": r3, "target": "senior"}], kind=ValueError))
+res = ot.send_guides(DAY2, "u_op", items=[{"reservation_id": r3, "target": "senior"}], resend=True)
+assert res["sent"] == 1 and db.get("notifications", f"{DAY2}_{r3}_senior")["send_count"] == 2, res
+print("   다시 보냄: send_count 2")
 
 store._store.path.unlink(missing_ok=True)
 print("\n운영자 도구 시험 모두 통과 ✅")

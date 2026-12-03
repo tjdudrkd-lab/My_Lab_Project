@@ -54,17 +54,42 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // DESIGN_v2 4-1: 로고 · 큰 제목 · 입력칸 2개 · (빈 공간) · 맨 아래 [로그인] 84 + "처음 오셨나요? 회원가입"
     return AuthPage(
       showBack: false,
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WideButton(label: '로그인', busy: _busy, height: 84, onPressed: _login),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('처음 오셨나요?', style: TextStyle(fontSize: 15, color: AppColors.sub)),
+              TextButton(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupTypeScreen())),
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 40)),
+                child: const Text('회원가입',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                        decoration: TextDecoration.underline,
+                        decorationColor: AppColors.navy)),
+              ),
+            ],
+          ),
+        ],
+      ),
       children: [
         const Row(children: [HangeoleumLogo(), Spacer(), SettingsButton()]),
-        const SizedBox(height: 32),
+        const SizedBox(height: 28),
         if (widget.notice != null) NoticeBox(widget.notice!),
-        // 첫 화면(역할 고르기)과 같은 큰 제목
         const Text.rich(
           TextSpan(
             style: TextStyle(
-              fontSize: 36,
+              fontSize: 38,
               fontWeight: FontWeight.w900,
               color: AppColors.ink,
               height: 1.25,
@@ -76,34 +101,13 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 36),
-        LabeledField(label: '휴대폰 번호', controller: _phone, hint: '01012345678', helper: '예: 01012345678 (- 없이 숫자만)', digits: 11),
+        const SizedBox(height: 28),
+        LabeledField(label: '휴대폰 번호', controller: _phone, hint: '예: 01012345678 (- 없이 숫자만)', digits: 11),
         LabeledField(
           label: '비밀번호',
           controller: _password,
           hint: '어르신은 숫자 6자리',
           obscure: true,
-        ),
-        const SizedBox(height: 6),
-        WideButton(label: '로그인', busy: _busy, onPressed: _login),
-        const SizedBox(height: 28),
-        const Row(
-          children: [
-            Expanded(child: Divider(color: AppColors.line, thickness: 1.5)),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12),
-              child: Text('처음 오셨나요?',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.sub)),
-            ),
-            Expanded(child: Divider(color: AppColors.line, thickness: 1.5)),
-          ],
-        ),
-        const SizedBox(height: 16),
-        WideButton(
-          label: '회원가입',
-          outlined: true,
-          color: AppColors.navy,
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignupTypeScreen())),
         ),
       ],
     );
