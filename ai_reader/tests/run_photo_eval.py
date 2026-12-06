@@ -7,9 +7,12 @@
 
   python tests/run_photo_eval.py              # 깨끗한 사진 + 휴대폰 사진, 시험 파일 전부
   python tests/run_photo_eval.py --keep       # 만든 사진을 tests/photo_cases/ 에 남기기
+  python tests/run_photo_eval.py --llm --photos tests/photo_cases
+      # 클로드(LLM)가 사진 글자를 옮겨 적고 같은 규칙으로 판독 (ANTHROPIC_API_KEY 필요, tesseract·playwright 필요 없음)
+      # --photos: 미리 만든 사진(<id>_clean.png, <id>_phone.jpg)을 그대로 씀 → 무료 OCR과 같은 사진으로 비교
 
 필요한 것: tesseract (한국어 kor), opencv-python, playwright(종이 그림 만들 때).
-결과: tests/results_photo_ocr.md, tests/results_photo_ocr.json
+결과: tests/results_photo_ocr.md, .json  (--llm 이면 tests/results_photo_llm.md, .json)
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from ai_reader import read_receipt, read_text  # noqa: E402
+from ai_reader import config, llm, ocr  # noqa: E402
 from ai_reader.local_ocr import ocr_available, ocr_image_detail  # noqa: E402
 
 HERE = Path(__file__).parent
@@ -104,11 +108,26 @@ def judge(func: str, text: str, today: date) -> dict:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", action="store_true", help="만든 사진을 tests/photo_cases/ 에 남기기")
+    ap.add_argument("--llm", action="store_true", help="무료 OCR 대신 클로드(LLM)가 사진 글자를 옮겨 적기")
+    ap.add_argument("--photos", help="미리 만든 사진 폴더 (<id>_clean.png, <id>_phone.jpg). 주면 새로 만들지 않음")
     args = ap.parse_args()
-    if not ocr_available():
+    if args.llm:
+        if not llm.available():
+            sys.exit("ANTHROPIC_API_KEY 가 없어요. 터미널에서 $env:ANTHROPIC_API_KEY=\"키\" 를 먼저 입력해 주세요.")
+    elif not ocr_available():
         sys.exit("tesseract(한국어 kor)가 없어요. README '사진 판독 (API 없이)' 를 보고 설치해 주세요.")
 
-    work = HERE / "photo_cases" if args.keep else Path(tempfile.mkdtemp())
+    def read_image(png_bytes: bytes) -> dict:
+        """사진 → {text, unsure}. 서버와 같은 길: 클로드면 ocr.read_photo, 아니면 무료 OCR."""
+        if args.llm:
+            try:
+                return {"text": ocr.read_photo(png_bytes)["text"], "unsure": []}
+            except ocr.PhotoReadingUnavailable as e:   # 못 읽으면 빈 글자 → 판독이 '확인 필요'
+                print(f"   (사진 못 읽음: {e})")
+                return {"text": "", "unsure": []}
+        return ocr_image_detail(png_bytes)
+
+    work = Path(args.photos) if args.photos else (HERE / "photo_cases" if args.keep else Path(tempfile.mkdtemp()))
     work.mkdir(exist_ok=True)
     rows, total = [], {"clean": [0, 0], "phone": [0, 0], "base": [0, 0]}
     silent = {"clean": 0, "phone": 0}  # 틀린 값인데 "정상"(바로 확정)으로 나온 서류
@@ -117,18 +136,20 @@ def main():
         data = json.loads((HERE / fname).read_text(encoding="utf-8"))
         today = date.fromisoformat(data["today"])
         cases = data["cases"]
-        render_papers(cases, work)
+        if not args.photos:
+            render_papers(cases, work)
         for c in cases:
             fields = [f for f in FIELDS[func] if f in c["expect"]]
             base = judge(func, c["text"], today)  # 글자 그대로 넣었을 때 (사진 없이)
             clean = cv2.imread(str(work / f"{c['id']}_clean.png"))
-            phone = phone_photo(clean, c["id"])
-            if args.keep:
+            ready = work / f"{c['id']}_phone.jpg"
+            phone = cv2.imread(str(ready)) if args.photos and ready.exists() else phone_photo(clean, c["id"])
+            if args.keep and not args.photos:
                 cv2.imwrite(str(work / f"{c['id']}_phone.jpg"), phone)
             row = {"set": fname, "id": c["id"], "kind": c.get("kind", ""), "fields": fields}
             for name, img in (("clean", clean), ("phone", phone)):
-                ok_, buf = cv2.imencode(".png", img)
-                det = ocr_image_detail(buf.tobytes())
+                ok_, buf = cv2.imencode(".png" if name == "clean" else ".jpg", img)
+                det = read_image(buf.tobytes())
                 got = judge(func, det["text"], today)
                 if det["unsure"]:  # 서버와 똑같이: 자신 없는 숫자가 있으면 '확인 필요' (운영자가 봄)
                     got = {**got, "status": "확인 필요"}
@@ -151,7 +172,9 @@ def main():
     pct = lambda a: f"{a[0]}/{a[1]} ({a[0] / a[1] * 100:.0f}%)"  # noqa: E731
     docs = len(rows)
     ok_docs = {k: sum(1 for r in rows if not r[k]) for k in ("clean", "phone")}
-    md = [f"# 사진 판독 시험 (API 없이: Tesseract OCR + 규칙 판독)\n",
+    title = (f"클로드({config.OCR_MODEL})가 글자 옮겨 적기 + 규칙 판독" if args.llm
+             else "API 없이: Tesseract OCR + 규칙 판독")
+    md = [f"# 사진 판독 시험 ({title})\n",
           f"기준일 {date.today()} · 서류 {docs}장 (A 시험 파일 4개: 예약 문장·영수증, 원래 정답 그대로)\n",
           "| 입력 | 항목 정확도 | 서류 전부 맞음 | 틀린 값으로 바로 확정 | 흐림 → 확인 필요 |", "|---|---|---|---|---|",
           f"| 글자 그대로 (사진 없이, 비교용) | {pct(total['base'])} | – | – | – |",
@@ -166,8 +189,9 @@ def main():
             md.append(f"| {r['id']} | {r['kind']} | {f(r['clean'])} | {f(r['phone'])} |")
     md += ["", "사진은 실제 사진이 아니라 시험 서류 글자로 만든 그림이에요. 실제 휴대폰 사진은 조명·구김에 따라 더 낮을 수 있어요.",
            "틀린 서류는 대부분 '확인 필요'가 되어 운영자가 고쳐요 (잘못된 시각으로 바로 확정되는지가 더 중요)."]
-    (HERE / "results_photo_ocr.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    (HERE / "results_photo_ocr.json").write_text(json.dumps({"total": total, "silent": silent, "flagged": flagged, "rows": rows}, ensure_ascii=False,
+    out = "results_photo_llm" if args.llm else "results_photo_ocr"
+    (HERE / f"{out}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    (HERE / f"{out}.json").write_text(json.dumps({"total": total, "silent": silent, "flagged": flagged, "rows": rows}, ensure_ascii=False,
                                                             indent=1, default=str), encoding="utf-8")
     print("\n" + "\n".join(md[2:7]))
 

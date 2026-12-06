@@ -23,12 +23,14 @@ def _post(body: dict) -> dict:
     if not config.LLM_API_KEY:
         raise LLMUnavailable("ANTHROPIC_API_KEY 환경변수가 없음")
     req = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages",
+        f"{config.LLM_BASE_URL}/v1/messages",
         data=json.dumps(body).encode("utf-8"),
         headers={
             "x-api-key": config.LLM_API_KEY,
             "anthropic-version": "2023-06-01",
             "content-type": "application/json",
+            # 기본 'Python-urllib' 이름은 일부 API 게이트웨이(MonoRouter 등)가 막아서(403 · error code 1010) 우리 이름을 밝힘
+            "user-agent": "hangeoleum-ai-reader/1.0",
         },
     )
     try:

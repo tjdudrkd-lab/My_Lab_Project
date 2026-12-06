@@ -58,6 +58,9 @@ CENTER_PHONE = "033-000-0000"
 
 # LLM 설정 (키는 환경변수로만! 코드·GitHub에 넣지 않기)
 LLM_API_KEY = os.environ.get("ANTHROPIC_API_KEY")
+# API 주소. 기본은 Anthropic. 프로그램에서 받은 MonoRouter 키를 쓰면
+#   ANTHROPIC_BASE_URL=https://monogpt.kr/api/monorouter/v1/anthropic  (모델 ID도 MonoRouter 화면에 나온 이름으로)
+LLM_BASE_URL = os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com").rstrip("/")
 LLM_MODEL = os.environ.get("AI_READER_MODEL", "claude-haiku-5-5")
 LLM_TIMEOUT = 60
 # 사진 → 글자 옮겨 적기 모델 (작은 글씨·손글씨가 많아 큰 모델을 기본값으로)
