@@ -3,6 +3,8 @@
 - GET /locations/my-elder/map : D 의 location.my_elder (보호자 권한·탑승 중일 때만·20분 지나면 지움) 결과에
   지도용 정보를 더함 → 도착지(병원/집 앞 거점), 도착 예상·안내 문장(B live.rider_live), 실제 도로 선(B route_paths)
 - GET /map : 카카오 지도 페이지. 앱(보호자 화면)이 화면 안에 띄움. ?demo=1 이면 체험용 가짜 차
+- GET /locations/vehicles/{차량}/map : 운영자: 그 차가 지금 어디쯤인지 (기사가 [운행 시작]한 동안만). 같은 /map 페이지에
+  #vehicle=V1 로 열면 이 주소를 씀
 - GET /route-map : 기사 길안내 지도. 운행 하나의 정류장 순서대로 번호 + 지나갈 길을 점선으로
   (B 의 route_paths 도로 좌표, 없으면 곧은 점선). 주소 #seq=S1,S3,WJSV&times=09:00,09:20,10:00&title=...
   정류장 id·시각만 받아서 개인정보 없음 → 로그인 없이 열림
@@ -22,6 +24,7 @@ except ImportError:  # 시험용 FastAPI 흉내(_fake_fastapi.py)에는 없어�
         def __init__(self, content="", **_):
             self.body = content.encode("utf-8")
 
+import access  # D: 역할 확인
 import auth
 import location  # D: 차량 위치 저장·삭제·보호자 권한
 from auth_routes import current_user
@@ -159,6 +162,54 @@ def get_elder_map(user=Depends(current_user)):
         raise HTTPException(e.status, e.message)
 
 
+def vehicle_map(user, vehicle, now=None):
+    """운영자: 차 한 대의 지금 위치 (보호자 지도와 같은 모양 {"elders": [...]}, 이름은 비움).
+    위치는 D 의 location 규칙 그대로: 기사가 운행 시작한 동안만 · 20분 넘게 멈추면 지움"""
+    access.need_role(user, "operator")
+    now = location._now(now)
+    car = location._car(vehicle)
+    loc = location._fresh(vehicle, now)
+    if loc is None:
+        return {"elders": [{"riding": False, "vehicle": vehicle, "elder_name": "",
+                            "message": f"{car}는 지금 위치가 없어요. 기사님이 [운행 시작]을 누르면 보여요"}]}
+    trip = _trip(loc.get("date", ""), loc.get("trip_id", "")) or {}
+    try:
+        received = datetime.fromisoformat(loc.get("updated_at", ""))
+    except ValueError:
+        received = now
+    if received.tzinfo is None:
+        received = received.replace(tzinfo=KST)
+    minutes = max(0, int((now - received).total_seconds() // 60))
+    out_leg = trip.get("direction", loc.get("leg")) != "오는편"
+    if out_leg:
+        dest, eta, word = _hospital(), trip.get("arrive_time", ""), "병원 도착"
+    else:
+        last = (trip.get("stops") or [{}])[-1]
+        sp = STOPS.get(last.get("stop", ""), {})
+        dest = {"name": last.get("stop_name", ""), "lat": sp.get("lat"), "lng": sp.get("lng")}
+        eta, word = last.get("time", ""), "마지막 정류장 도착"
+    path = []
+    if _live is not None and trip:
+        try:
+            path = _live.trip_path(trip) or []
+        except Exception:  # noqa: BLE001
+            path = []
+    return {"elders": [{
+        "riding": True, "vehicle": vehicle, "elder_name": "", "lat": loc["lat"], "lng": loc["lng"],
+        "updated_at": loc.get("updated_at"), "minutes_ago": minutes, "trip_id": loc.get("trip_id"),
+        "leg": "가는편" if out_leg else "오는편", "destination": dest, "eta": eta, "eta_minutes": None,
+        "message": f"{word} 예정 {eta}" if eta else "운행 중이에요", "path": path,
+    }]}
+
+
+@router.get("/locations/vehicles/{vehicle}/map", summary="운영자: 차 한 대의 지금 위치 (운행 중일 때만) [운영자]")
+def get_vehicle_map(vehicle: str, user=Depends(current_user)):
+    try:
+        return vehicle_map(user, vehicle)
+    except auth.AuthError as e:
+        raise HTTPException(e.status, e.message)
+
+
 # ---------- 지도 페이지 (카카오) ----------
 def kakao_key():
     key = os.environ.get("KAKAO_JS_KEY")
@@ -255,6 +306,7 @@ const H = new URLSearchParams(location.hash.slice(1));  // 앱은 #token=... 으
 const TOKEN = H.get('token') || Q.get('token') || '';
 const ELDER = H.get('elder') || Q.get('elder') || '';
 const NAME = H.get('name') || Q.get('name') || '';
+const VEHICLE = H.get('vehicle') || Q.get('vehicle') || '';   // 운영자: 차 한 대 보기
 const DEMO = Q.get('demo') === '1';
 const $ = (id) => document.getElementById(id);
 const short = (name) => (name || '').replace(' 행정복지센터 앞', '');
@@ -376,7 +428,8 @@ function showCar(d) {
   if (follow) fit();
   whereText(d.lat, d.lng);
   const ago = d.minutes_ago === 0 ? '방금' : d.minutes_ago + '분 전';
-  say((d.elder_name ? d.elder_name + ' 님 · ' : '') + text + '에 타고 이동 중', d.message + ' · ' + ago + ' 위치');
+  say(VEHICLE ? text + ' 운행 중' : (d.elder_name ? d.elder_name + ' 님 · ' : '') + text + '에 타고 이동 중',
+      d.message + ' · ' + ago + ' 위치');
 }
 
 function hideCar() {
@@ -405,7 +458,8 @@ async function refresh() {
     return;
   }
   try {
-    const r = await fetch('/locations/my-elder/map', {headers: {Authorization: 'Bearer ' + TOKEN}});
+    const url = VEHICLE ? '/locations/vehicles/' + encodeURIComponent(VEHICLE) + '/map' : '/locations/my-elder/map';
+    const r = await fetch(url, {headers: {Authorization: 'Bearer ' + TOKEN}});
     const data = await r.json();
     if (!r.ok) { say('위치를 볼 수 없어요', data.detail || ''); return; }
     const list = data.elders || [];

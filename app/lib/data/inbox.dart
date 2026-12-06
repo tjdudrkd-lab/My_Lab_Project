@@ -20,10 +20,20 @@ class Inbox {
       case 'driver':
         return _repo.getDriverInbox();
       case 'operator':
-        return _repo.getOperatorTodos();
+        return _operator();
       default:
         return Future.value(const []);
     }
+  }
+
+  /// 운영자: 할 일 + 오늘 탑승 확인 (탑승 기록을 못 불러와도 할 일은 보여 줌)
+  static Future<List<AppNotification>> _operator() async {
+    final todos = await _repo.getOperatorTodos();
+    List<AppNotification> boardings = const [];
+    try {
+      boardings = await _repo.getOperatorBoardings();
+    } catch (_) {}
+    return [...todos, ...boardings];
   }
 
   /// 여러 역할이면 합쳐서. 할 일(운영자)이 맨 위, 나머지는 최신순.

@@ -66,29 +66,54 @@ class HangeoleumApp extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
         // 확인 창 (승인할까요?, 안내문 고치기 등): 흰 둥근 카드 + 굵은 제목
+        // (DESIGN_v2 5장) 모서리 28, 제목 20 w900, 본문 15 sub
         dialogTheme: DialogThemeData(
           backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
           titleTextStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.ink),
-          contentTextStyle: const TextStyle(fontSize: 16, height: 1.5, color: AppColors.sub),
+          contentTextStyle: const TextStyle(fontSize: 15, height: 1.5, color: AppColors.sub),
         ),
         // 아래에서 올라오는 고르기 창 (사진/글자 고르기 등)
         bottomSheetTheme: const BottomSheetThemeData(
           backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         ),
+        // 확인 쪽 버튼: navy 알약 높이 48 (되돌릴 수 없는 것은 화면에서 night 로)
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.navy,
             foregroundColor: Colors.white,
+            minimumSize: const Size(88, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: const StadiumBorder(),
           ),
         ),
+        // 취소 쪽: 글자 버튼 sub
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
-            foregroundColor: AppColors.navy,
+            foregroundColor: AppColors.sub,
+            minimumSize: const Size(64, 48),
             textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+        ),
+        // 입력칸 공통 (DESIGN_v2 4-1): 흰 바탕 + line 2px, 모서리 16
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          hintStyle: const TextStyle(color: AppColors.faint, fontWeight: FontWeight.w600),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: AppColors.line, width: 2),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: AppColors.line, width: 2),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: AppColors.navy, width: 2),
           ),
         ),
         checkboxTheme: CheckboxThemeData(

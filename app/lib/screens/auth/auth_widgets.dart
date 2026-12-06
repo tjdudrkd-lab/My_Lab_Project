@@ -12,19 +12,21 @@ void showMessage(BuildContext context, String message) {
     ..showSnackBar(SnackBar(content: Text(message, style: const TextStyle(fontSize: 16))));
 }
 
-/// 기본 화면: 앱 공통 틀(AppPage)과 같은 폭·배경·위 줄
+/// 기본 화면: 앱 공통 틀(AppPage)과 같은 폭·배경·위 줄. bottom 은 맨 아래 고정 버튼 (DESIGN_v2 P10)
 class AuthPage extends StatelessWidget {
   final String? title;
   final List<Widget> children;
   final bool showBack;
+  final Widget? bottom;
 
-  const AuthPage({super.key, this.title, required this.children, this.showBack = true});
+  const AuthPage({super.key, this.title, required this.children, this.showBack = true, this.bottom});
 
   @override
   Widget build(BuildContext context) {
     return AppPage(
       top: showBack ? AppTopBar(title: title ?? '') : null,
-      padding: EdgeInsets.fromLTRB(20, showBack ? 4 : 28, 20, 32),
+      padding: EdgeInsets.fromLTRB(20, showBack ? 4 : 28, 20, 24),
+      bottom: bottom,
       children: children,
     );
   }
@@ -102,10 +104,10 @@ class AuthEmptyText extends StatelessWidget {
   }
 }
 
-/// 입력칸 공통 모양: 흰 바탕 · 둥근 모서리 · 연한 테두리 · 누르면 네이비 테두리
+/// 입력칸 공통 모양 (DESIGN_v2 4-1): 흰 바탕 · 모서리 16 · line 2px · 누르면 네이비 테두리 · 높이 58
 InputDecoration authInputDecoration({String? hint, String? helper}) {
   OutlineInputBorder border(Color c, double w) =>
-      OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: c, width: w));
+      OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c, width: w));
   return InputDecoration(
     hintText: hint,
     hintStyle: const TextStyle(color: AppColors.faint, fontWeight: FontWeight.w500),
@@ -115,9 +117,9 @@ InputDecoration authInputDecoration({String? hint, String? helper}) {
     counterText: '',
     filled: true,
     fillColor: Colors.white,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-    border: border(AppColors.line, 1.5),
-    enabledBorder: border(AppColors.line, 1.5),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+    border: border(AppColors.line, 2),
+    enabledBorder: border(AppColors.line, 2),
     focusedBorder: border(AppColors.navy, 2),
   );
 }
@@ -158,7 +160,7 @@ class LabeledField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink)),
+          Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink)),
           const SizedBox(height: 8),
           TextField(
             controller: controller,
@@ -168,7 +170,7 @@ class LabeledField extends StatelessWidget {
                 ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(digits)]
                 : null,
             onChanged: onChanged,
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: AppColors.ink),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.ink),
             decoration: authInputDecoration(hint: hint, helper: helper).copyWith(suffixIcon: suffix),
           ),
         ],
@@ -201,14 +203,14 @@ class LabeledDropdown extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink)),
+          Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink)),
           const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: value == null ? AppColors.line : AppColors.navy, width: value == null ? 1.5 : 2),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: value == null ? AppColors.line : AppColors.navy, width: 2),
             ),
             child: DropdownButton<String>(
               isExpanded: true,
@@ -231,7 +233,7 @@ class LabeledDropdown extends StatelessWidget {
   }
 }
 
-/// 동의·선택 체크 (흰 카드 안 큰 체크 상자)
+/// 동의·선택 체크 (흰 카드: 왼쪽 글자 · 오른쪽 체크 칸 30, 켜면 네이비 + 흰 체크)
 class AuthCheck extends StatelessWidget {
   final String text;
   final bool value;
@@ -243,7 +245,7 @@ class AuthCheck extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(18),
-      side: BorderSide(color: value ? AppColors.navy : AppColors.line, width: value ? 2 : 1.5),
+      side: BorderSide(color: value ? AppColors.navy : AppColors.line, width: 2),
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -254,16 +256,15 @@ class AuthCheck extends StatelessWidget {
           customBorder: shape,
           onTap: () => onChanged(!value),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
             child: Row(
               children: [
-                Icon(value ? Icons.check_box : Icons.check_box_outline_blank,
-                    color: value ? AppColors.navy : AppColors.faint, size: 28),
-                const SizedBox(width: 10),
                 Expanded(
                   child: Text(text,
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink, height: 1.4)),
                 ),
+                const SizedBox(width: 8),
+                CheckBox30(value: value, onChanged: onChanged),
               ],
             ),
           ),
@@ -273,8 +274,8 @@ class AuthCheck extends StatelessWidget {
   }
 }
 
-/// 꽉 찬 큰 버튼 (진행 중이면 빙글빙글). 모양은 앱의 PillButton 과 같음
-/// outlined=true: 흰 바탕 + 연한 테두리 + color 글자
+/// 꽉 찬 큰 버튼 (진행 중이면 빙글빙글). 모양은 앱의 PillButton 과 같음 (모서리 22, 높이 62)
+/// outlined=true: 흰 바탕 + 연한 테두리 + color 글자. 누를 수 없으면 line 바탕 + sub 글자
 class WideButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -290,39 +291,40 @@ class WideButton extends StatelessWidget {
     this.busy = false,
     this.outlined = false,
     this.color = AppColors.navy,
-    this.height = 60,
+    this.height = 62,
   });
 
   @override
   Widget build(BuildContext context) {
-    final fg = outlined ? color : Colors.white;
+    final off = onPressed == null;
+    final fg = off ? AppColors.sub : (outlined ? color : (color == AppColors.yellow ? AppColors.ink : Colors.white));
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: outlined ? const BorderSide(color: AppColors.line, width: 1.5) : BorderSide.none,
+      borderRadius: BorderRadius.circular(height >= 80 ? 26 : 22),
+      side: outlined && !off ? const BorderSide(color: AppColors.line, width: 2) : BorderSide.none,
     );
     final enabled = onPressed != null && !busy;
-    return Opacity(
-      opacity: onPressed == null ? 0.5 : 1,
-      child: SizedBox(
-        height: height,
-        width: double.infinity,
-        child: Material(
-          color: outlined ? Colors.white : color,
-          shape: shape,
-          child: InkWell(
-            customBorder: shape,
-            onTap: enabled ? onPressed : null,
-            child: Center(
-              child: busy
-                  ? SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3, color: fg))
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(label,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          style: TextStyle(fontSize: height < 56 ? 17 : 19, fontWeight: FontWeight.w800, color: fg)),
-                    ),
-            ),
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: Material(
+        color: off ? AppColors.line : (outlined ? Colors.white : color),
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: enabled ? onPressed : null,
+          child: Center(
+            child: busy
+                ? SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3, color: fg))
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(label,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        style: TextStyle(
+                            fontSize: height >= 80 ? 23 : (height < 56 ? 16 : 17),
+                            fontWeight: height >= 80 ? FontWeight.w900 : FontWeight.w800,
+                            color: fg)),
+                  ),
           ),
         ),
       ),

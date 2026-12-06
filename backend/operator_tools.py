@@ -9,6 +9,7 @@
 - 안내문 보내기: 승인한 운행 탑승자의 '전날안내'를 운영자가 [보내기]로 보냄 (D notify.send_notification).
   보내기 전에는 어르신·보호자·기사 앱 알림함에 안 보임. 변경안내·탑승알림은 지금처럼 바로 보임.
   보낸 결과: send_status "보냄" / "못 보냄"(보호자 연결 없음 등 → send_detail 에 이유, 전화로 안내)
+- 고른 안내문만 보내기 (앱 체크 칸) · 못 보낸 것 다시 · 이미 보낸 것도 resend=True 로 한 번 더 (send_count 기록)
 - 안 보낸 안내문 목록: 오늘 이후 날짜에서 승인했는데 아직 안 보낸 전날안내 → 운영자 알림
 
 AI 운영 매니저 계획(plan["manager"])은 매니저 승인(/manager/{날짜}/approve)으로 한 번에 승인함.
@@ -199,6 +200,8 @@ KST = timezone(timedelta(hours=9))
 
 class SendIn(BaseModel):
     reservation_ids: list[str] = []   # 비우면 보낼 수 있는 것 전부
+    items: list[dict] = []            # 고른 안내문만 [{"reservation_id": .., "target": "senior"}] (앱 체크 칸)
+    resend: bool = False              # 고른 것 중 이미 보낸 안내문도 다시 보냄
 
 
 def _riders(plan, trip_ids):
@@ -223,14 +226,34 @@ def unsent(date, plan=None):
             if n.get("reservation_id") in riders and _waiting(n)]
 
 
-def send_guides(date, operator_id, reservation_ids=None):
-    """[보내기]: 안 보낸 전날안내를 보내고 결과를 기록. 보낸 뒤에는 고칠 수 없음 (edit_guide 가 막음)"""
+def _picked(date, plan, items, resend):
+    """앱에서 체크한 안내문: 승인한 운행 탑승자의 전날안내 중 안 보낸 것 · 못 보낸 것 (+resend 면 보낸 것)"""
+    want = {(i.get("reservation_id"), i.get("target")) for i in items}
+    riders = _riders(plan, approved_trips(date, plan))
+    out = []
+    for n in service.list_notifications(date=date):
+        if (n.get("reservation_id"), n.get("target")) not in want or n.get("reservation_id") not in riders:
+            continue
+        if n.get("type", FIRST) != FIRST:
+            continue
+        st = n.get("send_status") or ""
+        if _waiting(n) or st == "못 보냄" or (resend and (st == "보냄" or n.get("sent") is True)):
+            out.append(n)
+    return out
+
+
+def send_guides(date, operator_id, reservation_ids=None, items=None, resend=False):
+    """[보내기]: 안 보낸 전날안내를 보내고 결과를 기록. 보낸 뒤에는 고칠 수 없음 (edit_guide 가 막음).
+    items 를 주면 고른 것만 (못 보낸 것 다시 보내기, resend=True 면 보낸 것도 한 번 더)"""
     plan = service.get_plan(date)
     if plan is None:
         raise LookupError("그 날짜의 운행 계획이 없어요.")
-    notes = unsent(date, plan)
-    if reservation_ids:
-        notes = [n for n in notes if n.get("reservation_id") in set(reservation_ids)]
+    if items:
+        notes = _picked(date, plan, items, resend)
+    else:
+        notes = unsent(date, plan)
+        if reservation_ids:
+            notes = [n for n in notes if n.get("reservation_id") in set(reservation_ids)]
     if not notes:
         raise ValueError("보낼 안내문이 없어요. 승인한 운행의 안내문만 보낼 수 있어요.")
     if notify is None:
@@ -243,7 +266,8 @@ def send_guides(date, operator_id, reservation_ids=None):
             res = notify.send_notification(n)
         except Exception as e:  # noqa: BLE001  한 건이 고장 나도 나머지는 보냄
             res = {"ok": False, "detail": f"보내다가 오류: {e}"}
-        fields = {"sent_at": at, "sent_by": operator_id, "send_detail": res.get("detail", "")}
+        fields = {"sent_at": at, "sent_by": operator_id, "send_detail": res.get("detail", ""),
+                  "send_count": int(n.get("send_count") or 0) + 1}
         if res.get("ok"):
             store.update("notifications", doc_id, {**fields, "sent": True, "send_status": "보냄",
                                                    "channel": res.get("channel", "app")})
@@ -259,7 +283,7 @@ def send_guides(date, operator_id, reservation_ids=None):
 def post_send_guides(date: str, body: SendIn, user=Depends(current_user)):
     _operator(user)
     try:
-        return send_guides(date, user["uid"], body.reservation_ids)
+        return send_guides(date, user["uid"], body.reservation_ids, body.items, body.resend)
     except LookupError as e:
         raise HTTPException(404, str(e))
     except ValueError as e:

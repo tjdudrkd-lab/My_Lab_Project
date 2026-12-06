@@ -16,6 +16,7 @@ import '../widgets/notification_bell.dart';
 import '../widgets/settings_button.dart';
 import '../widgets/timeline.dart';
 import 'elder_result_screen.dart';
+import 'receipt_screen.dart';
 import 'ticket_screen.dart';
 
 /// 2 어르신 홈: 오늘 일정 타임라인 + 서류 찍기
@@ -110,7 +111,7 @@ class _ElderScreenState extends State<ElderScreen> {
               ),
               _SheetItem(
                 icon: Icons.keyboard_outlined,
-                label: '글자로 입력 (테스트용)',
+                label: '글자로 입력',
                 onTap: () => Navigator.pop(ctx, 'text'),
               ),
             ],
@@ -152,55 +153,24 @@ class _ElderScreenState extends State<ElderScreen> {
     return file.readAsBytes();
   }
 
-  /// 카메라 / 앨범 고르기
-  Future<ImageSource?> _askSource(String title) {
-    return showModalBottomSheet<ImageSource>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: Text(
-                  title,
-                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
-                ),
-              ),
-              _SheetItem(
-                icon: Icons.photo_camera_outlined,
-                label: '카메라로 찍기',
-                onTap: () => Navigator.pop(ctx, ImageSource.camera),
-              ),
-              _SheetItem(
-                icon: Icons.photo_library_outlined,
-                label: '앨범에서 고르기',
-                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _pickDocument(ImageSource source) async {
     final bytes = await _pickPhoto(source);
     if (bytes == null) return;
     await _read(() => _repo.readDocument(bytes));
   }
 
-  /// 진료 끝: 영수증 사진 → 귀가 차 시각 확정 + 다음 예약 자동 등록 (서버 /receipts/photo)
+  /// 진료 끝: 영수증 화면(찍기·앨범·글자) → 사진이면 귀가 차 시각 확정 + 다음 예약 자동 등록 (서버 /receipts/photo)
   Future<void> _pickReceipt() async {
-    final source = await _askSource('영수증을 어떻게 넣을까요?');
-    if (source == null || !mounted) return;
+    final choice = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const ReceiptScreen()),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'text') {
+      await _finishVisit();
+      return;
+    }
+    final source = choice == 'camera' ? ImageSource.camera : ImageSource.gallery;
     final bytes = await _pickPhoto(source);
     if (bytes == null || !mounted) return;
     setState(() {
@@ -225,50 +195,8 @@ class _ElderScreenState extends State<ElderScreen> {
     }
   }
 
-  /// 타임라인의 "진료 끝났어요": 영수증 사진 또는 글자
-  Future<void> _finishVisitMenu() async {
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: Text(
-                  '병원비 영수증을 보내 주세요',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
-                ),
-              ),
-              _SheetItem(
-                icon: Icons.receipt_long_outlined,
-                label: '영수증 사진 보내기',
-                onTap: () => Navigator.pop(ctx, 'photo'),
-              ),
-              _SheetItem(
-                icon: Icons.keyboard_outlined,
-                label: '글자로 입력 (테스트용)',
-                onTap: () => Navigator.pop(ctx, 'text'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (!mounted || choice == null) return;
-    if (choice == 'photo') {
-      await _pickReceipt();
-    } else {
-      await _finishVisit();
-    }
-  }
+  /// 타임라인의 "진료 끝났어요": 영수증 화면으로
+  Future<void> _finishVisitMenu() => _pickReceipt();
 
   /// 진료 끝: 영수증 글자 → 귀가 차 시각 확정 + 다음 예약 자동 등록
   Future<void> _finishVisit() async {
@@ -280,7 +208,7 @@ class _ElderScreenState extends State<ElderScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('영수증 글자를 넣어 주세요 (테스트용)',
+            const Text('영수증에 적힌 글자를 넣어 주세요',
                 style: TextStyle(fontSize: 14, color: AppColors.sub)),
             const SizedBox(height: 10),
             TextField(
@@ -288,7 +216,6 @@ class _ElderScreenState extends State<ElderScreen> {
               maxLines: 5,
               autofocus: true,
               decoration: const InputDecoration(
-                border: OutlineInputBorder(),
                 hintText:
                     '예: 원주세브란스기독병원 진료비 영수증\n수납일시 2026-11-20 13:42\n다음 진료 예약: 2026-12-03 오전 10:30',
               ),
@@ -335,48 +262,22 @@ class _ElderScreenState extends State<ElderScreen> {
     }
   }
 
-  Future<void> _showReceiptResult(ReceiptResult r) {
-    final lines = <String>[];
-    if (!r.ok) {
-      lines.add('진료 기록을 찾지 못했어요. 운영센터에서 확인할게요.');
-      // 테스트할 때 원인을 알 수 있게 서버가 준 이유를 같이 보여줌
-      if (r.issues.isNotEmpty) lines.add('(확인할 점: ${r.issues.join(', ')})');
-    } else if (r.returnStatus == '대체 수단 필요') {
-      lines.add('오늘 셔틀 운행이 끝났어요. 운영센터에서 바로 연락드릴게요.');
-    } else if (r.returnDepart.isNotEmpty) {
-      lines.add('돌아오는 차는 ${formatTime(r.returnDepart)}에 병원 정문 앞에서 출발해요.');
-    }
-    if (r.nextDate.isNotEmpty) {
-      lines.add('다음 병원 예약 ${formatShortDate(r.nextDate)} ${formatTime(r.nextTime)}도 넣어 두었어요.');
-    }
-    if (lines.isEmpty) lines.add('받았어요.');
-    return showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('수고하셨어요'),
-        content: Text(lines.join('\n\n'),
-            style: const TextStyle(fontSize: 18, height: 1.5)),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('확인'),
-          ),
-        ],
-      ),
-    );
-  }
+  /// 귀가 차 확정 화면 (수고하셨어요 · 돌아오는 차 · 다음 예약)
+  Future<void> _showReceiptResult(ReceiptResult r) => Navigator.push<void>(
+        context,
+        MaterialPageRoute(builder: (_) => ReceiptResultScreen(result: r)),
+      );
 
   Future<void> _typeText() async {
     final text = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('글자로 입력 (테스트용)'),
+        title: const Text('글자로 입력'),
         content: TextField(
           controller: _textController,
           maxLines: 4,
           autofocus: true,
           decoration: const InputDecoration(
-            border: OutlineInputBorder(),
             hintText:
                 '예: 11월 20일 10시 30분 원주세브란스기독병원 소화기내과 수면내시경. 보호자 동반 필수. 전날 밤 9시부터 금식',
           ),

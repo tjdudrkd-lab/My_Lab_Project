@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../app_colors.dart';
 import '../../data/session.dart';
 import '../../widgets/common.dart';
+import '../../widgets/logout_button.dart';
 import 'auth_widgets.dart';
 import 'hub_screen.dart';
 import 'signup_form_screen.dart';
@@ -43,6 +44,9 @@ class _PendingScreenState extends State<PendingScreen> {
     return AuthPage(
       showBack: false,
       children: [
+        // 로그아웃: 다른 화면들과 같은 자리 (오른쪽 위)
+        const Align(alignment: Alignment.centerRight, child: LogoutButton(compact: true)),
+        const SizedBox(height: 8),
         Center(
           child: Container(
             width: 96,
@@ -93,8 +97,6 @@ class _PendingScreenState extends State<PendingScreen> {
             ),
         ],
         WideButton(label: '승인됐는지 다시 확인', busy: _busy, onPressed: _check),
-        const SizedBox(height: 12),
-        WideButton(label: '로그아웃', outlined: true, color: AppColors.sub, onPressed: () => logoutAndGoLogin(context)),
       ],
     );
   }

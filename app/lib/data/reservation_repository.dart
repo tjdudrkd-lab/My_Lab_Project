@@ -350,6 +350,41 @@ class ReservationRepository {
     return list;
   }
 
+  /// 운영자 알림: 오늘 기사님이 탑승 확인한 승객 ("1호차 · 김영감 어르신 탔어요"). 최근 것부터 30건
+  Future<List<AppNotification>> getOperatorBoardings() async {
+    if (!isServer) return const [];
+    final date = ymd(DateTime.now());
+    final logs = await Api.get('/trip-logs', query: {'date': date}) as List;
+    if (logs.isEmpty) return const [];
+    final plan = await getPlan(date);
+    final names = <String, String>{
+      if (plan != null)
+        for (final l in plan.legs)
+          for (final s in l.stops)
+            for (final p in s.passengers) p.reservationId: p.name,
+    };
+    final list = <AppNotification>[];
+    for (final e in logs) {
+      final n = Map<String, dynamic>.from(e as Map);
+      final event = n['event'] as String? ?? '';
+      if (event != '승차' && event != '하차') continue;
+      final name = names[n['reservation_id']] ?? '';
+      final who = name.isEmpty ? '승객' : '$name 어르신';
+      list.add(AppNotification(
+        type: 'boarding',
+        title: '${vehicleLabel(n['vehicle'] as String? ?? '')} · $who ${event == '승차' ? '탔어요' : '내렸어요'}',
+        body: [
+          n['place'] as String? ?? '',
+          n['leg'] == '오는편' ? '귀가 편' : '가는 편',
+        ].where((t) => t.isNotEmpty).join(' · '),
+        time: _localTime(n['time'] as String? ?? ''),
+        read: false,
+      ));
+    }
+    list.sort((a, b) => b.time.compareTo(a.time));
+    return list.take(30).toList();
+  }
+
   /// 운영자 할 일: 안 보낸 안내문 · 확인 필요 예약 · 가입 심사 · 이용 제한 검토.
   /// 처리하면 목록에서 사라짐. 하나를 못 불러와도 나머지는 보여 줌
   Future<List<AppNotification>> getOperatorTodos() async {
@@ -594,17 +629,27 @@ class ReservationRepository {
 
   /// 운영자: 승인한 운행의 안 보낸 안내문 보내기 (서버 POST /guides/{날짜}/send, C operator_tools.py).
   /// 돌려주는 값: 보낸 건수, 못 보낸 것 [{reservation_id, target, detail}]
-  Future<({int sent, List<Map<String, dynamic>> failed})> sendGuides(String date) async {
+  /// items 를 주면 고른 안내문만 (예약 번호·대상), resend=true 면 이미 보낸 것도 한 번 더
+  Future<({int sent, List<Map<String, dynamic>> failed})> sendGuides(String date,
+      {List<({String reservationId, String target})> items = const [], bool resend = false}) async {
     if (!isServer) {
       await Future.delayed(const Duration(milliseconds: 500));
+      final sent = _fakeSent.putIfAbsent(date, () => {});
+      if (items.isNotEmpty) {
+        sent.addAll(items.map((i) => i.reservationId)); // 체험 모드는 사람 단위로 표시
+        return (sent: items.length, failed: const <Map<String, dynamic>>[]);
+      }
       final plan = await getPlan(date);
       final riders = plan == null ? <String>{} : _approvedRiders(plan);
-      final sent = _fakeSent.putIfAbsent(date, () => {});
       final before = sent.length;
       sent.addAll(riders);
       return (sent: (sent.length - before) * 3, failed: const <Map<String, dynamic>>[]);
     }
-    final res = Map<String, dynamic>.from(await Api.post('/guides/$date/send', {}) as Map);
+    final res = Map<String, dynamic>.from(await Api.post('/guides/$date/send', {
+      if (items.isNotEmpty)
+        'items': [for (final i in items) {'reservation_id': i.reservationId, 'target': i.target}],
+      if (resend) 'resend': true,
+    }) as Map);
     return (
       sent: (res['sent'] as num?)?.toInt() ?? 0,
       failed: [for (final f in (res['failed'] as List? ?? const [])) Map<String, dynamic>.from(f as Map)],
