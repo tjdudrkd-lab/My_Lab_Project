@@ -343,9 +343,7 @@ class _ElderScreenState extends State<ElderScreen> {
               ];
             } else if (snap.data == null) {
               _current = null;
-              body = const [
-                CenterMessage(text: '다가오는 병원 예약이 없어요\n아래 "서류 찍기"로 넣어 주세요'),
-              ];
+              body = const [SizedBox(height: 40), _EmptyTrip()];
             } else {
               _current = snap.data;
               body = _today(snap.data!);
@@ -689,6 +687,30 @@ class _SheetItem extends StatelessWidget {
       title: Text(label,
           style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
       onTap: onTap,
+    );
+  }
+}
+
+/// 다가오는 예약이 없을 때 (지난 예약은 탑승권으로 안 보여 줌)
+class _EmptyTrip extends StatelessWidget {
+  const _EmptyTrip();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SoftCard(
+      child: Column(
+        children: [
+          IconDot(icon: Icons.event_available, tone: Tone.info, size: 56),
+          SizedBox(height: 14),
+          Text('다가오는 병원 예약이 없어요',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.ink)),
+          SizedBox(height: 8),
+          Text('다음 진료 예약 서류를\n아래 [서류 찍기]로 넣어 주세요.\n탑승권이 바로 만들어져요',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16, height: 1.5, fontWeight: FontWeight.w600, color: AppColors.sub)),
+        ],
+      ),
     );
   }
 }

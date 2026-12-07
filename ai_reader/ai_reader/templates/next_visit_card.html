@@ -2,12 +2,15 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<!-- PDF를 못 만들어 HTML로 열 때(서버에 브라우저가 없을 때) 휴대폰이 종이 한 장을 화면에 맞게 줄여 보여 주도록 -->
+<meta name="viewport" content="width=600">
 <title>다음 예약 요청서 - $name</title>
 <style>
   /* 앱 색 (app/lib/app_colors.dart, docs/design/DESIGN.md) */
   :root { --navy:#0B3D91; --night:#0B1F3A; --yellow:#FFC800; --yellow-tint:#FFF4CC; --amber:#8A5D00;
           --ink:#0B1F3A; --sub:#4A5568; --line:#D5DDE8; }
   @page { size: A5 portrait; margin: 0; }
+  @media screen { html { background: #E9EEF5; } body { margin: 4mm auto; box-shadow: 0 1mm 4mm rgba(0,0,0,.15); } }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     width: 148mm; height: 210mm; padding: 8mm 9mm 7mm; overflow: hidden;

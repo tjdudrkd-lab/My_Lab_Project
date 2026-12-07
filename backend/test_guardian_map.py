@@ -109,4 +109,18 @@ html = page.body.decode("utf-8")
 assert "__POINTS__" not in html and "shortdash" in html and '"S1>WJSV"' in html and '"id": "WJSV"' in html
 print(f"   페이지 {len(html) // 1024}KB")
 
+print("⑧ 웹 푸시 설정: 환경변수가 다 있어야 켜짐")
+import os
+for v in gm.PUSH_ENV.values():
+    os.environ.pop(v, None)
+cfg = gm.push_config()
+assert cfg["enabled"] is False and len(cfg["missing"]) == 5, cfg
+for k, v in gm.PUSH_ENV.items():
+    os.environ[v] = f"test-{k}"
+cfg = gm.push_config()
+assert cfg["enabled"] is True and cfg["vapidKey"] == "test-vapidKey" and cfg["missing"] == [], cfg
+for v in gm.PUSH_ENV.values():
+    os.environ.pop(v, None)
+print("   없으면 enabled=False · 다 있으면 True")
+
 print("\n보호자 지도 시험 모두 통과 ✅")

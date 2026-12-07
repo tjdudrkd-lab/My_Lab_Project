@@ -46,14 +46,16 @@ python tests/run_eval.py --rule              # 규칙 기반과 비교
 |---|---|---|
 | 음성 (추천) | `pip install edge-tts` | 자연스러운 한국어, 인터넷 필요 |
 | 음성 (대안) | `pip install gTTS` 또는 `pip install pyttsx3` | pyttsx3는 인터넷 없이 됨 (윈도우 한국어 목소리) |
-| PDF | 보통 설치할 것 없음 | Chrome·Edge가 있으면 그걸로 변환. 없으면 `pip install playwright && playwright install chromium` |
+| PDF | 설치할 것 없음 | A 폴더의 한글 글꼴로 직접 그림 (`pdf_draw.py`, `fonts/`). 브라우저 필요 없음 |
 
 ## 폴더
 ```
 ai_reader/
   reader.py        read_text, read_document(임시), 규칙 기반 판독, 규칙 검증
   guide.py         make_guide (어르신·보호자·기사 문구, LLM + 안전 검사 + 템플릿)
-  ticket.py        make_ticket_pdf (HTML → PDF)
+  ticket.py        make_ticket_pdf (PDF 직접 그림 + 같은 모양 HTML)
+  pdf_draw.py      브라우저 없이 PDF 그리기 (한글 글꼴에서 글자 모양을 읽음, 추가 설치 없음)
+  fonts/           PDF용 한글 글꼴 (Noto Sans CJK KR 한글 부분, OFL.txt)
   voice.py         make_voice (TTS)
   llm.py           LLM 호출 (표준 라이브러리만)
   config.py        등록 병원, 외래 시간, 신뢰도 기준, 체류 시간표, 운영센터 번호

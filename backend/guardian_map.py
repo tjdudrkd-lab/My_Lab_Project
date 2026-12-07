@@ -5,6 +5,9 @@
 - GET /map : 카카오 지도 페이지. 앱(보호자 화면)이 화면 안에 띄움. ?demo=1 이면 체험용 가짜 차
 - GET /locations/vehicles/{차량}/map : 운영자: 그 차가 지금 어디쯤인지 (기사가 [운행 시작]한 동안만). 같은 /map 페이지에
   #vehicle=V1 로 열면 이 주소를 씀
+- GET /push-config : 앱(C)이 휴대폰 웹 푸시를 켤 때 쓰는 Firebase 웹 설정 + 웹 푸시 키 (서버 환경변수에서).
+  FIREBASE_WEB_API_KEY · FIREBASE_WEB_PROJECT_ID · FIREBASE_WEB_SENDER_ID · FIREBASE_WEB_APP_ID · FIREBASE_VAPID_KEY
+  (브라우저로 내려가는 공개용 값이지만 코드에 안 쓰고 Render Environment 에 둠). 실제 발송은 D notify.push
 - GET /route-map : 기사 길안내 지도. 운행 하나의 정류장 순서대로 번호 + 지나갈 길을 점선으로
   (B 의 route_paths 도로 좌표, 없으면 곧은 점선). 주소 #seq=S1,S3,WJSV&times=09:00,09:20,10:00&title=...
   정류장 id·시각만 받아서 개인정보 없음 → 로그인 없이 열림
@@ -211,15 +214,41 @@ def get_vehicle_map(vehicle: str, user=Depends(current_user)):
 
 
 # ---------- 지도 페이지 (카카오) ----------
-def kakao_key():
-    key = os.environ.get("KAKAO_JS_KEY")
+def _env(name):
+    """서버 환경변수 (Render Environment), 없으면 backend/.env 에서"""
+    key = os.environ.get(name)
     if key:
         return key.strip()
     env = BACKEND_DIR / ".env"
     if env.exists():
         for line in env.read_text(encoding="utf-8-sig", errors="ignore").splitlines():  # 메모장 BOM도 괜찮게
-            if line.strip().startswith("KAKAO_JS_KEY="):
+            if line.strip().startswith(name + "="):
                 return line.split("=", 1)[1].strip().strip('"').strip("'")
+    return ""
+
+
+PUSH_ENV = {"apiKey": "FIREBASE_WEB_API_KEY", "projectId": "FIREBASE_WEB_PROJECT_ID",
+            "messagingSenderId": "FIREBASE_WEB_SENDER_ID", "appId": "FIREBASE_WEB_APP_ID",
+            "vapidKey": "FIREBASE_VAPID_KEY"}
+
+
+def push_config():
+    """웹 푸시 설정. 다 있어야 enabled=True (하나라도 없으면 앱이 '서버 설정이 아직 없어요' 안내)"""
+    out = {k: _env(v) for k, v in PUSH_ENV.items()}
+    out["enabled"] = all(out.values())
+    out["missing"] = [v for k, v in PUSH_ENV.items() if not out[k]]
+    return out
+
+
+@router.get("/push-config", summary="앱: 휴대폰 웹 푸시 켜기용 Firebase 웹 설정 (공개 값, 서버 환경변수)")
+def get_push_config():
+    return push_config()
+
+
+def kakao_key():
+    key = _env("KAKAO_JS_KEY")
+    if key:
+        return key
     return ""
 
 

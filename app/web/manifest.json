@@ -1,11 +1,11 @@
 {
-    "name": "hangeoleum",
-    "short_name": "hangeoleum",
+    "name": "한걸음",
+    "short_name": "한걸음",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "원주 병원 셔틀 한걸음",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

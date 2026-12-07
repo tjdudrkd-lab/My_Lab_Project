@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../app_colors.dart';
 import '../../widgets/common.dart';
+import '../../widgets/keep_words_text.dart';
 
 /// 로그인·가입 화면들이 같이 쓰는 작은 부품 (D 작성, 디자인은 앱 다른 화면과 같게 맞춤)
 /// 모양: 휴대폰 폭 화면 · 왼쪽 위 < 뒤로가기 + 굵은 제목 · 흰 둥근 카드 · 네이비/노랑 버튼
@@ -352,7 +353,7 @@ class NoticeBox extends StatelessWidget {
           const Icon(Icons.info_outline, color: AppColors.amber, size: 22),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(text,
+            child: KeepWordsText(text,
                 style: const TextStyle(fontSize: 15, height: 1.55, fontWeight: FontWeight.w600, color: AppColors.ink)),
           ),
         ],

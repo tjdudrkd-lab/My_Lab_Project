@@ -29,7 +29,8 @@ ROLES = ("elder", "guardian", "driver", "operator")
 ROLE_KO = {"elder": "어르신", "guardian": "보호자", "driver": "기사", "operator": "운영자"}
 RELATIONS = ("자녀", "배우자", "손자녀", "형제자매", "요양보호사", "기타 가족")
 ELDER_AGE = 65
-SESSION_DAYS = 30
+SESSION_DAYS = 30          # 로그인 유지: 마지막으로 쓴 날부터 30일 (쓸 때마다 다시 늘어남)
+ELDER_SESSION_DAYS = 365   # 어르신(어르신 역할만): 1년. 병원을 몇 달에 한 번 가셔도 다시 로그인 안 하게
 LINK_CODE_MINUTES = 10
 INVITE_DAYS = 7
 PBKDF2_ROUNDS = 200_000
@@ -218,8 +219,14 @@ def login(phone, password):
     token = secrets.token_urlsafe(32)
     get_store().put("sessions", _token_id(token), {
         "uid": user["uid"], "created_at": now_iso(),
-        "expires_at": _iso(_now() + timedelta(days=SESSION_DAYS))})
+        "expires_at": _iso(_now() + timedelta(days=_session_days(user)))})
     return {"token": token, "user": public_user(user)}
+
+
+def _session_days(user):
+    """어르신 역할만 있는 계정은 1년, 그 밖(보호자·기사·운영자가 섞이면)은 30일."""
+    roles = {r for r, st in (user.get("roles") or {}).items() if st in ("approved", "pending")}
+    return ELDER_SESSION_DAYS if roles == {"elder"} else SESSION_DAYS
 
 
 def logout(token):
@@ -234,10 +241,16 @@ def user_from_token(token):
     if not token:
         return None
     store = get_store()
-    s = store.get("sessions", _token_id(token))
+    tid = _token_id(token)
+    s = store.get("sessions", tid)
     if s is None or s["expires_at"] <= _iso(_now()):
         return None
-    return store.get("users", s["uid"])
+    user = store.get("users", s["uid"])
+    if user is not None:  # 쓸 때마다 유지 기간을 다시 늘림 (하루에 한 번만 저장)
+        days = _session_days(user)
+        if s["expires_at"] < _iso(_now() + timedelta(days=days - 1)):
+            store.update("sessions", tid, {"expires_at": _iso(_now() + timedelta(days=days))})
+    return user
 
 
 def require(user, role=None):
