@@ -2,6 +2,7 @@
 
 실행 (backend 폴더에서):
     py -3.12 delete_reservations.py 김영감 2026-12-08 2026-12-10
+    py -3.12 delete_reservations.py 김영감 2026-12-08 2026-12-10 10:00   ← 그 시각 예약만
 
   1) 지울 예약을 먼저 보여 줌 (아직 안 지움)
   2) '삭제' 를 그대로 입력해야만 지움. 다른 글자를 치면 아무것도 안 함
@@ -24,10 +25,11 @@ def _riders(plan):
             for s in t.get("stops", []) for rd in s.get("riders", [])}
 
 
-def find_targets(store, name, dates):
+def find_targets(store, name, dates, times=()):
     uids = {uid for uid, u in _docs(store, "users") if u.get("name") == name}
     rows = [r for r in store.find("reservations")
-            if r.get("user_id") in uids and r.get("date") in dates]
+            if r.get("user_id") in uids and r.get("date") in dates
+            and (not times or r.get("time") in times)]
     return sorted(rows, key=lambda r: (r.get("date", ""), r.get("time", ""))), uids
 
 
@@ -66,10 +68,12 @@ def main(argv, answer=None):
     if len(argv) < 2:
         print("사용법: py -3.12 delete_reservations.py 이름 날짜 [날짜 ...]  (예: 김영감 2026-12-08 2026-12-10)")
         return 1
-    name, dates = argv[0], set(argv[1:])
+    name = argv[0]
+    times = {a for a in argv[1:] if ":" in a}
+    dates = {a for a in argv[1:] if ":" not in a}
     store = get_store()
     where = "Firebase (배포 서버와 같은 창고)" if store.kind == "firestore" else "연습용 local_data.json"
-    rows, uids = find_targets(store, name, dates)
+    rows, uids = find_targets(store, name, dates, times)
     print(f"창고: {where}")
     if not uids:
         print(f"'{name}' 이름의 계정을 못 찾았어요. 아무것도 안 지웠어요.")
@@ -81,7 +85,7 @@ def main(argv, answer=None):
     for r in rows:
         print(f"  - {r['reservation_id']}  {r.get('date')} {r.get('time')}  {r.get('hospital')}  "
               f"[{r.get('status')}]  올린 때 {r.get('created_at', '')}")
-    ans = answer if answer is not None else input(f"정말 지우려면 '{CONFIRM}' 을 입력하세요: ").strip()
+    ans = answer if answer is not None else input(f"정말 지우려면 '{CONFIRM}' 두 글자만 입력하세요: ").strip()
     if ans != CONFIRM:
         print("아무것도 안 지웠어요.")
         return 0
