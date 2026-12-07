@@ -16,6 +16,10 @@
 - 승인 취소: 안내문(전날안내)을 아직 안 보낸 운행만. 보낸 운행은 그대로 둠
 - 예약 취소 (어르신·보호자·운영자): 배차된 예약이면 B 재계획('취소')으로 그 사람만 뺌. 다른 어르신 시각·차량은 그대로
 - 예약 고치기 (어르신·보호자): 날짜·시간을 바꾸면 원래 운행에서 빼고 '확인 필요'로 → 운영자가 보고 확정
+  진료 D-3 이내 예약(또는 D-3 이내 날짜로 옮기기)은 앱에서 못 고침 → 운영센터 전화 → 운영자가 고침
+- 예약 확정·고친 뒤 계획 다시 만들기: 그 예약이 걸린 날짜의 계획을 새로 만들고 승인을 풀어 다시 승인하게 함.
+  안 보낸 전날안내는 지우고(다시 승인할 때 새 시각으로 만듦), 이미 보낸 사람 중 시각·차가 바뀐 사람만 변경안내
+- 운영자 알림 기록: 접수·수정·취소·탑승 기록을 모아 최신순 (처리해도 안 사라짐)
 
 AI 운영 매니저 계획(plan["manager"])은 매니저 승인(/manager/{날짜}/approve)으로 한 번에 승인함.
 """
@@ -471,6 +475,10 @@ def change_reservation(reservation_id, fields, user_id, today=None):
         raise ValueError("바뀐 날짜·시간이 없어요.")
     if days_left(changes.get("date", r.get("date")), today) < 0:
         raise ValueError("지난 날짜로는 바꿀 수 없어요.")
+    # D-3 부터는 운행이 확정되는 구간 → 앱에서 못 고침 (운영센터 전화 → 운영자가 고침)
+    if days_left(r.get("date"), today) <= APPROVE_FROM_DAYS or \
+            days_left(changes.get("date", r.get("date")), today) <= APPROVE_FROM_DAYS:
+        raise ValueError(f"진료 {APPROVE_FROM_DAYS}일 전부터는 앱에서 고칠 수 없어요. 운영센터에 전화 주세요.")
 
     re_ = _drop_from_plan(r)   # 원래 날짜 운행에서 빼기
     new = {**r, **changes}
@@ -512,4 +520,132 @@ def post_change(reservation_id: str, body: ChangeIn, user=Depends(current_user))
         raise HTTPException(404, str(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+# ---------- 예약 확정·고친 뒤 계획 다시 만들기 (승인 해제) ----------
+def _pickups(plan):
+    """예약번호 → (차, 타는 시각) 가는 편"""
+    return {rd.get("reservation_id"): (t.get("vehicle"), s.get("time"))
+            for t in plan.get("trips", []) if t.get("direction") == "가는편"
+            for s in t.get("stops", []) for rd in s.get("riders", [])}
+
+
+def refresh_plan(date, operator_id):
+    """그날 계획을 지금 예약으로 다시 만들고 승인을 풀어 둠 → 운영자가 다시 승인.
+    안 보낸 전날안내는 지움 (다시 승인할 때 새 시각으로 만들어짐).
+    안내문을 이미 받은 사람 중 차·시각이 바뀐 사람에게만 변경안내."""
+    old = service.get_plan(date)
+    if old is None:
+        return None
+    store = get_store()
+    was_approved = old.get("status") == "승인됨" or bool((store.get(APPROVALS, date) or {}).get("trips"))
+    sent = sent_reservations(date)
+    before = _pickups(old)
+
+    new = service.create_plan(date)   # D: 승인 대기로 새로 저장
+    history = old.get("history", []) + [{"at": now_iso(), "message": f"예약 변경으로 계획 다시 만듦 · 승인 해제 ({operator_id})"}]
+    store.update("plans", date, {"history": history})
+    if store.get(APPROVALS, date) is not None:
+        store.delete(APPROVALS, date)
+
+    # 아직 안 보낸 전날안내 지우기 (가족에게 안 보인 초안)
+    for n in service.list_notifications(date=date):
+        if (n.get("type") or "전날안내") == "전날안내" and (n.get("send_status") or "") in SENDABLE \
+                and not n.get("sent"):
+            store.delete("notifications", f"{date}_{n.get('reservation_id')}_{n.get('target')}")
+
+    after = _pickups(new)
+    moved = sorted(rid for rid in sent if rid in after and before.get(rid) != after.get(rid))
+    guides = service.make_guides(date, only=set(moved), kind="변경안내") if moved else []
+    return {"date": date, "approval_reset": was_approved, "changed": moved, "guides": len(guides)}
+
+
+def replan_for_reservation(reservation_id, operator_id):
+    """예약 확정·고침 뒤: 그 예약 날짜 + 그 예약이 들어 있던 다른 날짜 계획을 다시 만듦"""
+    store = get_store()
+    r = store.get("reservations", reservation_id)
+    if r is None:
+        raise LookupError("없는 예약이에요.")
+    dates = {r.get("date")} if r.get("date") else set()
+    for p in store.find("plans"):
+        if reservation_id in _pickups(p) or any(x.get("reservation_id") == reservation_id
+                                                for x in p.get("reservations", [])):
+            dates.add(p.get("date"))
+    out = [res for d in sorted(x for x in dates if x) if (res := refresh_plan(d, operator_id))]
+    return {"plans": out, "approval_reset": any(x["approval_reset"] for x in out)}
+
+
+@router.post("/reservations/{reservation_id}/replan",
+             summary="운영자: 예약 확정·고친 뒤 그 날짜 계획 다시 만들기 (승인 해제 → 다시 승인)")
+def post_replan(reservation_id: str, user=Depends(current_user)):
+    _operator(user)
+    try:
+        return replan_for_reservation(reservation_id, user["uid"])
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+
+
+# ---------- 운영자 알림 기록 (처리해도 안 사라짐) ----------
+def _car(v):
+    """"V1" → "1호차" """
+    v = v or ""
+    return f"{v[1:]}호차" if v[:1] == "V" and v[1:].isdigit() else v
+
+
+def operator_feed(days=14, limit=60, today=None):
+    """최근 접수·수정·취소·탑승 기록 → [{kind, time(UTC ISO), title, body, date, reservation_id}] 최신순"""
+    store = get_store()
+    since = ((today or _kst_today()) - timedelta(days=days)).isoformat()
+    names = {}
+
+    def who(uid):
+        if uid not in names:
+            names[uid] = (store.get("users", uid) or {}).get("name", "") if uid else ""
+        return f"{names[uid]} 어르신" if names[uid] else "어르신"
+
+    def when(r):
+        d = r.get("date") or ""
+        try:
+            dt = datetime.strptime(d, "%Y-%m-%d")
+            d = f"{dt.month}/{dt.day}"
+        except ValueError:
+            pass
+        return f"{d} {r.get('time') or ''}".strip()
+
+    items = []
+    rides = {}
+    for r in store.find("reservations"):
+        rid, uid = r.get("reservation_id"), r.get("user_id")
+        rides[rid] = uid
+        base = {"date": r.get("date", ""), "reservation_id": rid}
+        if (r.get("created_at") or "")[:10] >= since:
+            items.append({**base, "kind": "접수", "time": r["created_at"],
+                          "title": f"예약 접수 · {who(uid)}",
+                          "body": f"{when(r)} 진료 · {r.get('status') or ''}".strip(" ·")})
+        if (r.get("edited_at") or "")[:10] >= since and r.get("edited_by"):
+            items.append({**base, "kind": "수정", "time": r["edited_at"],
+                          "title": f"예약 수정 · {who(uid)}", "body": f"{when(r)} 로 고침"})
+        if r.get("status") == "취소" and (r.get("checked_at") or "")[:10] >= since:
+            items.append({**base, "kind": "취소", "time": r["checked_at"],
+                          "title": f"예약 취소 · {who(uid)}", "body": f"{when(r)} 진료"})
+    for log in store.find("trip_logs"):
+        t = log.get("time") or ""
+        ev = log.get("event") or ""
+        if t[:10] < since or ev not in ("승차", "하차", "미탑승"):
+            continue
+        uid = rides.get(log.get("reservation_id")) or log.get("user_id")
+        word = {"승차": "탔어요", "하차": "내렸어요", "미탑승": "안 나오셨어요"}[ev]
+        items.append({"kind": "탑승", "time": t, "date": log.get("date", ""),
+                      "reservation_id": log.get("reservation_id"),
+                      "title": f"{_car(log.get('vehicle'))} · {who(uid)} {word}".strip(" ·"),
+                      "body": " · ".join(x for x in (log.get("place") or "",
+                                                      "귀가 편" if log.get("leg") == "오는편" else "가는 편") if x)})
+    items.sort(key=lambda x: x["time"], reverse=True)
+    return items[:limit]
+
+
+@router.get("/operator/feed", summary="운영자: 알림 기록 (접수·수정·취소·탑승, 처리해도 안 사라짐)")
+def get_feed(days: int = 14, user=Depends(current_user)):
+    _operator(user)
+    return operator_feed(days=min(max(days, 1), 60))
 

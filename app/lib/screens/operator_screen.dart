@@ -313,9 +313,98 @@ class _OperatorScreenState extends State<OperatorScreen> {
   Future<void> _reject(Plan plan) =>
       _run(() => _repo.rejectPlan(plan, '운영자 반려'), done: '반려했어요.');
 
-  Future<void> _confirm(Reservation r) => _run(() => _repo.confirmReservation(r),
-      done: '${formatShortDate(r.date)} 예약을 확정했어요.',
-      local: () => _checks?.remove(r));
+  /// 확정 → 그 날짜 운행 계획이 있으면 다시 만들고 승인을 풀어 둠 (다시 승인해야 함)
+  Future<void> _confirm(Reservation r) async {
+    var msg = '${formatShortDate(r.date)} 예약을 확정했어요.';
+    final ok = await _run(() async {
+      await _repo.confirmReservation(r);
+      msg += await _replanNote(r);
+    }, local: () => _checks?.remove(r));
+    if (ok && mounted) showNote(context, msg);
+  }
+
+  /// 예약을 확정·고친 뒤 계획 다시 만들기 → 안내 문구
+  Future<String> _replanNote(Reservation r) async {
+    final res = await _repo.replanFor(r);
+    if (!res.replanned) return '';
+    return [
+      ' 운행 계획을 다시 만들었어요.',
+      if (res.reset) ' 승인이 풀렸으니 다시 승인해 주세요.',
+      if (res.changed > 0) ' 안내문을 받은 ${res.changed}명에게 변경안내가 갔어요.',
+    ].join();
+  }
+
+  /// 접수된 예약 한 줄을 눌렀을 때 (운영자): 고치기 · 취소 · 확인 필요 탭
+  Future<void> _manage(Reservation r) async {
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('${r.patientName.isEmpty ? '' : '${r.patientName} 어르신 · '}${formatShortDate(r.date)} ${formatHm(r.time)}',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              const Text('운행 계획이 있는 날이면 고친 뒤 계획을 다시 만들고 승인이 풀려요.',
+                  style: TextStyle(fontSize: 13, color: AppColors.sub)),
+              const SizedBox(height: 14),
+              PillButton(
+                label: '예약 고치기',
+                icon: Icons.edit_calendar_outlined,
+                height: 52,
+                fontSize: 16,
+                onPressed: () => Navigator.pop(ctx, 'edit'),
+              ),
+              const SizedBox(height: 8),
+              PillButton(
+                label: '예약 취소',
+                icon: Icons.event_busy_outlined,
+                height: 52,
+                fontSize: 16,
+                background: Colors.white,
+                foreground: AppColors.red,
+                iconColor: AppColors.red,
+                borderColor: AppColors.line,
+                onPressed: () => Navigator.pop(ctx, 'cancel'),
+              ),
+              if (r.status == '확인 필요') ...[
+                const SizedBox(height: 8),
+                TextButton(onPressed: () => Navigator.pop(ctx, 'checks'), child: const Text('확인 필요 탭에서 보기')),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || pick == null) return;
+    switch (pick) {
+      case 'edit':
+        await _edit(r);
+      case 'cancel':
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('예약을 취소할까요?'),
+            content: const Text('배차된 예약이면 그 분만 빼요. 다른 분 탑승 시각·차는 그대로예요.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('닫기')),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('예약 취소'),
+              ),
+            ],
+          ),
+        );
+        if (ok == true) await _cancel(r);
+      case 'checks':
+        setState(() => _tab = 1);
+    }
+  }
 
   Future<void> _cancel(Reservation r) => _run(() => _repo.cancelReservation(r),
       done: '예약을 취소했어요.', local: () => _checks?.remove(r));
@@ -327,8 +416,12 @@ class _OperatorScreenState extends State<OperatorScreen> {
       MaterialPageRoute(builder: (_) => ReservationEditScreen(reservation: r)),
     );
     if (edited == null || !mounted) return;
-    await _run(() => _repo.updateReservation(edited),
-        done: '고친 내용으로 확정했어요.', local: () => _checks?.remove(r));
+    var msg = '고친 내용으로 확정했어요.';
+    final ok = await _run(() async {
+      await _repo.updateReservation(edited);
+      msg += await _replanNote(edited);
+    }, local: () => _checks?.remove(r));
+    if (ok && mounted) showNote(context, msg);
   }
 
   @override
@@ -435,14 +528,14 @@ class _OperatorScreenState extends State<OperatorScreen> {
       if (_received.isEmpty) return const [];
       return [
         const SizedBox(height: 10),
-        _ReceivedCard(items: _received, assigned: assigned, onCheckTap: toChecks),
+        _ReceivedCard(items: _received, assigned: assigned, onCheckTap: toChecks, onManage: _manage),
       ];
     }
     final late = _received.where((r) => !r.isCancelled && r.id.isNotEmpty && !assigned.contains(r.id)).toList();
     if (late.isEmpty) return const [];
     return [
       const SizedBox(height: 10),
-      _ReceivedCard(items: late, assigned: assigned, late: true, onCheckTap: toChecks),
+      _ReceivedCard(items: late, assigned: assigned, late: true, onCheckTap: toChecks, onManage: _manage),
     ];
   }
 
@@ -520,19 +613,27 @@ class _OperatorScreenState extends State<OperatorScreen> {
 
   /// 계획 카드 머리: "운행 계획 [승인 대기]   [11/20(금) ▾]"
   Widget _cardHead(Plan? plan) {
+    // 이 날 '확인 필요' 예약이 있으면 승인 대기 대신 '확인 필요' (먼저 확인 → 확정하면 계획이 다시 만들어짐)
+    final checks = _received.where((r) => !r.isCancelled && r.status == '확인 필요').length;
     final Widget? state = plan == null
         ? null
         : plan.isApproved
             ? const Tag.done('승인됨')
             : plan.isRejected
                 ? const Tag.danger('반려')
-                : plan.isPartlyApproved
-                    ? Tag.info('일부 승인 ${plan.approvedLegCount}/${plan.legs.length}')
-                    : const Tag.warn('승인 대기');
+                : checks > 0
+                    ? Tag.danger('확인 필요 $checks')
+                    : plan.isPartlyApproved
+                        ? Tag.info('일부 승인 ${plan.approvedLegCount}/${plan.legs.length}')
+                        : const Tag.warn('승인 대기');
     return Row(
       children: [
         const Text('운행 계획', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         if (state != null) ...[const SizedBox(width: 8), state],
+        if (plan != null && plan.isApproved && checks > 0) ...[
+          const SizedBox(width: 6),
+          Tag.danger('확인 필요 $checks'),
+        ],
         const Spacer(),
         DatePill(date: _date, onPicked: (_working || !_repo.isServer) ? null : _setDate),
       ],
@@ -568,7 +669,7 @@ class _OperatorScreenState extends State<OperatorScreen> {
         ),
         const SizedBox(height: 14),
         // 계획 짜기 전: 이 날 들어온 예약부터 확인
-        _ReceivedCard(items: _received, onCheckTap: () => setState(() => _tab = 1)),
+        _ReceivedCard(items: _received, onCheckTap: () => setState(() => _tab = 1), onManage: _manage),
       ];
     }
     final vehicles = plan.vehicles;
@@ -1062,8 +1163,10 @@ class _ReceivedCard extends StatelessWidget {
   final Set<String>? assigned;
   final bool late; // 승인 뒤에 새로 들어와 차에 안 탄 예약만
   final VoidCallback onCheckTap;
+  final ValueChanged<Reservation>? onManage; // 줄을 누르면 고치기·취소
 
-  const _ReceivedCard({required this.items, this.assigned, this.late = false, required this.onCheckTap});
+  const _ReceivedCard(
+      {required this.items, this.assigned, this.late = false, required this.onCheckTap, this.onManage});
 
   @override
   Widget build(BuildContext context) {
@@ -1112,6 +1215,7 @@ class _ReceivedCard extends StatelessWidget {
               r: r,
               assigned: assigned == null || r.isCancelled || r.id.isEmpty ? null : assigned!.contains(r.id),
               onCheckTap: onCheckTap,
+              onManage: onManage,
             ),
         ],
       ),
@@ -1124,8 +1228,9 @@ class _ReceivedLine extends StatelessWidget {
   final Reservation r;
   final bool? assigned; // null: 계획 전이거나 취소
   final VoidCallback onCheckTap;
+  final ValueChanged<Reservation>? onManage;
 
-  const _ReceivedLine({required this.r, required this.assigned, required this.onCheckTap});
+  const _ReceivedLine({required this.r, required this.assigned, required this.onCheckTap, this.onManage});
 
   @override
   Widget build(BuildContext context) {
@@ -1145,7 +1250,11 @@ class _ReceivedLine extends StatelessWidget {
         const Tag.danger('빠짐'),
     ];
     return InkWell(
-      onTap: check && !off ? onCheckTap : null,
+      onTap: off
+          ? null
+          : onManage != null
+              ? () => onManage!(r)
+              : (check ? onCheckTap : null),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),

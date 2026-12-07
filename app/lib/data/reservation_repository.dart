@@ -90,14 +90,15 @@ class ReservationRepository {
         reservation: r, plan: plan, name: name, relation: relation, drivers: drivers, approved: released);
   }
 
-  /// 이 예약의 첫 안내문(전날안내)을 운영자가 보냈는지. 보낸 뒤부터 어르신·보호자 화면에 차 시간이 보임
+  /// 이 예약 안내문이 가족에게 간 적 있는지 (보낸 전날안내, 또는 바로 보이는 변경안내).
+  /// 보낸 뒤부터 어르신·보호자 화면에 차 시간이 보임
   Future<bool> _guideSent(String reservationId) async {
     if (reservationId.isEmpty) return false;
     try {
       final list = await Api.get('/notifications', query: {'reservation_id': reservationId}) as List;
       return list.any((e) {
         final n = Map<String, dynamic>.from(e as Map);
-        return (n['type'] ?? '전날안내') == '전날안내' && (n['send_status'] == '보냄' || n['sent'] == true);
+        return n['type'] != '탑승알림' && shownToFamily(n);
       });
     } catch (_) {
       return false;
@@ -328,31 +329,42 @@ class ReservationRepository {
       list.sort((a, b) => b.time.compareTo(a.time));
       return list;
     }
+    // 연결된 어르신 전체 안내 (지난 일정 것도 남김). 예약 → 어르신 이름
+    final links = await Api.get('/auth/links') as Map;
+    final elderName = <String, String>{
+      for (final e in (links['elders'] as List? ?? const []))
+        (e as Map)['elder_id'] as String? ?? '': e['elder_name'] as String? ?? '',
+    };
+    if (elderName.isEmpty) {
+      throw const UserMessage('연결된 어르신이 없어요.\n"어르신 연결하기"에서 어르신 번호 6자리를 넣어 주세요.');
+    }
+    final owner = {for (final r in await _serverReservations()) r.id: r.userId};
+    final notes = await Api.get('/notifications', query: {'target': 'guardian'}) as List;
     final list = <AppNotification>[];
-    for (final trip in await getFamilyTrips()) {
-      final rid = trip.reservation.id;
-      if (rid.isEmpty) continue;
-      final notes = await Api.get('/notifications',
-          query: {'reservation_id': rid, 'target': 'guardian'}) as List;
-      for (final e in notes) {
-        final n = Map<String, dynamic>.from(e as Map);
-        if (!shownToFamily(n)) continue;
-        final changed = n['type'] == '변경안내';
-        final boarding = n['type'] == '탑승알림'; // 기사가 탑승 확인을 누르면 서버가 만듦
-        list.add(AppNotification(
-          type: boarding ? 'boarding' : (changed ? 'return' : 'schedule'),
-          title: boarding
-              ? '${trip.relation} 차를 타셨어요'
-              : (changed ? '${trip.relation} 일정이 바뀌었어요' : '${trip.relation} 병원 일정 안내'),
-          body: n['message'] as String? ?? '',
-          time: _noteTime(n),
-          read: false,
-        ));
-      }
+    for (final e in notes) {
+      final n = Map<String, dynamic>.from(e as Map);
+      if (!shownToFamily(n)) continue;
+      final name = elderName[owner[n['reservation_id']] ?? ''] ?? '';
+      final who = name.isEmpty ? '어르신' : '$name 님';
+      final changed = n['type'] == '변경안내';
+      final boarding = n['type'] == '탑승알림'; // 기사가 탑승 확인을 누르면 서버가 만듦
+      final day = formatShortDate(n['date'] as String? ?? '');
+      list.add(AppNotification(
+        type: boarding ? 'boarding' : (changed ? 'return' : 'schedule'),
+        title: boarding
+            ? '$who 차를 타셨어요'
+            : (changed ? '$who $day 일정이 바뀌었어요' : '$who $day 병원 일정 안내'),
+        body: n['message'] as String? ?? '',
+        time: _noteTime(n),
+        read: false,
+      ));
     }
     list.sort((a, b) => b.time.compareTo(a.time));
-    return list;
+    return list.take(keepNotifications).toList();
   }
+
+  /// 알림함에 남겨 두는 개수 (어르신·보호자: 지난 일정 알림도 최근 이만큼 보관)
+  static const keepNotifications = 50;
 
   /// 어르신·보호자·기사 알림함에 보이는 안내문인지.
   /// 전날안내는 운영자가 [보내기]를 눌러야 보임 (send_status "보냄", C operator_tools.py).
@@ -391,7 +403,7 @@ class ReservationRepository {
       ));
     }
     list.sort((a, b) => b.time.compareTo(a.time));
-    return list;
+    return list.take(keepNotifications).toList();
   }
 
   /// 기사 알림함: 내 차 승객 안내 (운영자가 보낸 것). 전날안내는 하루치를 한 건으로 묶음
@@ -706,6 +718,50 @@ class ReservationRepository {
     }
     final res = await Api.post('/plans/${plan.date}/approve-trips', {'trip_ids': tripIds}) as Map;
     return {for (final t in (res['approved_trips'] as List? ?? const [])) t.toString()};
+  }
+
+  /// 운영자: 예약을 확정·고친 뒤 그 날짜 운행 계획 다시 만들기 (승인이 풀려서 다시 승인해야 함)
+  /// 서버 POST /reservations/{id}/replan (C operator_tools.py) → (계획이 있었는지, 승인이 풀렸는지, 변경안내 받은 사람 수)
+  Future<({bool replanned, bool reset, int changed})> replanFor(Reservation r) async {
+    if (!isServer || r.id.isEmpty) return (replanned: false, reset: false, changed: 0);
+    try {
+      final res = await Api.post('/reservations/${r.id}/replan') as Map;
+      final plans = (res['plans'] as List? ?? const []).map((e) => e as Map).toList();
+      return (
+        replanned: plans.isNotEmpty,
+        reset: res['approval_reset'] == true,
+        changed: plans.fold<int>(0, (n, p) => n + ((p['changed'] as List?)?.length ?? 0)),
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 404 || e.statusCode == 405) return (replanned: false, reset: false, changed: 0);
+      rethrow;
+    }
+  }
+
+  /// 운영자 알림 기록: 접수·수정·취소·탑승 (처리해도 안 사라짐). 서버 GET /operator/feed (C)
+  /// 옛 서버면 오늘 탑승 기록만
+  Future<List<AppNotification>> getOperatorFeed() async {
+    if (!isServer) return const [];
+    try {
+      final list = await Api.get('/operator/feed') as List;
+      const types = {'접수': 'schedule', '수정': 'return', '취소': 'check', '탑승': 'boarding'};
+      return [
+        for (final e in list)
+          () {
+            final m = Map<String, dynamic>.from(e as Map);
+            return AppNotification(
+              type: types[m['kind']] ?? 'schedule',
+              title: m['title'] as String? ?? '',
+              body: m['body'] as String? ?? '',
+              time: _localTime(m['time'] as String? ?? ''),
+              read: false,
+            );
+          }(),
+      ];
+    } on ApiException catch (e) {
+      if (e.statusCode != 404 && e.statusCode != 405) rethrow;
+      return getOperatorBoardings();
+    }
   }
 
   /// 운영자: 승인 취소 (안내문 보내기 전 운행만). → (취소된 운행 수, 안내문을 보내서 그대로 둔 운행 수)

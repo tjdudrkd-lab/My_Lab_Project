@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../app_colors.dart';
 import '../data/api.dart';
 import '../data/reservation_repository.dart';
+import '../data/trip_builder.dart' show confirmDaysBefore;
 import '../models/reservation.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
@@ -14,6 +16,7 @@ import '../widgets/common.dart';
 /// 예정 예약 상자 아래: [예약 수정] [예약 취소]
 ///   취소 → 배차돼 있으면 서버가 그 사람만 빼고 다시 배차 (다른 분 시각 그대로)
 ///   수정 → 날짜·시간을 바꾸면 '확인 필요'로 접수 → 운영센터가 보고 확정
+///   진료 D-3 이내(운행이 확정되는 구간)는 앱에서 못 고침 → 운영센터 전화 안내 (운영자가 고침)
 class ReservationHistoryScreen extends StatefulWidget {
   final bool forGuardian;
   const ReservationHistoryScreen({super.key, required this.forGuardian});
@@ -75,7 +78,42 @@ class _ReservationHistoryScreenState extends State<ReservationHistoryScreen> {
     await _run(() => _repo.cancelReservationAny(r), '예약을 취소했어요');
   }
 
+  static const centerPhone = '033-000-0000';
+
+  /// D-3 이내: 앱에서 못 고침 → 운영센터 전화
+  Future<void> _callCenter(Reservation r) async {
+    final call = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('전화로 고쳐 주세요'),
+        content: Text(
+            '진료 $confirmDaysBefore일 전부터는 셔틀 배차가 확정돼서 앱에서 고칠 수 없어요.\n'
+            '운영센터 $centerPhone 으로 전화 주시면 직원이 고쳐 드려요.',
+            style: const TextStyle(fontSize: 16, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('닫기')),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.call),
+            label: const Text('전화하기'),
+          ),
+        ],
+      ),
+    );
+    if (call != true) return;
+    var ok = false;
+    try {
+      ok = await launchUrl(Uri(scheme: 'tel', path: centerPhone));
+    } catch (_) {}
+    if (!ok && mounted) showNote(context, '운영센터 $centerPhone');
+  }
+
   Future<void> _change(Reservation r) async {
+    if (daysUntil(r.date) <= confirmDaysBefore) {
+      await _callCenter(r);
+      return;
+    }
     final picked = await showDialog<(String, String)>(
       context: context,
       builder: (_) => _ChangeDialog(reservation: r),
@@ -170,6 +208,7 @@ class _ReservationHistoryScreenState extends State<ReservationHistoryScreen> {
           r: r,
           kind: _Kind.planned,
           onEdit: _busy ? null : () => _change(r),
+          editByPhone: daysUntil(r.date) <= confirmDaysBefore,
           onCancel: _busy ? null : () => _cancel(r),
         ),
       if (past.isNotEmpty) ...[
@@ -189,7 +228,8 @@ class _Row extends StatelessWidget {
   final _Kind kind;
   final VoidCallback? onEdit;
   final VoidCallback? onCancel;
-  const _Row({required this.r, required this.kind, this.onEdit, this.onCancel});
+  final bool editByPhone; // D-3 이내: 수정은 전화로
+  const _Row({required this.r, required this.kind, this.onEdit, this.onCancel, this.editByPhone = false});
 
   @override
   Widget build(BuildContext context) {
@@ -248,8 +288,8 @@ class _Row extends StatelessWidget {
                 children: [
                   Expanded(
                     child: PillButton(
-                      label: '예약 수정',
-                      icon: Icons.edit_calendar_outlined,
+                      label: editByPhone ? '수정은 전화로' : '예약 수정',
+                      icon: editByPhone ? Icons.call_outlined : Icons.edit_calendar_outlined,
                       height: 46,
                       fontSize: 15,
                       background: Colors.white,
@@ -299,12 +339,13 @@ class _ChangeDialogState extends State<_ChangeDialog> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    // D-3 이내 날짜로는 못 옮김 (운행이 확정되는 구간) → 고를 수 있는 첫날은 D-4
+    final first = DateTime(now.year, now.month, now.day + confirmDaysBefore + 1);
     final cur = DateTime.tryParse(_date);
     final picked = await showDatePicker(
       context: context,
-      initialDate: cur != null && !cur.isBefore(today) ? cur : today,
-      firstDate: today,
+      initialDate: cur != null && !cur.isBefore(first) ? cur : first,
+      firstDate: first,
       lastDate: DateTime(now.year + 1, now.month, now.day),
       helpText: '진료 날짜',
       cancelText: '취소',
@@ -363,7 +404,9 @@ class _ChangeDialogState extends State<_ChangeDialog> {
           const SizedBox(height: 10),
           _field('진료 시각', _time.isEmpty ? '고르기' : formatHm(_time), _pickTime),
           const SizedBox(height: 12),
-          const NoticeLine('고치면 운영센터에서 서류와 비교해 확인한 뒤 확정해요. 그동안 셔틀 자리는 비워 둬요.',
+          const NoticeLine(
+              '고치면 운영센터에서 서류와 비교해 확인한 뒤 확정해요. 그동안 셔틀 자리는 비워 둬요.\n'
+              '진료 $confirmDaysBefore일 전부터는 앱에서 고칠 수 없어요.',
               tone: Tone.info),
         ],
       ),
