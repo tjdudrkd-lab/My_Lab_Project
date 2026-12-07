@@ -11,14 +11,62 @@ import '../widgets/open_link.dart';
 /// 4 내 탑승권 (파란 배경)
 /// 아래 버튼: 탑승권 PDF · 다음 예약 카드(병원 접수창구용) · 소리로 듣기
 /// 소리는 기기 내장 목소리로 바로 읽고, 기기가 못 읽으면 A가 만든 서버 음성 파일을 엶
-class TicketScreen extends StatelessWidget {
+/// 다가오는 예약이 여러 개면 옆으로 밀거나 ‹ › 를 눌러 다른 날 탑승권을 봄.
+/// 차 시간이 확정 전(운영자 승인 전 · 진료 3일 전보다 이른 때)이면 '확정 전' + 진료 시간만
+class TicketScreen extends StatefulWidget {
   final Trip trip;
 
   const TicketScreen({super.key, required this.trip});
 
+  @override
+  State<TicketScreen> createState() => _TicketScreenState();
+}
+
+class _TicketScreenState extends State<TicketScreen> {
+  late List<Trip> _trips = [widget.trip];
+  int _index = 0;
+
+  Trip get trip => _trips[_index];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOthers();
+  }
+
+  @override
+  void dispose() {
+    Speaker.stop();
+    super.dispose();
+  }
+
+  /// 같은 분의 다른 날 탑승권도 받아 옴 (못 받으면 지금 것 하나만)
+  Future<void> _loadOthers() async {
+    try {
+      final list = await ReservationRepository().getUpcomingTripsLike(widget.trip);
+      if (!mounted || list.length <= 1) return;
+      final i = list.indexWhere((t) => t.reservation.id == widget.trip.reservation.id);
+      setState(() {
+        _trips = list;
+        _index = i < 0 ? 0 : i;
+      });
+    } catch (_) {}
+  }
+
+  void _move(int step) {
+    final next = _index + step;
+    if (next < 0 || next >= _trips.length) return;
+    Speaker.stop();
+    setState(() => _index = next);
+  }
+
   /// A가 만든 탑승권 PDF·음성 파일 열기 (서버 /plans/{날짜}/tickets/{예약번호})
   Future<void> _openFile(BuildContext context, {required bool voice}) async {
     final repo = ReservationRepository();
+    if (!voice && !trip.hasPickup) {
+      showNote(context, '차 시간이 확정되면 탑승권 PDF를 만들 수 있어요.');
+      return;
+    }
     if (!repo.isServer) {
       showNote(context, voice ? '소리 안내는 로그인하면 들을 수 있어요.' : '탑승권 PDF는 로그인하면 볼 수 있어요.');
       return;
@@ -96,7 +144,29 @@ class TicketScreen extends StatelessWidget {
       ],
       top: const AppTopBar(title: '내 탑승권', onDark: true, centerTitle: true),
       children: [
-        _Ticket(trip: trip),
+        if (_trips.length > 1) ...[
+          _Pager(
+            index: _index,
+            count: _trips.length,
+            date: r.date,
+            onPrev: _index > 0 ? () => _move(-1) : null,
+            onNext: _index < _trips.length - 1 ? () => _move(1) : null,
+          ),
+          const SizedBox(height: 12),
+        ],
+        // 옆으로 밀어서 넘기기 (왼쪽으로 밀면 다음 날)
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragEnd: (d) {
+            final v = d.primaryVelocity ?? 0;
+            if (v < -150) _move(1);
+            if (v > 150) _move(-1);
+          },
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: _Ticket(key: ValueKey(_index), trip: trip),
+          ),
+        ),
         if (notices.isNotEmpty) ...[
           const SizedBox(height: 14),
           SoftCard(
@@ -192,10 +262,64 @@ class TicketScreen extends StatelessWidget {
   }
 }
 
+/// 탑승권이 여러 장일 때: ‹ 12월 10일 (목) · D-3  1/3 ›
+class _Pager extends StatelessWidget {
+  final int index;
+  final int count;
+  final String date;
+  final VoidCallback? onPrev;
+  final VoidCallback? onNext;
+
+  const _Pager({required this.index, required this.count, required this.date, this.onPrev, this.onNext});
+
+  Widget _arrow(IconData icon, VoidCallback? onTap) => Opacity(
+        opacity: onTap == null ? 0.3 : 1,
+        child: CircleButton(icon: icon, size: 44, background: Colors.white, color: AppColors.navy, onTap: onTap),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _arrow(Icons.chevron_left, onPrev),
+        Expanded(
+          child: Column(
+            children: [
+              Text('${formatShortDate(date)} · ${dDay(date)}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white)),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < count; i++)
+                    Container(
+                      width: i == index ? 18 : 8,
+                      height: 8,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(
+                        color: i == index ? AppColors.yellow : Colors.white54,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text('탑승권 ${index + 1} / $count · 옆으로 밀어서 넘겨요',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white70)),
+            ],
+          ),
+        ),
+        _arrow(Icons.chevron_right, onNext),
+      ],
+    );
+  }
+}
+
 class _Ticket extends StatelessWidget {
   final Trip trip;
 
-  const _Ticket({required this.trip});
+  const _Ticket({super.key, required this.trip});
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +356,11 @@ class _Ticket extends StatelessWidget {
                   children: [
                     const Text('한걸음 셔틀', style: small),
                     Text(
-                      trip.vehicleId.isEmpty ? '배정 중' : vehicleLabel(trip.vehicleId),
+                      !trip.hasPickup
+                          ? '확정 전'
+                          : trip.vehicleId.isEmpty
+                              ? '배정 중'
+                              : vehicleLabel(trip.vehicleId),
                       style: const TextStyle(
                           fontSize: 26, fontWeight: FontWeight.w900),
                     ),
@@ -259,24 +387,39 @@ class _Ticket extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${formatShortDate(r.date)} 타는 시간',
+                  '${formatShortDate(r.date)} · ${dDay(r.date)} 타는 시간',
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: AppColors.sub,
                   ),
                 ),
-                Text(
-                  formatHm(trip.pickupTime),
-                  style: const TextStyle(
-                    fontSize: 80,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.navy,
-                    height: 1.1,
-                    letterSpacing: -4,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                if (trip.hasPickup)
+                  Text(
+                    formatHm(trip.pickupTime),
+                    style: const TextStyle(
+                      fontSize: 80,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.navy,
+                      height: 1.1,
+                      letterSpacing: -4,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  )
+                else ...[
+                  // 확정 전: 큰 숫자 대신 '확정 전' + 언제 정해지는지
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6, bottom: 4),
+                    child: Text('확정 전',
+                        style: TextStyle(
+                            fontSize: 52, fontWeight: FontWeight.w900, color: AppColors.amber, height: 1.1)),
                   ),
-                ),
+                  Text(
+                    trip.note.isNotEmpty ? trip.note : '차 타는 시간은 곧 알려 드려요',
+                    style: const TextStyle(fontSize: 16, height: 1.45, fontWeight: FontWeight.w700, color: AppColors.sub),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Text(
                   trip.pickupPoint,
                   style: const TextStyle(
@@ -293,7 +436,7 @@ class _Ticket extends StatelessWidget {
                 Expanded(
                   child: _Fact(
                     label: '병원 도착',
-                    value: formatHm(trip.hospitalArriveTime),
+                    value: trip.hospitalArriveTime.isEmpty ? '확정 전' : formatHm(trip.hospitalArriveTime),
                   ),
                 ),
                 Expanded(child: _Fact(label: '진료', value: formatHm(r.time))),

@@ -28,7 +28,7 @@ class ElderResultScreen extends StatelessWidget {
         messenger.showSnackBar(SnackBar(
           content: Text(reservation.needsCheck
               ? '예약을 접수했어요. 직원이 확인한 뒤 차 시간을 알려 드려요.'
-              : '예약을 접수했어요. 운행 계획이 나오면 차 시간을 알려 드려요.'),
+              : '예약을 접수했어요. 진료 3일 전에 차 시간이 정해지면 알려 드려요.'),
         ));
         return;
       }

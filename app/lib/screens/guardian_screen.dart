@@ -173,6 +173,11 @@ class _GuardianScreenState extends State<GuardianScreen> {
     final r = trip.reservation;
     final events = trip.events;
     return [
+      // 차 시간 확정 전이면 언제 정해지는지 (진료 시간은 아래 일정에 그대로)
+      if (!trip.hasPickup && trip.note.isNotEmpty) ...[
+        NoticeLine(trip.note, tone: Tone.warn, icon: Icons.schedule, fontSize: 14),
+        const SizedBox(height: 12),
+      ],
       // 지금 상황(파랑) + 집 도착(노랑): 글자 줄 수에 맞춘 높이 (제목과 큰 글자 사이 빈 칸 없게)
       LayoutBuilder(builder: (context, box) {
         final nowWidth = (box.maxWidth - 10) * 3 / 5 - 36;
