@@ -11,6 +11,9 @@ import '../widgets/common.dart';
 /// 다가오는 예약(예정·노랑) 먼저, 그 아래 지난 기록(완료·파랑 / 취소·회색).
 /// 탑승권 그림이 아니라 진료 날짜와 예약 요약만. 진료과는 안 보여 줌 (민감정보).
 /// 보호자: 연결된 어르신이 여럿이면 위에 탭으로 나눔
+/// 예정 예약 상자 아래: [예약 수정] [예약 취소]
+///   취소 → 배차돼 있으면 서버가 그 사람만 빼고 다시 배차 (다른 분 시각 그대로)
+///   수정 → 날짜·시간을 바꾸면 '확인 필요'로 접수 → 운영센터가 보고 확정
 class ReservationHistoryScreen extends StatefulWidget {
   final bool forGuardian;
   const ReservationHistoryScreen({super.key, required this.forGuardian});
@@ -20,13 +23,70 @@ class ReservationHistoryScreen extends StatefulWidget {
 }
 
 class _ReservationHistoryScreenState extends State<ReservationHistoryScreen> {
-  late final Future<List<({String name, List<Reservation> items})>> _groups;
+  final _repo = ReservationRepository();
+  late Future<List<({String name, List<Reservation> items})>> _groups;
   int _tab = 0;
+  bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    _groups = ReservationRepository().getReservationHistory(forGuardian: widget.forGuardian);
+    _groups = _repo.getReservationHistory(forGuardian: widget.forGuardian);
+  }
+
+  void _reload() =>
+      setState(() => _groups = _repo.getReservationHistory(forGuardian: widget.forGuardian));
+
+  String _when(Reservation r) => '${formatShortDate(r.date)}${r.time.isEmpty ? '' : ' ${formatHm(r.time)}'}';
+
+  Future<void> _run(Future<void> Function() job, String done) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await job();
+      if (!mounted) return;
+      showNote(context, done);
+      _reload();
+    } catch (e) {
+      if (mounted) showNote(context, _errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _cancel(Reservation r) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('예약을 취소할까요?'),
+        content: Text('${_when(r)} 병원 예약을 취소해요.\n셔틀 자리도 같이 취소돼요.',
+            style: const TextStyle(fontSize: 16, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('아니요')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('예약 취소'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _run(() => _repo.cancelReservationAny(r), '예약을 취소했어요');
+  }
+
+  Future<void> _change(Reservation r) async {
+    final picked = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => _ChangeDialog(reservation: r),
+    );
+    if (picked == null) return;
+    final (date, time) = picked;
+    await _run(
+      () => _repo.changeReservation(r,
+          date: date == r.date ? null : date, time: time == r.time ? null : time),
+      '고친 예약을 운영센터에서 확인한 뒤 확정해요',
+    );
   }
 
   String _errorText(Object e) {
@@ -105,7 +165,13 @@ class _ReservationHistoryScreenState extends State<ReservationHistoryScreen> {
       SectionLabel('다가오는 예약 ${upcoming.length}건'),
       if (upcoming.isEmpty)
         const NoticeLine('다가오는 예약이 없어요. [병원 가는 날]에서 서류를 찍어 주세요', tone: Tone.info),
-      for (final r in upcoming) _Row(r: r, kind: _Kind.planned),
+      for (final r in upcoming)
+        _Row(
+          r: r,
+          kind: _Kind.planned,
+          onEdit: _busy ? null : () => _change(r),
+          onCancel: _busy ? null : () => _cancel(r),
+        ),
       if (past.isNotEmpty) ...[
         const SizedBox(height: 18),
         SectionLabel('지난 기록 ${past.length}건'),
@@ -121,7 +187,9 @@ enum _Kind { planned, done, cancelled }
 class _Row extends StatelessWidget {
   final Reservation r;
   final _Kind kind;
-  const _Row({required this.r, required this.kind});
+  final VoidCallback? onEdit;
+  final VoidCallback? onCancel;
+  const _Row({required this.r, required this.kind, this.onEdit, this.onCancel});
 
   @override
   Widget build(BuildContext context) {
@@ -173,9 +241,141 @@ class _Row extends StatelessWidget {
               const SizedBox(height: 8),
               const NoticeLine('예약 내용을 직원이 확인하고 있어요', tone: Tone.warn),
             ],
+            // 예정 예약: 상자 아래 [예약 수정] [예약 취소]
+            if (kind == _Kind.planned) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: PillButton(
+                      label: '예약 수정',
+                      icon: Icons.edit_calendar_outlined,
+                      height: 46,
+                      fontSize: 15,
+                      background: Colors.white,
+                      foreground: AppColors.navy,
+                      borderColor: AppColors.line,
+                      onPressed: onEdit,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: PillButton(
+                      label: '예약 취소',
+                      icon: Icons.event_busy_outlined,
+                      height: 46,
+                      fontSize: 15,
+                      background: Colors.white,
+                      foreground: AppColors.red,
+                      iconColor: AppColors.red,
+                      borderColor: AppColors.line,
+                      onPressed: onCancel,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 }
+
+/// 예약 수정: 진료 날짜·시간 바꾸기 → (날짜, 시간). 바꾸면 운영센터 확인 후 확정
+class _ChangeDialog extends StatefulWidget {
+  final Reservation reservation;
+  const _ChangeDialog({required this.reservation});
+
+  @override
+  State<_ChangeDialog> createState() => _ChangeDialogState();
+}
+
+class _ChangeDialogState extends State<_ChangeDialog> {
+  late String _date = widget.reservation.date;
+  late String _time = widget.reservation.time;
+
+  String _two(int n) => n.toString().padLeft(2, '0');
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final cur = DateTime.tryParse(_date);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: cur != null && !cur.isBefore(today) ? cur : today,
+      firstDate: today,
+      lastDate: DateTime(now.year + 1, now.month, now.day),
+      helpText: '진료 날짜',
+      cancelText: '취소',
+      confirmText: '확인',
+    );
+    if (picked != null) setState(() => _date = ymd(picked));
+  }
+
+  Future<void> _pickTime() async {
+    final p = _time.split(':');
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+          hour: int.tryParse(p.first) ?? 10, minute: p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0),
+      helpText: '진료 시각',
+      cancelText: '취소',
+      confirmText: '확인',
+      builder: (ctx, child) => MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (picked != null) setState(() => _time = '${_two(picked.hour)}:${_two(picked.minute)}');
+  }
+
+  Widget _field(String label, String value, VoidCallback onTap) => InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+              border: Border.all(color: AppColors.line), borderRadius: BorderRadius.circular(16)),
+          child: Row(
+            children: [
+              Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.sub)),
+              const Spacer(),
+              Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.ink)),
+              const SizedBox(width: 6),
+              const Icon(Icons.chevron_right, color: AppColors.sub),
+            ],
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.reservation;
+    final changed = _date != r.date || _time != r.time;
+    return AlertDialog(
+      title: const Text('예약 수정'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _field('진료 날짜', formatShortDate(_date), _pickDate),
+          const SizedBox(height: 10),
+          _field('진료 시각', _time.isEmpty ? '고르기' : formatHm(_time), _pickTime),
+          const SizedBox(height: 12),
+          const NoticeLine('고치면 운영센터에서 서류와 비교해 확인한 뒤 확정해요. 그동안 셔틀 자리는 비워 둬요.',
+              tone: Tone.info),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('닫기')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+          onPressed: changed ? () => Navigator.pop(context, (_date, _time)) : null,
+          child: const Text('고치기'),
+        ),
+      ],
+    );
+  }
+}
+

@@ -12,9 +12,14 @@
 - 고른 안내문만 보내기 (앱 체크 칸) · 못 보낸 것 다시 · 이미 보낸 것도 resend=True 로 한 번 더 (send_count 기록)
 - 안 보낸 안내문 목록: 오늘 이후 날짜에서 승인했는데 아직 안 보낸 전날안내 → 운영자 알림
 - 접수된 예약 보기: 그날 들어온 예약 전부(확정·확인 필요·취소) + 어르신 이름. 계획 짜기 전 확인·짠 뒤 다시 확인용
+- 승인 가능 시점: 운행 D-3부터 (그 전에는 예약이 더 들어올 수 있어서). 12/7 팀 결정
+- 승인 취소: 안내문(전날안내)을 아직 안 보낸 운행만. 보낸 운행은 그대로 둠
+- 예약 취소 (어르신·보호자·운영자): 배차된 예약이면 B 재계획('취소')으로 그 사람만 뺌. 다른 어르신 시각·차량은 그대로
+- 예약 고치기 (어르신·보호자): 날짜·시간을 바꾸면 원래 운행에서 빼고 '확인 필요'로 → 운영자가 보고 확정
 
 AI 운영 매니저 계획(plan["manager"])은 매니저 승인(/manager/{날짜}/approve)으로 한 번에 승인함.
 """
+import re
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -83,11 +88,32 @@ def _has_guide(date):
             if n.get("type") != "탑승알림"}
 
 
-def approve_trips(date, trip_ids, operator_id):
+APPROVE_FROM_DAYS = 3   # 운행 D-3부터 승인 가능
+
+
+def _kst_today():
+    return datetime.now(timezone(timedelta(hours=9))).date()
+
+
+def days_left(date, today=None):
+    """오늘부터 그 날짜까지 며칠 (오늘 0, 지난 날은 음수)"""
+    return (datetime.strptime(date, "%Y-%m-%d").date() - (today or _kst_today())).days
+
+
+def check_approve_window(date, today=None):
+    """D-4 이전이면 승인 못 함 (확정 운행 계획에 지장 없게)"""
+    if days_left(date, today) > APPROVE_FROM_DAYS:
+        start = datetime.strptime(date, "%Y-%m-%d").date() - timedelta(days=APPROVE_FROM_DAYS)
+        raise ValueError(f"운행 {APPROVE_FROM_DAYS}일 전(D-{APPROVE_FROM_DAYS})부터 승인할 수 있어요. "
+                         f"{start.month}월 {start.day}일부터 승인돼요.")
+
+
+def approve_trips(date, trip_ids, operator_id, today=None):
     """고른 운행 승인 → 새로 승인된 탑승자 안내문 만들기 → 다 승인되면 계획 승인"""
     plan = service.get_plan(date)
     if plan is None:
         raise LookupError("그 날짜의 운행 계획이 없어요.")
+    check_approve_window(date, today)
     if plan.get("manager"):
         raise ValueError("AI 매니저 계획은 한 번에 승인해요.")
     trips = {t.get("trip_id"): t for t in plan.get("trips", [])}
@@ -120,6 +146,59 @@ def post_approve_trips(date: str, body: TripsIn, user=Depends(current_user)):
     _operator(user)
     try:
         return approve_trips(date, body.trip_ids, user["uid"])
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+# ---------- 승인 취소 (안내문 보내기 전만) ----------
+def sent_reservations(date):
+    """전날안내를 이미 보낸 예약 번호"""
+    return {n.get("reservation_id") for n in service.list_notifications(date=date)
+            if (n.get("type") or "전날안내") == "전날안내"
+            and (n.get("send_status") == "보냄" or n.get("sent") is True)}
+
+
+def unapprove_trips(date, trip_ids, operator_id):
+    """승인 취소. trip_ids 가 비면 승인된 운행 전부. 안내문을 보낸 운행은 그대로 둠(kept)"""
+    plan = service.get_plan(date)
+    if plan is None:
+        raise LookupError("그 날짜의 운행 계획이 없어요.")
+    if plan.get("manager"):
+        raise ValueError("AI 매니저 계획은 승인하면서 안내문을 보내서 승인 취소를 할 수 없어요.")
+    trips = {t.get("trip_id"): t for t in plan.get("trips", [])}
+    approved = approved_trips(date, plan)
+    ids = [i for i in (trip_ids or approved) if i in approved]
+    if not ids:
+        raise ValueError("승인된 운행이 없어요.")
+    sent = sent_reservations(date)
+    kept = [i for i in ids
+            if any(rd.get("reservation_id") in sent for s in trips[i].get("stops", []) for rd in s.get("riders", []))]
+    undo = [i for i in ids if i not in kept]
+    if not undo:
+        raise ValueError("안내문을 이미 보낸 운행이라 승인 취소할 수 없어요.")
+
+    store = get_store()
+    doc = store.get(APPROVALS, date) or {"date": date, "trips": {}}
+    if plan.get("status") == "승인됨":
+        # 계획 전체 승인 → 운행별 기록으로 풀어서 나머지 운행은 승인 유지
+        at = plan.get("approved_at") or now_iso()
+        for i in trips:
+            doc["trips"].setdefault(i, {"by": plan.get("approved_by") or operator_id, "at": at})
+    for i in undo:
+        doc["trips"].pop(i, None)
+    store.put(APPROVALS, date, doc)
+    history = plan.get("history", []) + [{"at": now_iso(), "message": f"승인 취소 {', '.join(undo)} ({operator_id})"}]
+    store.update("plans", date, {"status": "승인 대기", "history": history})
+    return {"unapproved": undo, "kept": kept, "approved_trips": approved_trips(date)}
+
+
+@router.post("/plans/{date}/unapprove-trips", summary="운영자: 승인 취소 (안내문 보내기 전 운행만. 비우면 전부)")
+def post_unapprove_trips(date: str, body: TripsIn, user=Depends(current_user)):
+    _operator(user)
+    try:
+        return unapprove_trips(date, body.trip_ids, user["uid"])
     except LookupError as e:
         raise HTTPException(404, str(e))
     except ValueError as e:
@@ -318,19 +397,11 @@ def received(date):
     store = get_store()
     names = {}
     out = []
-    # D (12/7): 운영 계획 승인 뒤 '접수 목록'용 — 승인 뒤에 들어온 예약 표시 + 어르신이 올린 사진 주소
-    import files_link
-
-    approved_at = (store.get("plans", date) or {}).get("approved_at") or ""
     for r in service.list_reservations(date=date):
         uid = r.get("user_id", "")
         if uid not in names:
             names[uid] = (store.get("users", uid) or {}).get("name", "") if uid else ""
-        row = {**r, "name": names[uid],
-               "after_approval": bool(approved_at and (r.get("created_at") or "") > approved_at)}
-        if r.get("has_photo"):
-            row["photo_url"] = files_link.sign_photo(r["reservation_id"])
-        out.append(row)
+        out.append({**r, "name": names[uid]})
     out.sort(key=lambda r: (r.get("time") or "", r.get("name") or ""))
     return out
 
@@ -343,3 +414,102 @@ def get_received(date: str, user=Depends(current_user)):
         return labels.readable(received(date))
     except ImportError:
         return received(date)
+
+
+# ---------- 예약 취소 · 고치기 (어르신·보호자·운영자) ----------
+def _drop_from_plan(r):
+    """배차된 예약이면 B 재계획('취소')으로 그 사람만 뺌 → 다른 어르신 시각·차량은 그대로 (B 규칙).
+    바뀐 사람(빠진 본인·기사)에게는 D service 가 변경안내를 만듦. 배차 전이면 None"""
+    date = r.get("date")
+    plan = service.get_plan(date) if date else None
+    if not plan:
+        return None
+    rid = r.get("reservation_id")
+    riding = any(rd.get("reservation_id") == rid
+                 for t in plan.get("trips", []) for s in t.get("stops", []) for rd in s.get("riders", []))
+    if not riding:
+        return None
+    try:
+        return service.apply_event(date, {"type": "취소", "reservation_id": rid})
+    except (ValueError, LookupError, KeyError):
+        return None
+
+
+def cancel_reservation(reservation_id, user_id):
+    store = get_store()
+    r = store.get("reservations", reservation_id)
+    if r is None:
+        raise LookupError("없는 예약이에요.")
+    if r.get("status") == "취소":
+        return {"ok": True, "status": "취소", "replanned": False, "message": "이미 취소된 예약이에요"}
+    re_ = _drop_from_plan(r)
+    service.set_reservation_status(reservation_id, "취소", user_id)
+    return {"ok": True, "status": "취소", "replanned": bool(re_),
+            "message": (re_ or {}).get("message", "")}
+
+
+class ChangeIn(BaseModel):
+    date: str | None = None   # "2026-12-10"
+    time: str | None = None   # "10:30"
+
+
+def change_reservation(reservation_id, fields, user_id, today=None):
+    """어르신·보호자가 날짜·시간 고치기 → 원래 운행에서 빼고 '확인 필요' (운영자가 서류와 비교 후 확정)"""
+    store = get_store()
+    r = store.get("reservations", reservation_id)
+    if r is None:
+        raise LookupError("없는 예약이에요.")
+    if r.get("status") == "취소":
+        raise ValueError("취소된 예약은 고칠 수 없어요.")
+    changes = {k: str(v).strip() for k, v in (fields or {}).items() if k in ("date", "time") and v}
+    if "date" in changes and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", changes["date"]):
+        raise ValueError(f"날짜 모양이 틀려요: {changes['date']} (예: 2026-12-10)")
+    if "time" in changes and not re.fullmatch(r"\d{2}:\d{2}", changes["time"]):
+        raise ValueError(f"시각 모양이 틀려요: {changes['time']} (예: 10:30)")
+    changes = {k: v for k, v in changes.items() if v != r.get(k)}
+    if not changes:
+        raise ValueError("바뀐 날짜·시간이 없어요.")
+    if days_left(changes.get("date", r.get("date")), today) < 0:
+        raise ValueError("지난 날짜로는 바꿀 수 없어요.")
+
+    re_ = _drop_from_plan(r)   # 원래 날짜 운행에서 빼기
+    new = {**r, **changes}
+    reasons = [f"어르신·보호자가 고쳤어요 (전: {r.get('date', '')} {r.get('time', '')})"]
+    try:
+        reasons += service._backend_checks(new, store)   # D: 거점·중복·확정 후 접수
+    except Exception:  # noqa: BLE001
+        pass
+    new.update(status="확인 필요", check_reasons=reasons, edited_fields=sorted(changes),
+               edited_by=user_id, edited_at=now_iso())
+    store.put("reservations", reservation_id, new)
+    return {**new, "replanned": bool(re_)}
+
+
+def _family_reservation(user, reservation_id):
+    try:
+        return access.need_reservation(user, reservation_id)
+    except auth.AuthError as e:
+        raise HTTPException(e.status, e.message)
+
+
+@router.post("/reservations/{reservation_id}/cancel",
+             summary="예약 취소 [본인·가족·운영자] (배차된 예약이면 그 사람만 빼고 다시 배차)")
+def post_cancel(reservation_id: str, user=Depends(current_user)):
+    _family_reservation(user, reservation_id)
+    try:
+        return cancel_reservation(reservation_id, user["uid"])
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+
+
+@router.post("/reservations/{reservation_id}/change",
+             summary="예약 날짜·시간 고치기 [본인·가족] → 확인 필요 (운영자 확정)")
+def post_change(reservation_id: str, body: ChangeIn, user=Depends(current_user)):
+    _family_reservation(user, reservation_id)
+    try:
+        return change_reservation(reservation_id, body.model_dump(), user["uid"])
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+

@@ -131,5 +131,47 @@ assert any(r["status"] == "취소" for r in ot.received(DAY2))      # 취소도 
 assert ot.received("2099-01-01") == []
 print(f"   {DAY2}: {len(got)}건 (취소 포함)")
 
+print("⑪ 승인 가능 시점: 운행 D-3부터")
+import datetime as _dt  # noqa: E402
+print("  ", fails(ot.approve_trips, DAY2, [one["trip_id"]], "u_op", today=_dt.date(2026, 11, 17), kind=ValueError))
+ot.approve_trips(DAY2, [one["trip_id"]], "u_op", today=_dt.date(2026, 11, 18))   # D-3 은 됨
+
+print("⑫ 승인 취소: 안내문 보낸 운행은 그대로, 안 보낸 운행만")
+sent = ot.sent_reservations(DAY2)
+assert sent, "보낸 안내문이 있어야 함"
+def _ids(t):
+    return {rd["reservation_id"] for s in t["stops"] for rd in s["riders"]}
+plan_now = service.get_plan(DAY2)
+two = next(t for t in plan_now["trips"] if t["trip_id"] != one["trip_id"] and _ids(t) and not (_ids(t) & sent))
+ot.approve_trips(DAY2, [two["trip_id"]], "u_op")
+res = ot.unapprove_trips(DAY2, [], "u_op")
+assert one["trip_id"] in res["kept"] and two["trip_id"] in res["unapproved"], res
+assert two["trip_id"] not in ot.approved_trips(DAY2) and one["trip_id"] in ot.approved_trips(DAY2)
+print("  ", fails(ot.unapprove_trips, DAY2, [one["trip_id"]], "u_op", kind=ValueError))
+
+print("⑬ 예약 취소: 배차된 사람만 빼고 다시 배차 (다른 사람 시각 그대로)")
+rid = sorted(i for i in _ids(two) if db.get("reservations", i)["status"] != "취소")[0]
+before = {rd["reservation_id"]: s["time"] for t in service.get_plan(DAY2)["trips"] if t["direction"] == "가는편"
+          for s in t["stops"] for rd in s["riders"]}
+res = ot.cancel_reservation(rid, "u_op")
+assert res["replanned"] and db.get("reservations", rid)["status"] == "취소", res
+after = {rd["reservation_id"]: s["time"] for t in service.get_plan(DAY2)["trips"] if t["direction"] == "가는편"
+         for s in t["stops"] for rd in s["riders"]}
+assert rid not in after
+assert all(after[k] == before[k] for k in after), "다른 사람 탑승 시각이 바뀜"
+assert ot.cancel_reservation(rid, "u_op")["message"] == "이미 취소된 예약이에요"
+print(f"   {rid} 빠짐 · 남은 {len(after)}명 시각 그대로")
+
+print("⑭ 예약 고치기: 운행에서 빼고 확인 필요")
+rid2 = sorted(i for i in set(after) - sent if db.get("reservations", i)["status"] != "취소")[0]
+r_old = db.get("reservations", rid2)
+res = ot.change_reservation(rid2, {"time": "15:40"}, "u_x", today=_dt.date(2026, 11, 20))
+assert res["status"] == "확인 필요" and res["time"] == "15:40" and res["replanned"], res
+assert "고쳤어요" in res["check_reasons"][0]
+assert rid2 not in {rd["reservation_id"] for t in service.get_plan(DAY2)["trips"] for s in t["stops"] for rd in s["riders"]}
+print("  ", fails(ot.change_reservation, rid2, {"date": "2026-11-01"}, "u_x", today=_dt.date(2026, 11, 20), kind=ValueError))
+print("  ", fails(ot.change_reservation, rid, {"time": "11:00"}, "u_x", kind=ValueError))
+print(f"   {r_old.get('time')} → 15:40 확인 필요")
+
 store._store.path.unlink(missing_ok=True)
 print("\n운영자 도구 시험 모두 통과 ✅")
