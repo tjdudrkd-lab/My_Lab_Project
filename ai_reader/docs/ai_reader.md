@@ -11,7 +11,7 @@ from ai_reader import read_text, read_document, make_guide, make_ticket_pdf, mak
 | `read_receipt_image(image_bytes)` | 영수증 사진 | `read_receipt` 결과 | |
 | `read_text(text, today=None, use_llm=True)` | 예약 문자·메모 | 판독 JSON | LLM 판독 + 규칙 검증. 키가 없으면 규칙 기반으로 대신 판독 |
 | `make_guide(reservation, plan, target, today=None)` | 아래 참고 | 안내 문구 `str` | target: `"senior"` · `"guardian"` · `"driver"` |
-| `make_ticket_pdf(reservation, plan, out_path)` | 아래 참고 | PDF 경로 | 같은 이름의 .html도 저장. 브라우저가 없으면(서버) PDF를 직접 그림 |
+| `make_ticket_pdf(reservation, plan, out_path)` | 아래 참고 | PDF 경로 | 같은 이름의 .html도 저장. PDF는 A 폴더의 한글 글꼴로 직접 그림 (브라우저 필요 없음) |
 | `make_voice(text, out_path)` | 어르신 안내 문구 | 음성 파일 경로 (.mp3 또는 .wav) | edge-tts / gTTS / pyttsx3 중 설치된 것 |
 
 ## 1. 판독 JSON (`read_text`, `read_document` 출력)

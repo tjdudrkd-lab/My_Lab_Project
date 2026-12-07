@@ -3,15 +3,11 @@
 make_ticket_pdf(reservation, plan, out_path="ticket.pdf") -> Path
   같은 이름의 .html도 함께 저장돼요 (PDF 변환이 안 되는 컴퓨터에서는 HTML을 브라우저로 열어 인쇄).
 
-PDF 변환은 컴퓨터에 있는 것을 차례로 써요:
-  1) playwright (pip install playwright && playwright install chromium)
-  2) Chrome / Edge / Chromium 브라우저 (윈도우 Edge는 기본 설치되어 있어 보통 이걸로 됨)
-  3) wkhtmltopdf
-
-  4) 위 도구가 하나도 없으면(서버 Docker) 브라우저 없이 직접 그려요: draw_ticket_pdf (pdf_draw.py)
-     서버에 이미 깔린 한글 글꼴(fonts-noto-cjk)만 있으면 돼요. 추가 설치 없음.
-     AI_PDF_ENGINE=draw 로 두면 브라우저를 찾지 않고 바로 직접 그림.
-한글 글꼴마저 없으면 예전처럼 HTML만 남고 RuntimeError (D 서버는 그때 .html 주소를 돌려줌).
+PDF는 브라우저 없이 직접 그려요: draw_ticket_pdf (pdf_draw.py, A 폴더의 한글 글꼴 사용, 추가 설치 없음).
+  예전처럼 브라우저로 HTML → PDF를 하면 한글 글꼴이 없는 컴퓨터에서 한글이 다 빠지는 일이 있었어요 (12/7).
+직접 그리기가 안 될 때만 브라우저 변환: playwright → Chrome/Edge/Chromium → wkhtmltopdf.
+  AI_PDF_ENGINE=browser 로 두면 브라우저 변환을 먼저 써요.
+둘 다 안 되면 HTML만 남고 RuntimeError (D 서버는 그때 .html 주소를 돌려줌).
 HTML에는 휴대폰 화면에 맞게 줄여 보이는 설정을 넣어 뒀어요.
 """
 
@@ -278,24 +274,22 @@ def html_to_pdf(html_path: Path, pdf_path: Path) -> str:
 
 
 def pdf_with_fallback(html_path: Path, out: Path, draw) -> Path:
-    """HTML → PDF(브라우저)를 먼저 해 보고, 브라우저가 없으면(서버 Docker) draw(out)로 직접 그림.
-    AI_PDF_ENGINE=draw 이면 브라우저를 건너뛰고 바로 직접 그림 (서버에서 빠르게)."""
-    engine = os.environ.get("AI_PDF_ENGINE", "").lower()
-    if engine != "draw":
+    """PDF는 draw(out)로 직접 그림 (A 폴더의 한글 글꼴 사용 → 어느 컴퓨터든 같은 모양).
+    직접 그리기가 안 될 때만 브라우저로 HTML → PDF.
+    AI_PDF_ENGINE=browser 이면 예전처럼 브라우저 먼저 (HTML 디자인을 고칠 때 비교용)."""
+    if os.environ.get("AI_PDF_ENGINE", "").lower() == "browser":
+        html_to_pdf(html_path, out)
+        return out
+    try:
+        return draw(out)
+    except Exception as draw_error:
+        out.unlink(missing_ok=True)
         try:
             html_to_pdf(html_path, out)
             return out
-        except RuntimeError as browser_error:
-            if engine == "browser":
-                raise
-            err = browser_error
-    else:
-        err = None
-    try:
-        return draw(out)
-    except Exception as draw_error:  # 한글 글꼴도 없을 때 → 예전처럼 HTML만 남김 (D 서버는 .html 주소를 줌)
-        out.unlink(missing_ok=True)
-        raise RuntimeError(f"PDF를 만들지 못했어요. 브라우저: {err} / 직접 그리기: {draw_error}") from draw_error
+        except RuntimeError as browser_error:  # 둘 다 안 되면 HTML만 남김 (D 서버는 .html 주소를 줌)
+            raise RuntimeError(f"PDF를 만들지 못했어요. 직접 그리기: {draw_error} / 브라우저: {browser_error}") \
+                from draw_error
 
 
 def make_ticket_pdf(reservation: dict, plan: dict, out_path: str | Path = "ticket.pdf",

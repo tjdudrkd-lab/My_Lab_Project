@@ -75,11 +75,27 @@ class DrawWithoutBrowser(unittest.TestCase):
             out = make_ticket_pdf(RES, plan, self.dir / "ticket.pdf", today=date(2026, 12, 7))
         self.check_pdf(out, ["진료 끝나면", "불러요", "진료 끝났어요"])
 
-    def test_engine_env_skips_browser(self):
-        with mock.patch.dict("os.environ", {"AI_PDF_ENGINE": "draw"}), \
+    def test_draws_without_asking_browser(self):
+        """브라우저가 있어도 직접 그림 (한글 글꼴 없는 컴퓨터의 브라우저가 한글을 빼먹던 문제, 12/7)"""
+        with mock.patch.object(ticket, "html_to_pdf") as browser:
+            make_ticket_pdf(RES, PLAN, self.dir / "ticket.pdf", today=date(2026, 12, 7))
+            make_next_visit_card({"name": "김순자"}, self.dir / "card.pdf")
+        browser.assert_not_called()
+
+    def test_browser_only_when_asked(self):
+        with mock.patch.dict("os.environ", {"AI_PDF_ENGINE": "browser"}), \
                 mock.patch.object(ticket, "html_to_pdf") as browser:
             make_ticket_pdf(RES, PLAN, self.dir / "ticket.pdf", today=date(2026, 12, 7))
-        browser.assert_not_called()
+        browser.assert_called_once()
+
+    def test_bundled_font_first(self):
+        """A 폴더에 넣은 글꼴을 먼저 씀 → 컴퓨터에 한글 글꼴이 없어도 됨. 한글 11,172자 모두 있음"""
+        reg, bold = pdf_draw.font_paths()
+        self.assertTrue(reg.endswith("HangeoreumSans-Regular.otf"))
+        self.assertTrue(bold.endswith("HangeoreumSans-Bold.otf"))
+        for path in (reg, bold):
+            f = pdf_draw.load_font(path)
+            self.assertEqual([c for c in range(0xAC00, 0xD7A4) if f.gid(chr(c)) == 0], [])
 
     def test_card_pdf_on_server(self):
         with NO_BROWSER:

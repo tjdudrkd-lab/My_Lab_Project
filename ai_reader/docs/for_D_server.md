@@ -148,8 +148,10 @@ def receipt_check_clear(user_id: str, note: str = "", operator_id: str = "operat
 휴대폰에서 열면 종이 크기(A5)로 고정된 페이지라 잘려 보였어요.
 
 **A가 고친 것 (A 파일만, D 코드·Dockerfile 그대로)**
-- 브라우저가 없으면 A 코드가 **PDF를 직접 그려요** (`ai_reader/pdf_draw.py`, 파이썬 기본 기능만, 추가 설치 없음).
-  서버에 이미 깔린 한글 글꼴(`fonts-noto-cjk`)에서 글자 모양을 읽어 넣어요. 모양은 HTML 탑승권·요청서와 같아요.
+- A 코드가 **PDF를 직접 그려요** (`ai_reader/pdf_draw.py`, 파이썬 기본 기능만, 추가 설치 없음).
+  한글 글꼴을 A 폴더 안에 넣어 두어서(`ai_reader/ai_reader/fonts/`, Noto Sans CJK KR의 한글 부분, OFL),
+  서버든 노트북이든 컴퓨터에 한글 글꼴이 없어도 똑같이 나와요. 모양은 HTML 탑승권·요청서와 같아요.
+  (예전 방식인 브라우저 변환은 한글 글꼴이 없는 컴퓨터에서 한글이 통째로 빠지는 일이 있어 이제 쓰지 않아요.)
 - 그래서 `make_ticket_pdf()` / `make_next_visit_card()`가 서버에서도 `ticket.pdf` / `card.pdf`를 돌려줘요.
   `service.py`는 바꿀 것 없이 주소가 `.pdf`로 나가요 (백엔드 테스트 15개도 그대로 통과).
 - 파일은 30KB 안팎, 한 장 만드는 데 0.1초 정도. 크롬·안드로이드(pdfium)와 다른 PDF 보기 프로그램에서 확인했어요.
@@ -158,5 +160,5 @@ def receipt_check_clear(user_id: str, note: str = "", operator_id: str = "operat
 
 **선택 사항**
 - `chromium` 설치는 **필요 없어요** (예전에 부탁했던 것 취소). 이미지가 커지고 메모리도 많이 써서 안 넣는 게 나아요.
-- 서버 환경변수 `AI_PDF_ENGINE=draw`를 넣으면 브라우저를 찾는 과정을 건너뛰어 조금 더 빨라요 (안 넣어도 됨).
+- 환경변수는 따로 넣을 것 없어요. (`AI_PDF_ENGINE=browser`는 HTML 디자인을 고칠 때 비교용으로만)
 - 확인: 배포 뒤 탑승권 주소가 `.pdf`로 끝나면 성공이에요.

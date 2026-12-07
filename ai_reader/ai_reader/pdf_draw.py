@@ -1,7 +1,8 @@
 """브라우저 없이 PDF 그리기 (파이썬 기본 기능만 사용, 추가 설치 없음).
 
-서버(Docker)에는 브라우저가 없어서 HTML → PDF 변환을 못 해요. 대신 서버에 이미 깔린 한글 글꼴
-(fonts-noto-cjk, Noto Sans CJK)에서 글자 모양을 직접 읽어 PDF에 그려 넣어요.
+브라우저로 HTML → PDF를 하면 컴퓨터마다 결과가 달라요 (서버엔 브라우저가 없고, 한글 글꼴이 없는 컴퓨터에선
+한글이 통째로 빠짐). 그래서 A 폴더에 넣어 둔 한글 글꼴(fonts/HangeoreumSans-*.otf, Noto Sans CJK KR의
+한글·영문 부분만 뽑은 것, OFL 라이선스)에서 글자 모양을 직접 읽어 PDF에 그려 넣어요. 어느 컴퓨터든 똑같이 나와요.
   - 글꼴: Noto Sans CJK(.ttc/.otf, CFF) 또는 맑은 고딕 같은 TrueType(.ttf) 모두 읽음
   - PDF에는 쓰인 글자만 넣어서 파일이 작고(수십 KB), 어느 휴대폰·PC에서 열어도 똑같이 보여요
   - 글자 복사·검색도 되게 ToUnicode를 넣음
@@ -31,7 +32,9 @@ class FontNotFound(RuntimeError):
 
 # ---------------------------------------------------------------- 글꼴 찾기
 
+_HERE = Path(__file__).parent / "fonts"
 _REGULAR = [
+    str(_HERE / "HangeoreumSans-Regular.otf"),  # A 폴더에 같이 들어 있는 글꼴 (항상 이걸 먼저)
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",  # Debian/Ubuntu fonts-noto-cjk (서버 Docker)
     "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
@@ -40,6 +43,7 @@ _REGULAR = [
     "/System/Library/Fonts/AppleSDGothicNeo.ttc",
 ]
 _BOLD = [
+    str(_HERE / "HangeoreumSans-Bold.otf"),
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
     "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc",
     "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Bold.ttc",
