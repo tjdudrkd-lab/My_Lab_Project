@@ -17,6 +17,7 @@
 2. 노선(서부·남부·북부)별로 따로 운행. 같은 노선 마을끼리만 한 차에 탐
 3. 가는 편 (정적): 예약시각이 outbound_window_min 안에 드는 사람끼리, 최대 vehicle_capacity명
    - 승차 순서: 병원에서 먼 거점부터 / 병원 도착 = 가장 이른 예약시각 - arrival_margin_min
+     (서류에 "예약 40분 전까지 도착"처럼 더 일찍 오라고 적혀 있으면 그 사람은 그만큼 일찍: arrive_before_min)
 4. 오는 편 (동적) - return_mode로 선택
    call  (호출형 합승, 기본)
      - 어르신이 진료가 끝나면 "진료 끝" 호출(영수증 사진)을 보낸다
@@ -46,6 +47,7 @@
    - 가능하면 순환을 먼저 쓰고(빈 차 이동이 줄어듦), 안 되면 정규 -> 예비 순서
    - 가는 편 승객의 탑승 시각·차량은 바뀌지 않는다
 """
+import re
 from copy import deepcopy
 
 from travel import CONFIG, HOSPITAL_BY_NAME, ROUTES, STOPS, get_travel_time
@@ -55,6 +57,26 @@ from travel import CONFIG, HOSPITAL_BY_NAME, ROUTES, STOPS, get_travel_time
 def to_min(hhmm):
     h, m = hhmm.split(":")
     return int(h) * 60 + int(m)
+
+
+# 서류 안내(prep) 속 "예약 시간 40분 전까지 도착", "1시간 전까지 오세요" 같은 문장
+_EARLY = re.compile(r"(?:(\d+)\s*시간\s*)?(?:(\d+)\s*분\s*)?전(?:까지|에)?\s*(?:도착|오|내원|접수|방문)")
+EARLY_MAX_MIN = 120  # 잘못 읽은 숫자로 새벽 출발이 되지 않게
+
+
+def arrive_before_min(r):
+    """이 어르신이 예약 시각보다 몇 분 먼저 병원에 있어야 하나.
+
+    기본 arrival_margin_min(30분). 예약 정보에 arrive_before_min 이 있거나, 안내(prep)에
+    "N분 전까지 도착" 같은 말이 있으면 그 값과 기본값 중 큰 쪽 (최대 EARLY_MAX_MIN).
+    """
+    base = CONFIG["arrival_margin_min"]
+    want = r.get("arrive_before_min") or 0
+    for line in r.get("prep") or []:
+        for m in _EARLY.finditer(str(line)):
+            if m.group(1) or m.group(2):
+                want = max(want, int(m.group(1) or 0) * 60 + int(m.group(2) or 0))
+    return max(base, min(int(want), EARLY_MAX_MIN))
 
 
 def to_hhmm(minutes):
@@ -176,7 +198,7 @@ def _outbound(date, hosp, route, group, seq):
     hid = hosp["id"]
     stop_ids = sorted({r["pickup_stop"] for r in group},
                       key=lambda s: (-get_travel_time(s, hid), s))  # 먼 곳부터 (같으면 거점 번호 순)
-    arrive = min(to_min(r["time"]) for r in group) - CONFIG["arrival_margin_min"]
+    arrive = min(to_min(r["time"]) - arrive_before_min(r) for r in group)
 
     times = [0] * len(stop_ids)
     times[-1] = arrive - get_travel_time(stop_ids[-1], hid)

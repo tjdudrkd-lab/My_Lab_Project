@@ -173,7 +173,7 @@ info = rider_live(plan, "r014", last["lat"], last["lng"], last["time"], passed=�
 | `max_wait_min` | 호출형: 첫 사람 탑승 가능 후 최대 대기 (30) |
 | `after_done_min` | 진료 끝나고 수납·약국 시간 (30) |
 | `return_rounds` | 고정 회차 시각. 호출형에서는 마지막 값(20:00)이 운행 종료 |
-| `arrival_margin_min` | 가는 편: 가장 이른 예약보다 몇 분 일찍 도착 (30) |
+| `arrival_margin_min` | 가는 편: 가장 이른 예약보다 몇 분 일찍 도착 (30). 서류 안내(prep)에 "예약 40분 전까지 도착"·"1시간 전까지 접수"처럼 더 이르게 적혀 있으면 그 사람은 그 값 (최대 120분, `arrive_before_min`) |
 | `outbound_window_min` | 가는 편: 한 차로 묶을 예약시각 범위 (120) |
 | `boarding_min` | 거점마다 타고 내리는 시간 (3) |
 | `test_minutes` | 추가 검사 종류별 소요시간. **가정값 — 확인 필요** |

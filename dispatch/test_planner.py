@@ -504,5 +504,35 @@ class Alerts(unittest.TestCase):
         self.assertEqual(delayed, {a["trip_id"] for a in plan["alerts"] if a["type"] == "출발 지연"})
 
 
+class EarlyArrival(unittest.TestCase):
+    """서류에 "예약 40분 전까지 도착"이라고 있으면 병원 도착을 그만큼 앞당긴다."""
+
+    def _one(self, prep, time="13:00"):
+        r = {"reservation_id": "e1", "user_id": "u1", "pickup_stop": "S7", "hospital": "원주세브란스기독병원",
+             "date": "2026-12-14", "time": time, "stay_hours": 2.0, "need_companion": False,
+             "status": "확정", "prep": prep}
+        return [t for t in make_plan([r])["trips"] if t["direction"] == "가는편"][0]
+
+    def test_default_30(self):
+        self.assertEqual(self._one([])["arrive_time"], "12:30")
+        self.assertEqual(self._one(["예약 시간 30분 전까지 도착하십시오"])["arrive_time"], "12:30")
+
+    def test_40_and_hour(self):
+        self.assertEqual(self._one(["예약 시간 40분 전까지 도착하십시오"])["arrive_time"], "12:20")
+        self.assertEqual(self._one(["검사 1시간 전까지 접수하세요"])["arrive_time"], "12:00")
+
+    def test_fasting_hours_not_arrival(self):
+        self.assertEqual(self._one(["검사 4시간 전부터 금식하십시오", "전날 밤 10시 이후 금식"])["arrive_time"], "12:30")
+
+    def test_shared_trip_uses_earliest_need(self):
+        base = {"hospital": "원주세브란스기독병원", "date": "2026-12-14", "stay_hours": 2.0,
+                "need_companion": False, "status": "확정", "pickup_stop": "S7"}
+        rows = [dict(base, reservation_id="a", user_id="a", time="13:00", prep=["예약 40분 전까지 도착"]),
+                dict(base, reservation_id="b", user_id="b", time="13:10", prep=[])]
+        out = [t for t in make_plan(rows)["trips"] if t["direction"] == "가는편"]
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["arrive_time"], "12:20")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
