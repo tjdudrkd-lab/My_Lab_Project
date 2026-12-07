@@ -13,9 +13,12 @@ import '../widgets/manager_card.dart';
 import '../widgets/notification_bell.dart';
 import '../widgets/settings_button.dart';
 import '../widgets/stat_box.dart';
+import '../widgets/uploaded_photo.dart';
 import 'auth/operator_review_screen.dart';
 import 'operator_event_screen.dart';
 import 'operator_guides_screen.dart';
+import 'operator_new_screen.dart';
+import 'operator_received_calendar.dart';
 import 'reservation_edit_screen.dart';
 
 /// 운영자: 운행 계획(만들기·AI 매니저·승인 → 안내문 보내기) + 확인 필요 예약 + 이용 제한 검토
@@ -41,7 +44,7 @@ class _OperatorScreenState extends State<OperatorScreen> {
   bool _working = false; // 버튼 연속 누름 방지
   final Set<String> _selected = {}; // 골라서 승인할 운행 id
   String? _error;
-  late int _tab = widget.initialTab; // 0: 운행 계획, 1: 확인 필요, 2: 이용 제한 검토
+  late int _tab = widget.initialTab; // 0: 운행 계획, 1: 확인 필요, 2: 이용 제한 검토, 3: 접수 목록 (화면에는 두 번째)
   List<Map<String, dynamic>> _flags = const []; // '이용 제한 검토' 표시된 어르신 (남용 방지 ③)
   int _unsent = 0; // 이 날짜에 승인했는데 안 보낸 안내문 수
   Key _bellKey = UniqueKey(); // 할 일이 바뀌면 종 빨간 점 다시 확인
@@ -181,6 +184,10 @@ class _OperatorScreenState extends State<OperatorScreen> {
       setState(() => _tab = 1);
     } else if (link == 'flags') {
       setState(() => _tab = 2);
+    } else if (link == 'new') {
+      // 어르신·보호자가 새로 올린 예약 (사진 + 읽은 내용 + [확인했어요])
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const OperatorNewScreen()));
+      if (mounted) await _load();
     } else {
       await NotificationBell.openLink(context, link);
     }
@@ -339,6 +346,7 @@ class _OperatorScreenState extends State<OperatorScreen> {
       body = switch (_tab) {
         0 => _planTab(plan),
         1 => _checksTab(checks ?? const []),
+        3 => [ReceivedCalendarTab(onCheckTap: () => setState(() => _tab = 1))],
         _ => _flagsTab(_flags),
       };
     }
@@ -382,6 +390,14 @@ class _OperatorScreenState extends State<OperatorScreen> {
                 small: true,
                 selected: _tab == 0,
                 onTap: () => setState(() => _tab = 0),
+              ),
+              const SizedBox(width: 8),
+              // 배차가 아직 확정되지 않은 접수: 달력 + 고른 날 목록 (D)
+              ChoiceChipButton(
+                label: '접수 목록',
+                small: true,
+                selected: _tab == 3,
+                onTap: () => setState(() => _tab = 3),
               ),
               const SizedBox(width: 8),
               ChoiceChipButton(
@@ -981,6 +997,11 @@ class _CheckCard extends StatelessWidget {
               [if (r.needCompanion) '보호자 동행 필요', if (r.prep.isNotEmpty) '준비: ${r.prep.join(', ')}'].join(' · '),
               style: const TextStyle(fontSize: 13, color: AppColors.sub),
             ),
+          ],
+          // 어르신이 올린 예약증 사진 (있을 때만, 누르면 크게)
+          if (r.photoUrl.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            UploadedPhoto(path: r.photoUrl),
           ],
           const SizedBox(height: 10),
           NoticeLine(

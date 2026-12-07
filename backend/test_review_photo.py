@@ -112,22 +112,24 @@ else:
           "어르신 본인 목록에는 사진 주소 안 줌")
     blocked(403, main.reservation_photo, rid, "9999999999", "x")
 
-    print("\n③ 운영 계획 승인 뒤 '접수 목록': 사진 + 승인 뒤 들어온 예약 표시")
+    print("\n③ 접수 목록 (달력): 배차가 아직 확정되지 않은 예약만")
+    T0 = "2026-12-01"
+    pend = {r["reservation_id"]: r for r in main.pending_reservations(today=T0)}
+    check(pend[rid]["stage"] == "계획 전" and pend[rid]["photo_url"] and pend[rid]["name"] == "김영감",
+          "계획 전: 접수 목록에 보임 (이름·사진)")
     main.create_plan(p["date"], user=OP)
+    pend = {r["reservation_id"]: r for r in main.pending_reservations(today=T0)}
+    check(rid not in pend or pend[rid]["stage"] in ("승인 전", "배차 빠짐"), "계획만 짜고 승인 전: 아직 보임")
     main.approve_plan(p["date"], user=OP)
-    rec = {r["reservation_id"]: r for r in operator_tools.received(p["date"])}
-    check(rec[rid]["after_approval"] is False and rec[rid]["photo_url"], "승인 전에 들어온 예약: 사진 있음, 승인 뒤 표시 없음")
+    plan = service.get_plan(p["date"])
+    riders = {rd["reservation_id"] for t in plan["trips"] if t["direction"] == "가는편" for s_ in t["stops"] for rd in s_["riders"]}
+    pend = {r["reservation_id"]: r for r in main.pending_reservations(today=T0)}
+    check((rid in riders) == (rid not in pend), "승인된 운행에 타면 접수 목록에서 빠짐")
     p2 = asyncio.run(main.add_by_photo(file=Upload(PHOTO), user_id=E["uid"], pickup_stop=None, user=G))
-    rec = {r["reservation_id"]: r for r in operator_tools.received(p["date"])}
-    check(rec[p2["reservation_id"]]["after_approval"] is True, "승인 뒤에 들어온 예약은 '승인 뒤 접수' 표시")
-
-    print("\n③-2 접수 목록 탭: 들어온 예약을 최신 접수순으로 모아 보기")
-    log = main.reservation_log(user=OP)
-    ids = [r["reservation_id"] for r in log]
-    check(ids.index(p2["reservation_id"]) < ids.index(rid), "최신 접수가 위")
-    one = next(r for r in log if r["reservation_id"] == rid)
-    check(one["name"] == "김영감" and one["photo_url"] and one["submitted_by"] == "family", "이름·올린 사람·사진 주소")
-    blocked(403, main.reservation_log, user=G)
+    pend = {r["reservation_id"]: r for r in main.pending_reservations(today=T0)}
+    check(pend[p2["reservation_id"]]["stage"] == "배차 빠짐", "승인 뒤에 들어온 예약: '배차 빠짐'으로 보임")
+    check(all(r["date"] >= T0 for r in pend.values()), "지난 진료는 안 보임")
+    blocked(403, main.get_pending, user=G)
 
     print("\n④ 사진 지우기: 취소 · 진료일 지남 · 14일")
     main.set_status(p2["reservation_id"], main.StatusIn(status="취소"), user=G)

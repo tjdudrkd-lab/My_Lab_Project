@@ -500,6 +500,12 @@ class ReservationRepository {
     } catch (_) {}
     if (isServer) {
       try {
+        final fresh = await getNewReservations();
+        if (fresh.isNotEmpty) {
+          list.add(todo('새로 접수된 예약 ${fresh.length}건', '어르신·보호자가 올린 예약이에요. 사진과 읽은 내용을 확인해 주세요.', 'new'));
+        }
+      } catch (_) {}
+      try {
         final waiting = await AuthRepository().requests();
         if (waiting.isNotEmpty) {
           list.add(todo('가입 신청 ${waiting.length}건', '서류를 확인하고 승인해 주세요.', 'review'));
@@ -943,6 +949,43 @@ class ReservationRepository {
       if (e.statusCode != 404) rethrow;
       return (await _serverReservations(date: date))..sort((a, b) => a.time.compareTo(b.time));
     }
+  }
+
+  /// 운영자 접수 목록(달력): 배차가 아직 확정되지 않은 예약 (진료일 오늘 이후, 날짜·시각순)
+  /// 서버 GET /reservations/pending (D). stage: '계획 전' / '승인 전' / '배차 빠짐'
+  Future<List<({Reservation r, String stage})>> getPendingReservations() async {
+    if (!isServer) {
+      return [for (final r in fakeReservationJson.map(Reservation.fromJson)) (r: r, stage: '계획 전')];
+    }
+    final list = await Api.get('/reservations/pending') as List;
+    return [
+      for (final e in list)
+        () {
+          final m = Map<String, dynamic>.from(e as Map);
+          m['patient_name'] = m['name'] ?? '';
+          return (r: Reservation.fromJson(m), stage: (m['stage'] as String?) ?? '');
+        }(),
+    ];
+  }
+
+  /// 운영자: 어르신·보호자가 새로 올린 예약 중 아직 [확인했어요]를 안 누른 것 (이름·사진 주소 포함)
+  Future<List<Reservation>> getNewReservations() async {
+    if (!isServer) return const [];
+    final list = await Api.get('/reservations/new') as List;
+    return [
+      for (final e in list)
+        () {
+          final m = Map<String, dynamic>.from(e as Map);
+          m['patient_name'] = m['name'] ?? '';
+          return Reservation.fromJson(m);
+        }(),
+    ];
+  }
+
+  /// 운영자: 새 접수 예약 [확인했어요] (예약 상태는 그대로)
+  Future<void> markSeen(Reservation r) async {
+    if (!isServer || r.id.isEmpty) return;
+    await Api.post('/reservations/${r.id}/seen', const {});
   }
 
   /// 운영자: '확인 필요' 예약들
