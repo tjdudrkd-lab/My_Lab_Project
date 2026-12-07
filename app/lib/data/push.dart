@@ -118,7 +118,7 @@ class Push {
   static String describe(PushState s) => switch (s) {
         PushState.on => '이 휴대폰으로 탑승·귀가 알림이 와요',
         PushState.off => '켜 두면 앱을 닫아도 휴대폰으로 알림이 와요',
-        PushState.blocked => _reason('denied'),
+        PushState.blocked => '알림이 막혀 있어요. 한 번 막으면 앱에서 다시 물어볼 수 없어서, 휴대폰에서 직접 "허용"으로 바꿔야 해요',
         PushState.iosHome => _reason('ios-home'),
         PushState.unsupported => _reason('unsupported'),
       };
