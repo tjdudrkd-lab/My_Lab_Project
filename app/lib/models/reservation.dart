@@ -19,6 +19,8 @@ class Reservation {
   final List<String> checkReasons; // '확인 필요'인 이유
   final String photoUrl; // 어르신이 올린 예약증 사진 (운영자만, 서버 서명 주소 "/photos/r…?exp=…"). 없으면 ''
   final bool afterApproval; // 운영 계획을 승인한 뒤에 들어온 예약 (운영자 접수 목록에 표시)
+  final String createdAt; // 접수 시각 (서버 UTC ISO "2026-12-07T02:10:00+00:00"). 없으면 ''
+  final String submittedBy; // 올린 사람: "family"(어르신·보호자) / "" (운영자 등)
 
   const Reservation({
     this.id = '',
@@ -39,6 +41,8 @@ class Reservation {
     this.checkReasons = const [],
     this.photoUrl = '',
     this.afterApproval = false,
+    this.createdAt = '',
+    this.submittedBy = '',
   });
 
   factory Reservation.fromJson(Map<String, dynamic> json) {
@@ -61,6 +65,8 @@ class Reservation {
       checkReasons: List<String>.from(json['check_reasons'] as List? ?? const []),
       photoUrl: json['photo_url'] as String? ?? '',
       afterApproval: json['after_approval'] as bool? ?? false,
+      createdAt: json['created_at'] as String? ?? '',
+      submittedBy: json['submitted_by'] as String? ?? '',
     );
   }
 
