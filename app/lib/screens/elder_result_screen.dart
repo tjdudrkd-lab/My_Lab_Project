@@ -210,31 +210,6 @@ class _ReadNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = reservation;
-    // 잘 읽혔는데 운영자 확인만 기다리는 경우 (서버: 어르신이 올린 예약은 운영자가 확인하고 확정)
-    final onlyWaiting = r.needsCheck && r.checkReasons.every((x) => x.startsWith('어르신이 올린 예약'));
-    if (onlyWaiting) {
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.navyTint,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: const Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.check_circle, color: AppColors.navy, size: 24),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '잘 읽었어요.\n직원이 확인하고 차 시간을 알려 드릴게요.',
-                style: TextStyle(
-                    fontSize: 17, fontWeight: FontWeight.w800, height: 1.4),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
     if (r.needsCheck) {
       return Container(
         padding: const EdgeInsets.all(14),

@@ -13,9 +13,11 @@ import '../widgets/notification_bell.dart';
 import '../widgets/open_link.dart';
 import '../widgets/settings_button.dart';
 import '../widgets/stat_box.dart';
+import '../widgets/uploaded_photo.dart';
 import 'auth/operator_review_screen.dart';
 import 'operator_event_screen.dart';
 import 'operator_guides_screen.dart';
+import 'operator_new_screen.dart';
 import 'reservation_edit_screen.dart';
 
 /// 운영자: 운행 계획(만들기·AI 매니저·승인 → 안내문 보내기) + 확인 필요 예약 + 이용 제한 검토
@@ -177,6 +179,9 @@ class _OperatorScreenState extends State<OperatorScreen> {
         setState(() => _tab = 0);
         await _openGuides();
       }
+    } else if (link == 'new') {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const OperatorNewScreen()));
+      if (mounted) await _load(); // [확인했어요]·상태가 바뀌었을 수 있어서 다시 불러옴
     } else if (link == 'checks') {
       setState(() => _tab = 1);
     } else if (link == 'flags') {
@@ -531,7 +536,22 @@ class _OperatorScreenState extends State<OperatorScreen> {
           ],
         ),
       ),
-      // 계획 짠 뒤 다시 확인용: 접수된 예약 한 줄씩 + 배차 들어갔는지. 전체 승인하면 안 보임
+      // 운영 계획 승인 뒤: '접수 목록' 따로. 승인 뒤에 들어온 예약(다시 배차 필요)과 어르신이 올린 사진까지
+      if (plan.isApproved) ...[
+        const SizedBox(height: 10),
+        _ReceivedCard(
+          title: '접수 목록',
+          items: _received,
+          assigned: {
+            for (final l in plan.legs)
+              if (l.direction == '가는편')
+                for (final s in l.stops)
+                  for (final p in s.passengers) p.reservationId,
+          },
+          onCheckTap: () => setState(() => _tab = 1),
+        ),
+      ],
+      // 계획 짠 뒤 다시 확인용: 접수된 예약 한 줄씩 + 배차 들어갔는지. 전체 승인하면 위 '접수 목록'으로
       if (!plan.isApproved && _received.isNotEmpty) ...[
         const SizedBox(height: 10),
         _ReceivedCard(
@@ -847,52 +867,6 @@ class _VehicleRows extends StatelessWidget {
   }
 }
 
-/// 어르신이 올린 예약증 사진 (운영자 확인 카드 안). 누르면 새 탭에서 크게.
-/// 서버가 1시간짜리 서명 주소를 주고, 운영자가 확정·취소하면 사진을 지워요.
-class _UploadedPhoto extends StatelessWidget {
-  final String url;
-
-  const _UploadedPhoto({required this.url});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () => openLink(context, url),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(children: [
-            Icon(Icons.photo_outlined, size: 18, color: AppColors.navy),
-            SizedBox(width: 6),
-            Expanded(
-              child: Text('어르신이 올린 사진 · 눌러서 크게 보기',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.navy)),
-            ),
-          ]),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Image.network(
-              url,
-              height: 180,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                height: 56,
-                alignment: Alignment.center,
-                color: AppColors.background,
-                child: const Text('사진을 불러오지 못했어요 · 눌러서 열기',
-                    style: TextStyle(fontSize: 13, color: AppColors.sub)),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// 확인 필요 예약 카드 (DESIGN_v2 4-7): 이름 어르신 + [신뢰도] / 병원 · 날짜 / 확인할 점 / [수정][취소][맞아요, 확정]
 class _CheckCard extends StatelessWidget {
   final Reservation reservation;
@@ -957,7 +931,7 @@ class _CheckCard extends StatelessWidget {
           ],
           if (r.photoUrl.isNotEmpty) ...[
             const SizedBox(height: 10),
-            _UploadedPhoto(url: '${Api.baseUrl}${r.photoUrl}'),
+            UploadedPhoto(path: r.photoUrl),
           ],
           const SizedBox(height: 10),
           NoticeLine(
@@ -1017,8 +991,9 @@ class _ReceivedCard extends StatelessWidget {
   final List<Reservation> items;
   final Set<String>? assigned;
   final VoidCallback onCheckTap;
+  final String? title; // 승인 뒤 '접수 목록'
 
-  const _ReceivedCard({required this.items, this.assigned, required this.onCheckTap});
+  const _ReceivedCard({required this.items, this.assigned, required this.onCheckTap, this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -1034,7 +1009,7 @@ class _ReceivedCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(assigned == null ? '접수된 예약' : '접수된 예약 다시 보기',
+              Text(title ?? (assigned == null ? '접수된 예약' : '접수된 예약 다시 보기'),
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               const SizedBox(width: 8),
               Tag.info('${live.length}건'),
@@ -1046,6 +1021,7 @@ class _ReceivedCard extends StatelessWidget {
           Text(
             [
               if (assigned != null) out > 0 ? '배차에서 빠진 예약 $out건' : '모든 예약이 배차에 들어갔어요',
+              if (live.any((r) => r.afterApproval)) '승인 뒤 접수 ${live.where((r) => r.afterApproval).length}건 (계획 다시 짜기 필요)',
               if (needCheck > 0) '확인 필요 $needCheck건',
               if (cancelled > 0) '취소 $cancelled건',
             ].join(' · ').ifEmpty('계획을 만들기 전에 이 날 들어온 예약을 확인해요'),
@@ -1085,6 +1061,7 @@ class _ReceivedLine extends StatelessWidget {
     final place = r.pickupStop.isNotEmpty ? placeArea(stopName(r.pickupStop)) : '';
     final check = r.status == '확인 필요';
     final tags = <Widget>[
+      if (r.afterApproval && !off) const Tag.warn('승인 뒤 접수'),
       if (r.needCompanion && !off) const Tag.warn('동행'),
       if (off)
         const Tag(text: '취소', background: Color(0xFFE9ECF1), foreground: AppColors.sub)
@@ -1125,6 +1102,14 @@ class _ReceivedLine extends StatelessWidget {
               ),
             ),
             for (final t in tags) Padding(padding: const EdgeInsets.only(left: 4), child: t),
+            // 어르신이 올린 예약증 사진 (있을 때만): 눌러서 크게
+            if (r.photoUrl.isNotEmpty && !off)
+              IconButton(
+                tooltip: '올린 사진 보기',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.photo_outlined, color: AppColors.navy),
+                onPressed: () => openLink(context, '${Api.baseUrl}${r.photoUrl}'),
+              ),
           ],
         ),
       ),

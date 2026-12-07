@@ -75,10 +75,10 @@ def _backend_checks(r, store):
     return reasons
 
 
-def add_reservation_from_text(text, user_id, pickup_stop, today=None, use_llm=True, extra_reasons=(), review=False):
+def add_reservation_from_text(text, user_id, pickup_stop, today=None, use_llm=True, extra_reasons=(), by_family=False):
     """글자 입력 -> A 판독 -> 모양 맞추기 -> 검증 -> 저장. extra_reasons: 사진이 흐림 등 밖에서 본 확인할 점.
 
-    review=True (어르신·보호자가 직접 넣은 예약): 잘 읽혀도 '확인 필요' → 운영자가 보고 확정해야 배차돼요.
+    by_family=True (어르신·보호자가 직접 넣은 예약): 잘 읽히면 그대로 확정, 운영자 '새 접수' 목록에 뜨게 seen=False.
     """
     store = get_store()
     a = read_text(text, today=today, use_llm=use_llm)
@@ -89,10 +89,10 @@ def add_reservation_from_text(text, user_id, pickup_stop, today=None, use_llm=Tr
     if flag:
         r["check_reasons"].append(f"영수증 불일치 반복({flag.get('count')}회): 운영자 확인 후 확정")
     r["check_reasons"] += list(extra_reasons)
-    if review:
-        r["check_reasons"].append(REVIEW_NOTE)
     r["status"] = "확인 필요" if (a.get("status") != "정상" or r["check_reasons"]) else "확정"
     r["created_at"] = now_iso()
+    if by_family:
+        r.update(submitted_by="family", seen=False)  # 운영자가 [확인했어요] 누르면 seen=True
     store.put("reservations", r["reservation_id"], r)
     return r
 
@@ -124,12 +124,9 @@ def list_reservations(date=None, status=None):
     return get_store().find("reservations", date=date, status=status)
 
 
-# 어르신·보호자가 직접 넣은 예약: 운영자가 확인해야 확정 (12/7 서영 요청)
-REVIEW_NOTE = "어르신이 올린 예약: 운영자가 확인하고 확정하면 배차돼요"
-
 # ---------- 예약 사진 (운영자 확인용) ----------
 # 어르신이 찍어 올린 예약증 사진을 운영자가 판독 결과와 같이 볼 수 있게 잠깐 보관.
-# - 진료 정보가 담긴 민감한 사진이라: 운영자가 확정·취소하면 바로 지우고, 늦어도 14일 뒤 지움
+# - 진료 정보가 담긴 민감한 사진이라: 예약을 취소하거나 진료일이 지나면 지우고, 늦어도 14일 뒤 지움
 # - Firestore 문서 1MB 한도 → 긴 변 1600px JPEG 로 줄여 700KB 아래로 (opencv 없으면 원본이 작을 때만)
 PHOTO_COL = "reservation_photos"
 PHOTO_DAYS = 14
@@ -171,17 +168,20 @@ def save_reservation_photo(reservation_id, user_id, data):
 
 
 def get_reservation_photo(reservation_id):
-    """→ (바이트, 종류) 또는 None. 14일 지난 사진은 지움."""
+    """→ (바이트, 종류) 또는 None. 14일 지났거나 진료일이 지났거나 취소된 예약의 사진은 지움."""
     import base64
 
-    doc = get_store().get(PHOTO_COL, reservation_id)
+    store = get_store()
+    doc = store.get(PHOTO_COL, reservation_id)
     if not doc:
         return None
+    r = store.get("reservations", reservation_id) or {}
     try:
         old = datetime.fromisoformat(doc["created_at"]) < datetime.now(timezone.utc) - timedelta(days=PHOTO_DAYS)
     except (KeyError, ValueError):
         old = False
-    if old:
+    today = datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d")
+    if old or r.get("status") == "취소" or (r.get("date") and r["date"] < today):
         delete_reservation_photo(reservation_id)
         return None
     return base64.b64decode(doc["data"]), doc.get("content_type", "image/jpeg")

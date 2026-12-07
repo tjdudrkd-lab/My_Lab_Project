@@ -127,4 +127,9 @@ location_consent(true), location_consent_at — 가입 때 '운행 중 차량 �
 
 ## reservation_photos — 어르신이 올린 예약증 사진 (문서 이름 = 예약 번호)
 reservation_id, user_id, content_type("image/jpeg"), data(base64, 700KB 아래), created_at
-- 운영자 확인용. 확정·취소하면 삭제, 14일 지나면 삭제. reservations 에 has_photo: true
+- 운영자 확인용. 예약 취소·진료일 지남·14일이면 삭제. reservations 에 has_photo: true
+
+## reservations 에 추가된 칸
+submitted_by("family": 어르신·보호자가 넣음), seen(운영자가 [확인했어요] 누르면 true), seen_by, seen_at
+
+## notifications type "미리알림" — 탑승 이틀 전(remind D2)·하루 전(D1), 문서 이름 {날짜}_{예약}_D2_senior

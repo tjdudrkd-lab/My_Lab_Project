@@ -9,16 +9,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
+import os
+import threading
+
 import access
 import auth
 import files_link
 import labels  # 경고 문구 속 번호 → 사람이 읽는 말 (화면으로 보낼 때만)
+import reminders
 import location
 import notify
 import service
 from ai_reader.abuse import abuse_status, clear_flag  # noqa: E402  (A 남용 방지 ③, service 가 경로를 잡음)
 from auth_routes import current_user, router as auth_router
-from store import get_store
+from store import get_store, now_iso
 
 app = FastAPI(title="한걸음 백엔드", description="글자 입력 → AI 판독 → 저장 → 운행 계획 → 안내물")
 app.include_router(auth_router)  # 회원가입·로그인 (/auth/...)
@@ -33,6 +37,20 @@ app.include_router(operator_tools_router)
 
 # C의 Flutter 웹 앱이 이 서버를 부를 수 있게 허용 (개발용)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+# 탑승 이틀 전·하루 전 미리 알림 (reminders.py): 서버에 요청이 오면 30분에 한 번, 한국 09~20시에 뒤에서 확인
+@app.middleware("http")
+async def _reminder_tick(request, call_next):
+    def tick():
+        try:
+            reminders.run_due()
+        except Exception as e:  # 알림이 실패해도 앱 요청은 그대로
+            print("미리 알림 오류:", e)
+
+    if reminders.claim():  # 30분에 한 번만 (대부분의 요청은 여기서 바로 지나감)
+        threading.Thread(target=tick, daemon=True).start()
+    return await call_next(request)
 
 # 탑승권 PDF·음성 파일은 backend/files 폴더에 (Firebase Storage 대신).
 # 아무나 못 열게, 권한 확인 뒤 24시간짜리 서명 주소로만 내려줌 (files_link.py)
@@ -133,20 +151,21 @@ def home():
 @app.post("/reservations/text", summary="① 글자로 예약 등록 (A 판독 → 저장) [어르신·보호자·운영자]")
 def add_by_text(body: TextIn, user=Depends(current_user)):
     uid = _guard(access.user_id_for_write, user, body.user_id)
-    review = not access.is_operator(user)  # 어르신·보호자가 넣은 예약은 운영자가 확인해야 확정
-    r = service.add_reservation_from_text(body.text, uid, _pickup_for(uid, body.pickup_stop), review=review)
-    if review:
+    family = not access.is_operator(user)  # 어르신·보호자가 넣은 예약 → 운영자에게 알림 (잘 읽히면 그대로 확정)
+    r = service.add_reservation_from_text(body.text, uid, _pickup_for(uid, body.pickup_stop), by_family=family)
+    if family:
         _tell_operators(r)
     return labels.readable(r)
 
 
 def _tell_operators(r):
-    """새 예약 확인 요청을 운영자 휴대폰으로 푸시 (등록한 기기가 있을 때만. 앱 '할 일'에는 늘 뜸)."""
+    """새 예약 접수를 운영자 휴대폰으로 푸시 (등록한 기기가 있을 때만). 앱 '할 일'에는 늘 뜸 (GET /reservations/new)."""
     store = get_store()
     ops = [u["uid"] for u in store.find("users") if (u.get("roles") or {}).get("operator") == "approved"]
     name = (store.get("users", r.get("user_id")) or {}).get("name", "어르신")
     when = f"{r.get('date') or '날짜 모름'} {r.get('time') or ''}".strip()
-    notify.push(ops, f"새 예약 확인 요청: {name} 님 {when}" + (" (사진 있음)" if r.get("has_photo") else ""),
+    head = "새 예약 확인 요청" if r.get("status") == "확인 필요" else "새 예약 접수"
+    notify.push(ops, f"{head}: {name} 님 {when}" + (" (사진 있음)" if r.get("has_photo") else ""),
                 data={"reservation_id": r.get("reservation_id", ""), "type": "예약확인"})
 
 
@@ -168,7 +187,7 @@ def set_status(reservation_id: str, body: StatusIn, user=Depends(current_user)):
     r = service.set_reservation_status(reservation_id, body.status, user["uid"])
     if r is None:
         raise HTTPException(404, "없는 예약이에요.")
-    if body.status in ("확정", "취소"):  # 확인이 끝났으니 민감한 예약증 사진은 지움
+    if body.status == "취소":  # 취소한 예약의 예약증 사진은 바로 지움 (민감 정보)
         service.delete_reservation_photo(reservation_id)
         r = {**r, "has_photo": False}
     return labels.readable(r)
@@ -184,8 +203,48 @@ def edit_reservation(reservation_id: str, body: EditIn, user=Depends(current_use
         raise HTTPException(400, str(e))
     if r is None:
         raise HTTPException(404, "없는 예약이에요.")
-    service.delete_reservation_photo(reservation_id)  # 고쳐서 확정 → 사진 지움
-    return labels.readable({**r, "has_photo": False})
+    return labels.readable(r)
+
+
+# ---------- 새로 접수된 예약 (어르신·보호자가 올린 것, 운영자 알림용) ----------
+def _with_name_photo(r):
+    name = (get_store().get("users", r.get("user_id")) or {}).get("name", "")
+    out = {**r, "name": name}
+    if r.get("has_photo"):
+        out["photo_url"] = files_link.sign_photo(r["reservation_id"])
+    return out
+
+
+@app.get("/reservations/new", summary="운영자: 어르신·보호자가 새로 올린 예약 중 아직 안 본 것 (사진 주소 포함) [운영자]")
+def new_reservations(user=Depends(current_user)):
+    _guard(access.need_role, user, "operator")
+    rows = [r for r in get_store().find("reservations", submitted_by="family")
+            if r.get("seen") is False and r.get("status") != "취소"]
+    rows.sort(key=lambda r: r.get("created_at", ""), reverse=True)
+    return labels.readable([_with_name_photo(r) for r in rows])
+
+
+@app.post("/reservations/{reservation_id}/seen", summary="운영자: 새 접수 예약 [확인했어요] [운영자]")
+def mark_seen(reservation_id: str, user=Depends(current_user)):
+    _guard(access.need_role, user, "operator")
+    if get_store().get("reservations", reservation_id) is None:
+        raise HTTPException(404, "없는 예약이에요.")
+    get_store().update("reservations", reservation_id, {"seen": True, "seen_by": user["uid"], "seen_at": now_iso()})
+    return {"ok": True}
+
+
+@app.post("/reminders/run", summary="탑승 이틀 전·하루 전 미리 알림 지금 보내기 [운영자] (이미 보낸 건 건너뜀)")
+def reminders_run(user=Depends(current_user)):
+    _guard(access.need_role, user, "operator")
+    return reminders.run_due()
+
+
+@app.get("/reminders/run", summary="미리 알림: 외부 예약 실행용 (?key= 환경변수 REMINDER_KEY). 매일 아침 한 번")
+def reminders_run_key(key: str | None = None):
+    secret = os.environ.get("REMINDER_KEY")
+    if not secret or key != secret:
+        raise HTTPException(403, "열쇠가 맞지 않아요")
+    return reminders.run_due()
 
 
 @app.get("/photos/{reservation_id}", summary="예약증 사진 보기 (운영자 화면의 서명 주소로만, 1시간)")
@@ -488,12 +547,12 @@ async def add_by_photo(file: UploadFile = File(...), user_id: str | None = Form(
     except PhotoReadingUnavailable as e:
         raise HTTPException(422, str(e))
     extra = [UNSURE_NOTE.format(", ".join(photo["unsure"][:3]))] if photo["unsure"] else []
-    review = not access.is_operator(user)  # 어르신·보호자가 올린 예약은 운영자가 사진과 같이 보고 확정
+    family = not access.is_operator(user)  # 어르신·보호자가 올린 예약: 운영자에게 알림 + 사진 같이 (잘 읽히면 확정)
     r = service.add_reservation_from_text(photo["text"], uid, _pickup_for(uid, pickup_stop),
-                                          extra_reasons=extra, review=review)
-    if review and service.save_reservation_photo(r["reservation_id"], uid, data):
+                                          extra_reasons=extra, by_family=family)
+    if family and service.save_reservation_photo(r["reservation_id"], uid, data):
         r["has_photo"] = True
-    if review:
+    if family:
         _tell_operators(r)
     return labels.readable({**r, "read_by": photo["engine"]})
 

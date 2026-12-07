@@ -17,7 +17,7 @@ except ImportError:  # ---------- FastAPI 흉내 (이 시험에서만) ---------
         def _deco(self, *a, **k):
             return lambda f: f
 
-        get = post = put = delete = _deco
+        get = post = put = delete = middleware = _deco
 
         def include_router(self, *a, **k):
             pass

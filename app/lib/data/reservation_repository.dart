@@ -483,6 +483,12 @@ class ReservationRepository {
       }
     } catch (_) {}
     try {
+      final fresh = await getNewReservations();
+      if (fresh.isNotEmpty) {
+        list.add(todo('새로 접수된 예약 ${fresh.length}건', '어르신·보호자가 올린 예약이에요. 사진과 읽은 내용을 확인해 주세요.', 'new'));
+      }
+    } catch (_) {}
+    try {
       final checks = await getCheckReservations();
       if (checks.isNotEmpty) {
         list.add(todo('확인이 필요한 예약 ${checks.length}건', '판독이 애매한 예약이에요. 확정하거나 고쳐 주세요.', 'checks'));
@@ -893,6 +899,26 @@ class ReservationRepository {
       if (e.statusCode != 404) rethrow;
       return (await _serverReservations(date: date))..sort((a, b) => a.time.compareTo(b.time));
     }
+  }
+
+  /// 운영자: 어르신·보호자가 새로 올린 예약 중 아직 [확인했어요]를 안 누른 것 (이름·사진 주소 포함)
+  Future<List<Reservation>> getNewReservations() async {
+    if (!isServer) return const [];
+    final list = await Api.get('/reservations/new') as List;
+    return [
+      for (final e in list)
+        () {
+          final m = Map<String, dynamic>.from(e as Map);
+          m['patient_name'] = m['name'] ?? '';
+          return Reservation.fromJson(m);
+        }(),
+    ];
+  }
+
+  /// 운영자: 새 접수 예약 [확인했어요] (예약 상태는 그대로)
+  Future<void> markSeen(Reservation r) async {
+    if (!isServer || r.id.isEmpty) return;
+    await Api.post('/reservations/${r.id}/seen', const {});
   }
 
   /// 운영자: '확인 필요' 예약들
