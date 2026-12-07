@@ -915,6 +915,21 @@ class ReservationRepository {
     ];
   }
 
+  /// 운영자: 접수 목록 탭 — 들어온 예약 전부, 접수 시각 최신순 (이름·사진 주소 포함)
+  /// upcoming: true 면 진료일이 오늘 이후인 것만
+  Future<List<Reservation>> getReceivedLog({bool upcoming = true}) async {
+    if (!isServer) return fakeReservationJson.map(Reservation.fromJson).toList();
+    final list = await Api.get('/reservations/log', query: {'upcoming': upcoming ? 'true' : 'false'}) as List;
+    return [
+      for (final e in list)
+        () {
+          final m = Map<String, dynamic>.from(e as Map);
+          m['patient_name'] = m['name'] ?? '';
+          return Reservation.fromJson(m);
+        }(),
+    ];
+  }
+
   /// 운영자: 새 접수 예약 [확인했어요] (예약 상태는 그대로)
   Future<void> markSeen(Reservation r) async {
     if (!isServer || r.id.isEmpty) return;

@@ -18,6 +18,7 @@ import 'auth/operator_review_screen.dart';
 import 'operator_event_screen.dart';
 import 'operator_guides_screen.dart';
 import 'operator_new_screen.dart';
+import 'operator_received_log.dart';
 import 'reservation_edit_screen.dart';
 
 /// 운영자: 운행 계획(만들기·AI 매니저·승인 → 안내문 보내기) + 확인 필요 예약 + 이용 제한 검토
@@ -43,7 +44,7 @@ class _OperatorScreenState extends State<OperatorScreen> {
   bool _working = false; // 버튼 연속 누름 방지
   final Set<String> _selected = {}; // 골라서 승인할 운행 id
   String? _error;
-  late int _tab = widget.initialTab; // 0: 운행 계획, 1: 확인 필요, 2: 이용 제한 검토
+  late int _tab = widget.initialTab; // 0: 운행 계획, 1: 확인 필요, 2: 이용 제한 검토, 3: 접수 목록 (화면에는 두 번째)
   List<Map<String, dynamic>> _flags = const []; // '이용 제한 검토' 표시된 어르신 (남용 방지 ③)
   int _unsent = 0; // 이 날짜에 승인했는데 안 보낸 안내문 수
   Key _bellKey = UniqueKey(); // 할 일이 바뀌면 종 빨간 점 다시 확인
@@ -306,6 +307,7 @@ class _OperatorScreenState extends State<OperatorScreen> {
       body = switch (_tab) {
         0 => _planTab(plan),
         1 => _checksTab(checks ?? const []),
+        3 => [ReceivedLogTab(onCheckTap: () => setState(() => _tab = 1))],
         _ => _flagsTab(_flags),
       };
     }
@@ -349,6 +351,14 @@ class _OperatorScreenState extends State<OperatorScreen> {
                 small: true,
                 selected: _tab == 0,
                 onTap: () => setState(() => _tab = 0),
+              ),
+              const SizedBox(width: 8),
+              // 들어온 예약을 날짜 상관없이 쭉 모아 보기 (접수 시각 최신순, 사진)
+              ChoiceChipButton(
+                label: '접수 목록',
+                small: true,
+                selected: _tab == 3,
+                onTap: () => setState(() => _tab = 3),
               ),
               const SizedBox(width: 8),
               ChoiceChipButton(

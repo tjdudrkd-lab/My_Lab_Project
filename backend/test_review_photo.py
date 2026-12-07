@@ -121,6 +121,14 @@ else:
     rec = {r["reservation_id"]: r for r in operator_tools.received(p["date"])}
     check(rec[p2["reservation_id"]]["after_approval"] is True, "승인 뒤에 들어온 예약은 '승인 뒤 접수' 표시")
 
+    print("\n③-2 접수 목록 탭: 들어온 예약을 최신 접수순으로 모아 보기")
+    log = main.reservation_log(user=OP)
+    ids = [r["reservation_id"] for r in log]
+    check(ids.index(p2["reservation_id"]) < ids.index(rid), "최신 접수가 위")
+    one = next(r for r in log if r["reservation_id"] == rid)
+    check(one["name"] == "김영감" and one["photo_url"] and one["submitted_by"] == "family", "이름·올린 사람·사진 주소")
+    blocked(403, main.reservation_log, user=G)
+
     print("\n④ 사진 지우기: 취소 · 진료일 지남 · 14일")
     main.set_status(p2["reservation_id"], main.StatusIn(status="취소"), user=G)
     check(S.get("reservation_photos", p2["reservation_id"]) is None, "보호자가 취소 → 사진 바로 지움")

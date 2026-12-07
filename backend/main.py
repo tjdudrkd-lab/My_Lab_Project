@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 import os
 import threading
+from datetime import datetime, timedelta, timezone
 
 import access
 import auth
@@ -222,6 +223,16 @@ def new_reservations(user=Depends(current_user)):
             if r.get("seen") is False and r.get("status") != "취소"]
     rows.sort(key=lambda r: r.get("created_at", ""), reverse=True)
     return labels.readable([_with_name_photo(r) for r in rows])
+
+
+@app.get("/reservations/log", summary="운영자: 접수 목록 - 들어온 예약을 접수 시각 최신순으로 모아 보기 (이름·올린 사람·사진 주소) [운영자]")
+def reservation_log(upcoming: bool = True, limit: int = 300, user=Depends(current_user)):
+    """upcoming=True 면 진료일이 오늘 이후인 것만. 취소도 포함 (앱에서 회색)"""
+    _guard(access.need_role, user, "operator")
+    today = datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d")
+    rows = [r for r in get_store().find("reservations") if not upcoming or (r.get("date") or "") >= today]
+    rows.sort(key=lambda r: r.get("created_at") or "", reverse=True)
+    return labels.readable([_with_name_photo(r) for r in rows[:max(1, min(limit, 1000))]])
 
 
 @app.post("/reservations/{reservation_id}/seen", summary="운영자: 새 접수 예약 [확인했어요] [운영자]")
