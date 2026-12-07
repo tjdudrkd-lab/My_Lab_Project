@@ -81,17 +81,27 @@ class ReservationRepository {
     return _tripFor(r, name, relation: relation, drivers: drivers);
   }
 
-  /// 예약 하나 → 탑승권(Trip). 운영자 승인 여부까지 확인해서 '확정 전'을 가림
+  /// 예약 하나 → 탑승권(Trip). 차 시간은 '운영자 승인 + 첫 안내문을 보낸 뒤'에만 보여 줌 (그 전엔 확정 전)
   Future<Trip> _tripFor(Reservation r, String name,
       {String relation = '', Map<String, dynamic> drivers = const {}}) async {
     final plan = await _serverPlanJson(r.date);
+    final released = await _approvedFor(r.date, plan, r.id) && await _guideSent(r.id);
     return tripFromPlan(
-        reservation: r,
-        plan: plan,
-        name: name,
-        relation: relation,
-        drivers: drivers,
-        approved: await _approvedFor(r.date, plan, r.id));
+        reservation: r, plan: plan, name: name, relation: relation, drivers: drivers, approved: released);
+  }
+
+  /// 이 예약의 첫 안내문(전날안내)을 운영자가 보냈는지. 보낸 뒤부터 어르신·보호자 화면에 차 시간이 보임
+  Future<bool> _guideSent(String reservationId) async {
+    if (reservationId.isEmpty) return false;
+    try {
+      final list = await Api.get('/notifications', query: {'reservation_id': reservationId}) as List;
+      return list.any((e) {
+        final n = Map<String, dynamic>.from(e as Map);
+        return (n['type'] ?? '전날안내') == '전날안내' && (n['send_status'] == '보냄' || n['sent'] == true);
+      });
+    } catch (_) {
+      return false;
+    }
   }
 
   /// 운영자가 승인했는지: 계획 전체 '승인됨' 또는 내 가는편 운행만 따로 승인됨
@@ -483,12 +493,6 @@ class ReservationRepository {
       }
     } catch (_) {}
     try {
-      final fresh = await getNewReservations();
-      if (fresh.isNotEmpty) {
-        list.add(todo('새로 접수된 예약 ${fresh.length}건', '어르신·보호자가 올린 예약이에요. 사진과 읽은 내용을 확인해 주세요.', 'new'));
-      }
-    } catch (_) {}
-    try {
       final checks = await getCheckReservations();
       if (checks.isNotEmpty) {
         list.add(todo('확인이 필요한 예약 ${checks.length}건', '판독이 애매한 예약이에요. 확정하거나 고쳐 주세요.', 'checks'));
@@ -698,6 +702,46 @@ class ReservationRepository {
     return {for (final t in (res['approved_trips'] as List? ?? const [])) t.toString()};
   }
 
+  /// 운영자: 승인 취소 (안내문 보내기 전 운행만). → (취소된 운행 수, 안내문을 보내서 그대로 둔 운행 수)
+  /// 서버 POST /plans/{날짜}/unapprove-trips (C operator_tools.py)
+  Future<({int undone, int kept})> unapproveTrips(Plan plan) async {
+    if (!isServer) {
+      await Future.delayed(const Duration(milliseconds: 400));
+      final n = _fakeApproved.remove(plan.date)?.length ?? 0;
+      return (undone: n, kept: 0);
+    }
+    final res = await Api.post('/plans/${plan.date}/unapprove-trips', {'trip_ids': <String>[]}) as Map;
+    return (
+      undone: (res['unapproved'] as List? ?? const []).length,
+      kept: (res['kept'] as List? ?? const []).length,
+    );
+  }
+
+  /// 예약 취소 (어르신·보호자·운영자). 배차된 예약이면 서버가 그 사람만 빼고 다시 배차 (다른 분 시각 그대로)
+  /// 서버 POST /reservations/{id}/cancel (C operator_tools.py). 옛 서버면 상태만 '취소'
+  Future<void> cancelReservationAny(Reservation r) async {
+    if (!isServer || r.id.isEmpty) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return;
+    }
+    try {
+      await Api.post('/reservations/${r.id}/cancel');
+    } on ApiException catch (e) {
+      if (e.statusCode != 404 && e.statusCode != 405) rethrow;
+      await Api.post('/reservations/${r.id}/status', {'status': '취소', 'operator_id': Session.uid ?? 'elder'});
+    }
+  }
+
+  /// 어르신·보호자: 예약 날짜·시간 고치기 → '확인 필요' (운영자가 서류와 비교해 확정)
+  /// 서버 POST /reservations/{id}/change (C operator_tools.py)
+  Future<void> changeReservation(Reservation r, {String? date, String? time}) async {
+    if (!isServer || r.id.isEmpty) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return;
+    }
+    await Api.post('/reservations/${r.id}/change', {'date': date, 'time': time});
+  }
+
   /// 운영자: 안내문 글 고치기 (보내기 전만). 서버가 처음 글을 따로 보관함
   Future<Guide> editGuide(Guide guide, String message) async {
     final text = message.trim();
@@ -901,41 +945,6 @@ class ReservationRepository {
     }
   }
 
-  /// 운영자: 어르신·보호자가 새로 올린 예약 중 아직 [확인했어요]를 안 누른 것 (이름·사진 주소 포함)
-  Future<List<Reservation>> getNewReservations() async {
-    if (!isServer) return const [];
-    final list = await Api.get('/reservations/new') as List;
-    return [
-      for (final e in list)
-        () {
-          final m = Map<String, dynamic>.from(e as Map);
-          m['patient_name'] = m['name'] ?? '';
-          return Reservation.fromJson(m);
-        }(),
-    ];
-  }
-
-  /// 운영자: 접수 목록 탭 — 들어온 예약 전부, 접수 시각 최신순 (이름·사진 주소 포함)
-  /// upcoming: true 면 진료일이 오늘 이후인 것만
-  Future<List<Reservation>> getReceivedLog({bool upcoming = true}) async {
-    if (!isServer) return fakeReservationJson.map(Reservation.fromJson).toList();
-    final list = await Api.get('/reservations/log', query: {'upcoming': upcoming ? 'true' : 'false'}) as List;
-    return [
-      for (final e in list)
-        () {
-          final m = Map<String, dynamic>.from(e as Map);
-          m['patient_name'] = m['name'] ?? '';
-          return Reservation.fromJson(m);
-        }(),
-    ];
-  }
-
-  /// 운영자: 새 접수 예약 [확인했어요] (예약 상태는 그대로)
-  Future<void> markSeen(Reservation r) async {
-    if (!isServer || r.id.isEmpty) return;
-    await Api.post('/reservations/${r.id}/seen', const {});
-  }
-
   /// 운영자: '확인 필요' 예약들
   Future<List<Reservation>> getCheckReservations() async {
     if (isServer) return _serverReservations(status: '확인 필요');
@@ -947,9 +956,8 @@ class ReservationRepository {
   Future<void> confirmReservation(Reservation reservation) =>
       _setStatus(reservation, '확정');
 
-  /// 운영자: 확인 필요 예약을 취소
-  Future<void> cancelReservation(Reservation reservation) =>
-      _setStatus(reservation, '취소');
+  /// 운영자: 확인 필요 예약을 취소 (배차돼 있으면 그 사람만 빼고 다시 배차)
+  Future<void> cancelReservation(Reservation reservation) => cancelReservationAny(reservation);
 
   Future<void> _setStatus(Reservation r, String status) async {
     if (!isServer || r.id.isEmpty) {

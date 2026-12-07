@@ -3,6 +3,7 @@ import '../app_colors.dart';
 import '../data/api.dart';
 import '../data/reservation_repository.dart';
 import '../data/stops.dart';
+import '../data/trip_builder.dart' show confirmDaysBefore;
 import '../models/plan.dart';
 import '../models/reservation.dart';
 import '../utils/format.dart';
@@ -10,15 +11,11 @@ import '../widgets/common.dart';
 import '../widgets/logout_button.dart';
 import '../widgets/manager_card.dart';
 import '../widgets/notification_bell.dart';
-import '../widgets/open_link.dart';
 import '../widgets/settings_button.dart';
 import '../widgets/stat_box.dart';
-import '../widgets/uploaded_photo.dart';
 import 'auth/operator_review_screen.dart';
 import 'operator_event_screen.dart';
 import 'operator_guides_screen.dart';
-import 'operator_new_screen.dart';
-import 'operator_received_log.dart';
 import 'reservation_edit_screen.dart';
 
 /// 운영자: 운행 계획(만들기·AI 매니저·승인 → 안내문 보내기) + 확인 필요 예약 + 이용 제한 검토
@@ -44,7 +41,7 @@ class _OperatorScreenState extends State<OperatorScreen> {
   bool _working = false; // 버튼 연속 누름 방지
   final Set<String> _selected = {}; // 골라서 승인할 운행 id
   String? _error;
-  late int _tab = widget.initialTab; // 0: 운행 계획, 1: 확인 필요, 2: 이용 제한 검토, 3: 접수 목록 (화면에는 두 번째)
+  late int _tab = widget.initialTab; // 0: 운행 계획, 1: 확인 필요, 2: 이용 제한 검토
   List<Map<String, dynamic>> _flags = const []; // '이용 제한 검토' 표시된 어르신 (남용 방지 ③)
   int _unsent = 0; // 이 날짜에 승인했는데 안 보낸 안내문 수
   Key _bellKey = UniqueKey(); // 할 일이 바뀌면 종 빨간 점 다시 확인
@@ -180,9 +177,6 @@ class _OperatorScreenState extends State<OperatorScreen> {
         setState(() => _tab = 0);
         await _openGuides();
       }
-    } else if (link == 'new') {
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => const OperatorNewScreen()));
-      if (mounted) await _load(); // [확인했어요]·상태가 바뀌었을 수 있어서 다시 불러옴
     } else if (link == 'checks') {
       setState(() => _tab = 1);
     } else if (link == 'flags') {
@@ -271,6 +265,44 @@ class _OperatorScreenState extends State<OperatorScreen> {
         if (!_selected.remove(tripId)) _selected.add(tripId);
       });
 
+  /// 운행 D-3 전이면 아직 승인 못 함 (그 전까지 예약이 더 들어올 수 있어서). 서버도 같은 규칙
+  bool _tooEarly(String date) => daysUntil(date) > confirmDaysBefore;
+
+  String _approveOpenDay(String date) {
+    final d = DateTime.tryParse(date);
+    return d == null ? '' : formatShortDate(ymd(d.subtract(const Duration(days: confirmDaysBefore))));
+  }
+
+  /// 승인 취소: 안내문을 아직 안 보낸 운행만 풀림. 보낸 운행은 그대로
+  Future<void> _unapprove(Plan plan) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('승인을 취소할까요?'),
+        content: const Text('안내문을 아직 안 보낸 운행만 승인 대기로 돌아가요.\n'
+            '이미 안내문을 보낸 운행은 그대로예요.\n기사 화면에는 승인 전으로 보여요.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('닫기')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('승인 취소'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    var res = (undone: 0, kept: 0);
+    final done = await _run(() async {
+      res = await _repo.unapproveTrips(plan);
+      _selected.clear();
+    }, local: () => _plan = plan.withStatus('승인 대기').withApprovedTrips({}));
+    if (done && mounted) {
+      showNote(context,
+          '운행 ${res.undone}개 승인을 취소했어요${res.kept > 0 ? ' · 안내문을 보낸 ${res.kept}개는 그대로예요' : ''}');
+    }
+  }
+
   Future<void> _reject(Plan plan) =>
       _run(() => _repo.rejectPlan(plan, '운영자 반려'), done: '반려했어요.');
 
@@ -307,7 +339,6 @@ class _OperatorScreenState extends State<OperatorScreen> {
       body = switch (_tab) {
         0 => _planTab(plan),
         1 => _checksTab(checks ?? const []),
-        3 => [ReceivedLogTab(onCheckTap: () => setState(() => _tab = 1))],
         _ => _flagsTab(_flags),
       };
     }
@@ -353,14 +384,6 @@ class _OperatorScreenState extends State<OperatorScreen> {
                 onTap: () => setState(() => _tab = 0),
               ),
               const SizedBox(width: 8),
-              // 들어온 예약을 날짜 상관없이 쭉 모아 보기 (접수 시각 최신순, 사진)
-              ChoiceChipButton(
-                label: '접수 목록',
-                small: true,
-                selected: _tab == 3,
-                onTap: () => setState(() => _tab = 3),
-              ),
-              const SizedBox(width: 8),
               ChoiceChipButton(
                 label: checkCount > 0 ? '확인 필요 $checkCount' : '확인 필요',
                 small: true,
@@ -400,20 +423,17 @@ class _OperatorScreenState extends State<OperatorScreen> {
       ];
     }
     final late = _received.where((r) => !r.isCancelled && r.id.isNotEmpty && !assigned.contains(r.id)).toList();
+    if (late.isEmpty) return const [];
     return [
-      if (late.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        _ReceivedCard(items: late, assigned: assigned, late: true, onCheckTap: toChecks),
-      ],
-      // 운영 계획 승인 뒤: '접수 목록' 따로 (배차/빠짐, 승인 뒤 접수 표시, 어르신이 올린 사진)
       const SizedBox(height: 10),
-      _ReceivedCard(title: '접수 목록', items: _received, assigned: assigned, onCheckTap: toChecks),
+      _ReceivedCard(items: late, assigned: assigned, late: true, onCheckTap: toChecks),
     ];
   }
 
   /// 맨 아래: [지연·추가 검사·결행 생겼어요] (흰 보조) 위, [운행 계획 전체 승인] (노랑) 아래
   Widget _planButtons(Plan plan) {
     final picked = plan.legs.where((l) => _selected.contains(l.tripId) && !plan.isLegApproved(l)).length;
+    final early = _tooEarly(plan.date);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -459,7 +479,9 @@ class _OperatorScreenState extends State<OperatorScreen> {
               child: PillButton(
                 label: plan.isApproved
                     ? '승인 완료'
-                    : picked > 0
+                    : early
+                        ? '${_approveOpenDay(plan.date)}부터 승인'
+                        : picked > 0
                         ? '운행 $picked개 승인'
                         : plan.isPartlyApproved
                             ? '남은 운행 모두 승인'
@@ -467,7 +489,7 @@ class _OperatorScreenState extends State<OperatorScreen> {
                 icon: plan.isApproved ? Icons.check_circle : null,
                 background: AppColors.yellow,
                 foreground: AppColors.ink,
-                onPressed: (plan.isApproved || _working)
+                onPressed: (plan.isApproved || _working || early)
                     ? null
                     : picked > 0
                         ? () => _approveSelected(plan)
@@ -535,7 +557,8 @@ class _OperatorScreenState extends State<OperatorScreen> {
     }
     final vehicles = plan.vehicles;
     final spareUsed = vehicles.where((v) => v.isSpare).length;
-    final canPick = !(plan.isApproved || plan.isRejected || plan.byManager || _working);
+    final early = _tooEarly(plan.date);
+    final canPick = !(plan.isApproved || plan.isRejected || plan.byManager || _working || early);
     return [
       manager,
       const SizedBox(height: 14),
@@ -550,6 +573,15 @@ class _OperatorScreenState extends State<OperatorScreen> {
               StatBox(label: '승객', value: '${plan.passengerCount}명'),
               StatBox(label: '동행 필요', value: '${plan.companionCount}명', highlight: plan.companionCount > 0),
             ]),
+            if (early) ...[
+              const SizedBox(height: 8),
+              NoticeLine(
+                '운행 4일 전까지는 승인할 수 없어요. ${_approveOpenDay(plan.date)}(D-$confirmDaysBefore)부터 승인돼요. '
+                '그 전까지 들어오는 예약은 계획을 다시 만들어 넣어요.',
+                tone: Tone.info,
+                icon: Icons.lock_clock,
+              ),
+            ],
             for (final w in plan.warnings) ...[
               const SizedBox(height: 8),
               NoticeLine(w, tone: Tone.warn),
@@ -603,6 +635,16 @@ class _OperatorScreenState extends State<OperatorScreen> {
         fontSize: 15,
         onPressed: _openGuides,
       ),
+      // 승인 취소: 안내문 보내기 전 운행만 (보낸 운행은 서버가 그대로 둠)
+      if (plan.approvedLegCount > 0 && !plan.byManager)
+        Center(
+          child: TextButton.icon(
+            onPressed: _working ? null : () => _unapprove(plan),
+            icon: const Icon(Icons.undo, color: AppColors.red, size: 20),
+            label: const Text('승인 취소 (안내문 보내기 전 운행만)',
+                style: TextStyle(color: AppColors.red, fontSize: 14, fontWeight: FontWeight.w700)),
+          ),
+        ),
       if (_repo.isServer && !plan.isApproved)
         Center(
           child: TextButton.icon(
@@ -940,10 +982,6 @@ class _CheckCard extends StatelessWidget {
               style: const TextStyle(fontSize: 13, color: AppColors.sub),
             ),
           ],
-          if (r.photoUrl.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            UploadedPhoto(path: r.photoUrl),
-          ],
           const SizedBox(height: 10),
           NoticeLine(
             r.checkReasons.isEmpty
@@ -1003,9 +1041,8 @@ class _ReceivedCard extends StatelessWidget {
   final Set<String>? assigned;
   final bool late; // 승인 뒤에 새로 들어와 차에 안 탄 예약만
   final VoidCallback onCheckTap;
-  final String? title; // 승인 뒤 '접수 목록'
 
-  const _ReceivedCard({required this.items, this.assigned, this.late = false, required this.onCheckTap, this.title});
+  const _ReceivedCard({required this.items, this.assigned, this.late = false, required this.onCheckTap});
 
   @override
   Widget build(BuildContext context) {
@@ -1022,7 +1059,7 @@ class _ReceivedCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(title ?? (late ? '승인 뒤 들어온 예약' : assigned == null ? '접수된 예약' : '접수된 예약 다시 보기'),
+              Text(late ? '승인 뒤 들어온 예약' : assigned == null ? '접수된 예약' : '접수된 예약 다시 보기',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               const SizedBox(width: 8),
               Tag.info('${live.length}건'),
@@ -1037,7 +1074,6 @@ class _ReceivedCard extends StatelessWidget {
                 '차에 안 탔어요. 확인 필요 탭에서 보고 전화 안내·대체 수단을 정해 주세요'
               else if (assigned != null)
                 out > 0 ? '배차에서 빠진 예약 $out건' : '모든 예약이 배차에 들어갔어요',
-              if (!late && live.any((r) => r.afterApproval)) '승인 뒤 접수 ${live.where((r) => r.afterApproval).length}건 (계획 다시 짜기 필요)',
               if (needCheck > 0) '확인 필요 $needCheck건',
               if (cancelled > 0) '취소 $cancelled건',
             ].join(' · ').ifEmpty('계획을 만들기 전에 이 날 들어온 예약을 확인해요'),
@@ -1077,7 +1113,6 @@ class _ReceivedLine extends StatelessWidget {
     final place = r.pickupStop.isNotEmpty ? placeArea(stopName(r.pickupStop)) : '';
     final check = r.status == '확인 필요';
     final tags = <Widget>[
-      if (r.afterApproval && !off) const Tag.warn('승인 뒤 접수'),
       if (r.needCompanion && !off) const Tag.warn('동행'),
       if (off)
         const Tag(text: '취소', background: Color(0xFFE9ECF1), foreground: AppColors.sub)
@@ -1118,14 +1153,6 @@ class _ReceivedLine extends StatelessWidget {
               ),
             ),
             for (final t in tags) Padding(padding: const EdgeInsets.only(left: 4), child: t),
-            // 어르신이 올린 예약증 사진 (있을 때만): 눌러서 크게
-            if (r.photoUrl.isNotEmpty && !off)
-              IconButton(
-                tooltip: '올린 사진 보기',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.photo_outlined, color: AppColors.navy),
-                onPressed: () => openLink(context, '${Api.baseUrl}${r.photoUrl}'),
-              ),
           ],
         ),
       ),
