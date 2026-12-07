@@ -368,6 +368,29 @@ class _OperatorScreenState extends State<OperatorScreen> {
     );
   }
 
+  List<Widget> _receivedAfterPlan(Plan plan) {
+    final assigned = {
+      for (final l in plan.legs)
+        if (l.direction == '가는편')
+          for (final s in l.stops)
+            for (final p in s.passengers) p.reservationId,
+    };
+    void toChecks() => setState(() => _tab = 1);
+    if (!plan.isApproved) {
+      if (_received.isEmpty) return const [];
+      return [
+        const SizedBox(height: 10),
+        _ReceivedCard(items: _received, assigned: assigned, onCheckTap: toChecks),
+      ];
+    }
+    final late = _received.where((r) => !r.isCancelled && r.id.isNotEmpty && !assigned.contains(r.id)).toList();
+    if (late.isEmpty) return const [];
+    return [
+      const SizedBox(height: 10),
+      _ReceivedCard(items: late, assigned: assigned, late: true, onCheckTap: toChecks),
+    ];
+  }
+
   /// 맨 아래: [지연·추가 검사·결행 생겼어요] (흰 보조) 위, [운행 계획 전체 승인] (노랑) 아래
   Widget _planButtons(Plan plan) {
     final picked = plan.legs.where((l) => _selected.contains(l.tripId) && !plan.isLegApproved(l)).length;
@@ -530,20 +553,9 @@ class _OperatorScreenState extends State<OperatorScreen> {
           ],
         ),
       ),
-      // 계획 짠 뒤 다시 확인용: 접수된 예약 한 줄씩 + 배차 들어갔는지. 전체 승인하면 안 보임
-      if (!plan.isApproved && _received.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        _ReceivedCard(
-          items: _received,
-          assigned: {
-            for (final l in plan.legs)
-              if (l.direction == '가는편')
-                for (final s in l.stops)
-                  for (final p in s.passengers) p.reservationId,
-          },
-          onCheckTap: () => setState(() => _tab = 1),
-        ),
-      ],
+      // 계획 짠 뒤 다시 확인용: 접수된 예약 한 줄씩 + 배차 들어갔는지.
+      // 전체 승인하면 안 보임. 단, 승인 뒤에 새로 들어와 차에 안 탄 예약이 있으면 그것만 빨갛게
+      ..._receivedAfterPlan(plan),
       const SizedBox(height: 10),
       if (canPick)
         const Padding(
@@ -965,9 +977,10 @@ class _CheckCard extends StatelessWidget {
 class _ReceivedCard extends StatelessWidget {
   final List<Reservation> items;
   final Set<String>? assigned;
+  final bool late; // 승인 뒤에 새로 들어와 차에 안 탄 예약만
   final VoidCallback onCheckTap;
 
-  const _ReceivedCard({required this.items, this.assigned, required this.onCheckTap});
+  const _ReceivedCard({required this.items, this.assigned, this.late = false, required this.onCheckTap});
 
   @override
   Widget build(BuildContext context) {
@@ -978,12 +991,13 @@ class _ReceivedCard extends StatelessWidget {
     // 예약 번호가 없는 것(체험 데이터)은 배차 여부를 따지지 않음
     final out = assigned == null ? 0 : live.where((r) => r.id.isNotEmpty && !assigned!.contains(r.id)).length;
     return SoftCard(
+      borderColor: late ? AppColors.red : AppColors.line,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text(assigned == null ? '접수된 예약' : '접수된 예약 다시 보기',
+              Text(late ? '승인 뒤 들어온 예약' : assigned == null ? '접수된 예약' : '접수된 예약 다시 보기',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               const SizedBox(width: 8),
               Tag.info('${live.length}건'),
@@ -994,7 +1008,10 @@ class _ReceivedCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             [
-              if (assigned != null) out > 0 ? '배차에서 빠진 예약 $out건' : '모든 예약이 배차에 들어갔어요',
+              if (late)
+                '차에 안 탔어요. 확인 필요 탭에서 보고 전화 안내·대체 수단을 정해 주세요'
+              else if (assigned != null)
+                out > 0 ? '배차에서 빠진 예약 $out건' : '모든 예약이 배차에 들어갔어요',
               if (needCheck > 0) '확인 필요 $needCheck건',
               if (cancelled > 0) '취소 $cancelled건',
             ].join(' · ').ifEmpty('계획을 만들기 전에 이 날 들어온 예약을 확인해요'),
