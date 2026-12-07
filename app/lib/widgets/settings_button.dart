@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../data/text_size.dart';
 import 'common.dart';
+import 'push_card.dart';
 
-/// 오른쪽 위 설정(톱니바퀴). 누르면 아래에서 '글자 크기' 막대 5칸이 올라옴.
+/// 오른쪽 위 설정(톱니바퀴). 누르면 아래에서 '글자 크기' 막대 5칸 + '휴대폰 알림' 켜기가 올라옴.
 /// 막대를 움직이면 앱 전체 글자가 바로 바뀌고, 기기에 저장돼요.
 class SettingsButton extends StatelessWidget {
   const SettingsButton({super.key});
@@ -13,6 +14,7 @@ class SettingsButton extends StatelessWidget {
     return showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true, // 글자를 크게 해도 아래가 안 잘리게
       builder: (_) => const _SettingsSheet(),
     );
   }
@@ -20,7 +22,7 @@ class SettingsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: '설정 · 글자 크기',
+      message: '설정 · 글자 크기 · 알림',
       child: CircleButton(icon: Icons.settings_outlined, outlined: true, onTap: () => open(context)),
     );
   }
@@ -32,7 +34,7 @@ class _SettingsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
         child: ValueListenableBuilder<int>(
           valueListenable: TextSize.level,
@@ -82,6 +84,8 @@ class _SettingsSheet extends StatelessWidget {
                       style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.ink)),
                 ],
               ),
+              const Divider(height: 32, color: AppColors.line),
+              const PushCard(compact: true),
             ],
           ),
         ),

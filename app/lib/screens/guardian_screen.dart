@@ -8,6 +8,7 @@ import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/logout_button.dart';
 import '../widgets/notification_bell.dart';
+import '../widgets/push_card.dart';
 import '../widgets/settings_button.dart';
 import '../widgets/timeline.dart';
 import 'guardian_map_screen.dart';
@@ -199,6 +200,8 @@ class _GuardianScreenState extends State<GuardianScreen> {
         ),
       ),
       const SizedBox(height: 12),
+      // 휴대폰 알림이 꺼져 있을 때만 보이는 안내 (켜면 사라짐)
+      const PushCard(),
       SoftCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
