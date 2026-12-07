@@ -872,6 +872,29 @@ class ReservationRepository {
     return fakeReservationJson.map(Reservation.fromJson).toList();
   }
 
+  /// 운영자: 그날 접수된 예약 전부 (확정·확인 필요·취소) + 어르신 이름(patientName).
+  /// 서버 GET /reservations/{날짜}/received (C operator_tools.py). 옛 서버면 이름 없이 그날 예약
+  Future<List<Reservation>> getReceived(String date) async {
+    if (!isServer) {
+      return fakeReservationJson.map(Reservation.fromJson).where((r) => r.date == date).toList()
+        ..sort((a, b) => a.time.compareTo(b.time));
+    }
+    try {
+      final list = await Api.get('/reservations/$date/received') as List;
+      return [
+        for (final e in list)
+          () {
+            final m = Map<String, dynamic>.from(e as Map);
+            m['patient_name'] = m['name'] ?? '';
+            return Reservation.fromJson(m);
+          }(),
+      ];
+    } on ApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+      return (await _serverReservations(date: date))..sort((a, b) => a.time.compareTo(b.time));
+    }
+  }
+
   /// 운영자: '확인 필요' 예약들
   Future<List<Reservation>> getCheckReservations() async {
     if (isServer) return _serverReservations(status: '확인 필요');

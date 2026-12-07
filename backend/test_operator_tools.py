@@ -121,5 +121,15 @@ res = ot.send_guides(DAY2, "u_op", items=[{"reservation_id": r3, "target": "seni
 assert res["sent"] == 1 and db.get("notifications", f"{DAY2}_{r3}_senior")["send_count"] == 2, res
 print("   다시 보냄: send_count 2")
 
+print("⑩ 접수된 예약: 그날 전부 + 이름, 진료 시각 순")
+got = ot.received(DAY2)
+assert len(got) == len(fake2), (len(got), len(fake2))
+assert all("name" in r for r in got)
+assert [r.get("time") or "" for r in got] == sorted(r.get("time") or "" for r in got)
+service.set_reservation_status(got[0]["reservation_id"], "취소")
+assert any(r["status"] == "취소" for r in ot.received(DAY2))      # 취소도 보임
+assert ot.received("2099-01-01") == []
+print(f"   {DAY2}: {len(got)}건 (취소 포함)")
+
 store._store.path.unlink(missing_ok=True)
 print("\n운영자 도구 시험 모두 통과 ✅")
