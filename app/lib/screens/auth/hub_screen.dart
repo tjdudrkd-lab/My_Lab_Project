@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app_colors.dart';
 import '../../data/api.dart';
+import '../../data/push.dart';
 import '../../data/reservation_repository.dart';
 import '../../data/session.dart';
 import '../../widgets/big_button.dart';
@@ -29,6 +30,7 @@ void goHome(BuildContext context) {
 }
 
 Future<void> logoutAndGoLogin(BuildContext context) async {
+  await Push.disableOnLogout(); // 이 휴대폰으로 오던 알림도 끔
   await Session.logout();
   if (!context.mounted) return;
   Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
