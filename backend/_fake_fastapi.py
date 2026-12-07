@@ -38,6 +38,7 @@ except ImportError:  # ---------- FastAPI 흉내 (이 시험에서만) ---------
     st.StaticFiles = lambda *a, **k: None
     resp = types.ModuleType("fastapi.responses")
     resp.FileResponse = lambda path, *a, **k: {"file": str(path)}
+    resp.Response = lambda content=b"", media_type=None, headers=None, **k: {"content": content, "media_type": media_type}
     sys.modules.update({"fastapi": fa, "fastapi.security": sec, "fastapi.middleware": types.ModuleType("m"),
                         "fastapi.middleware.cors": cors, "fastapi.staticfiles": st,
                         "fastapi.responses": resp})

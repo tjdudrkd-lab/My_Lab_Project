@@ -21,6 +21,8 @@ COLLECTIONS = ("users", "reservations", "plans", "notifications", "trip_logs",
                "sessions", "signup_requests", "invite_codes", "link_codes", "links",
                # 차량 위치 (location.py, D, 차 1대당 최근 1건) · 휴대폰 푸시 토큰 (notify.py)
                "vehicle_locations", "push_tokens",
+               # 예약증 사진 (운영자 확인용, 확정·취소하면 지움, 14일 한도)
+               "reservation_photos",
                # 운영자 도구 (operator_tools.py, C 작성)
                "trip_approvals", "operator_memos")
 

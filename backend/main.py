@@ -6,7 +6,7 @@
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 import access
@@ -133,12 +133,30 @@ def home():
 @app.post("/reservations/text", summary="① 글자로 예약 등록 (A 판독 → 저장) [어르신·보호자·운영자]")
 def add_by_text(body: TextIn, user=Depends(current_user)):
     uid = _guard(access.user_id_for_write, user, body.user_id)
-    return labels.readable(service.add_reservation_from_text(body.text, uid, _pickup_for(uid, body.pickup_stop)))
+    review = not access.is_operator(user)  # 어르신·보호자가 넣은 예약은 운영자가 확인해야 확정
+    r = service.add_reservation_from_text(body.text, uid, _pickup_for(uid, body.pickup_stop), review=review)
+    if review:
+        _tell_operators(r)
+    return labels.readable(r)
+
+
+def _tell_operators(r):
+    """새 예약 확인 요청을 운영자 휴대폰으로 푸시 (등록한 기기가 있을 때만. 앱 '할 일'에는 늘 뜸)."""
+    store = get_store()
+    ops = [u["uid"] for u in store.find("users") if (u.get("roles") or {}).get("operator") == "approved"]
+    name = (store.get("users", r.get("user_id")) or {}).get("name", "어르신")
+    when = f"{r.get('date') or '날짜 모름'} {r.get('time') or ''}".strip()
+    notify.push(ops, f"새 예약 확인 요청: {name} 님 {when}" + (" (사진 있음)" if r.get("has_photo") else ""),
+                data={"reservation_id": r.get("reservation_id", ""), "type": "예약확인"})
 
 
 @app.get("/reservations", summary="예약 목록 (날짜·상태로 거르기) [운영자·기사: 전체 / 어르신·보호자: 내 가족]")
 def list_reservations(date: str | None = None, status: str | None = None, user=Depends(current_user)):
-    return labels.readable(_guard(access.filter_reservations, user, service.list_reservations(date=date, status=status)))
+    rows = _guard(access.filter_reservations, user, service.list_reservations(date=date, status=status))
+    if access.is_operator(user):  # 운영자: 어르신이 올린 예약증 사진 주소 (1시간짜리 서명 주소)
+        rows = [{**r, "photo_url": files_link.sign_photo(r["reservation_id"])} if r.get("has_photo") else r
+                for r in rows]
+    return labels.readable(rows)
 
 
 @app.post("/reservations/{reservation_id}/status",
@@ -150,6 +168,9 @@ def set_status(reservation_id: str, body: StatusIn, user=Depends(current_user)):
     r = service.set_reservation_status(reservation_id, body.status, user["uid"])
     if r is None:
         raise HTTPException(404, "없는 예약이에요.")
+    if body.status in ("확정", "취소"):  # 확인이 끝났으니 민감한 예약증 사진은 지움
+        service.delete_reservation_photo(reservation_id)
+        r = {**r, "has_photo": False}
     return labels.readable(r)
 
 
@@ -163,7 +184,20 @@ def edit_reservation(reservation_id: str, body: EditIn, user=Depends(current_use
         raise HTTPException(400, str(e))
     if r is None:
         raise HTTPException(404, "없는 예약이에요.")
-    return labels.readable(r)
+    service.delete_reservation_photo(reservation_id)  # 고쳐서 확정 → 사진 지움
+    return labels.readable({**r, "has_photo": False})
+
+
+@app.get("/photos/{reservation_id}", summary="예약증 사진 보기 (운영자 화면의 서명 주소로만, 1시간)")
+def reservation_photo(reservation_id: str, exp: str | None = None, sig: str | None = None):
+    err = files_link.check_photo(reservation_id, exp, sig)
+    if err:
+        raise HTTPException(*err)
+    got = service.get_reservation_photo(reservation_id)
+    if got is None:
+        raise HTTPException(404, "사진이 없어요 (확인이 끝났거나 14일이 지나 지웠어요)")
+    data, kind = got
+    return Response(content=data, media_type=kind, headers={"Cache-Control": "private, max-age=600"})
 
 
 # ---------- ② 운행 계획 ----------
@@ -448,12 +482,19 @@ UNSURE_NOTE = "사진 글자가 흐린 곳이 있어요 ({}): 날짜·시각을 
 async def add_by_photo(file: UploadFile = File(...), user_id: str | None = Form(None),
                        pickup_stop: str | None = Form(None), user=Depends(current_user)):
     uid = _guard(access.user_id_for_write, user, user_id)
+    data = await file.read()
     try:
-        photo = read_photo(await file.read())
+        photo = read_photo(data)
     except PhotoReadingUnavailable as e:
         raise HTTPException(422, str(e))
     extra = [UNSURE_NOTE.format(", ".join(photo["unsure"][:3]))] if photo["unsure"] else []
-    r = service.add_reservation_from_text(photo["text"], uid, _pickup_for(uid, pickup_stop), extra_reasons=extra)
+    review = not access.is_operator(user)  # 어르신·보호자가 올린 예약은 운영자가 사진과 같이 보고 확정
+    r = service.add_reservation_from_text(photo["text"], uid, _pickup_for(uid, pickup_stop),
+                                          extra_reasons=extra, review=review)
+    if review and service.save_reservation_photo(r["reservation_id"], uid, data):
+        r["has_photo"] = True
+    if review:
+        _tell_operators(r)
     return labels.readable({**r, "read_by": photo["engine"]})
 
 

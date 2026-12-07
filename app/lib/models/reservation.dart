@@ -17,6 +17,7 @@ class Reservation {
   final double confidence; // 0.92 (AI 판독 신뢰도)
   final String status; // 확정 / 확인 필요 / 취소 (가짜 데이터는 비어 있을 수 있음)
   final List<String> checkReasons; // '확인 필요'인 이유
+  final String photoUrl; // 어르신이 올린 예약증 사진 (운영자만, 서버 서명 주소 "/photos/r…?exp=…"). 없으면 ''
 
   const Reservation({
     this.id = '',
@@ -35,6 +36,7 @@ class Reservation {
     required this.confidence,
     this.status = '',
     this.checkReasons = const [],
+    this.photoUrl = '',
   });
 
   factory Reservation.fromJson(Map<String, dynamic> json) {
@@ -55,6 +57,7 @@ class Reservation {
       confidence: (json['confidence'] as num?)?.toDouble() ?? 0,
       status: json['status'] as String? ?? '',
       checkReasons: List<String>.from(json['check_reasons'] as List? ?? const []),
+      photoUrl: json['photo_url'] as String? ?? '',
     );
   }
 

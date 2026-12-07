@@ -229,6 +229,15 @@ py -m uvicorn main:app --reload
   그다음 `py -3.12 -m pip install -r requirements.txt` (opencv 추가됨)
 - 배포 서버: Docker 방식으로 바꿔야 함 → `docs/배포_안내.md` '사진 판독 켜기'
 
+## 어르신이 올린 예약 → 운영자 확인 (12/7)
+
+- 어르신·보호자가 **글자·사진으로 넣은 예약은 잘 읽혀도 '확인 필요'** → 운영자가 확정해야 배차 (B 는 '확정'만 배차)
+  (운영자가 직접 넣은 예약, 영수증 뒤 자동 등록되는 다음 예약은 그대로)
+- 운영자 휴대폰 푸시: "새 예약 확인 요청: 김영감 님 2026-12-08 10:00 (사진 있음)" (앱 '할 일' 알림에는 늘 뜸)
+- **예약증 사진**: `reservation_photos/{예약}` 에 긴 변 1600px JPEG(700KB 아래)로 보관
+  - 운영자 예약 목록에 `photo_url` (1시간 서명 주소) → `GET /photos/{예약}?exp=…&sig=…`
+  - 운영자가 **확정·취소하면 바로 삭제**, 늦어도 **14일 뒤 삭제** (진료 정보가 담긴 민감한 사진)
+
 ### 시험 한 번에 (backend 폴더에서)
 ```
 py -3.12 test_auth.py
@@ -240,6 +249,7 @@ py -3.12 test_access.py
 py -3.12 test_d_final.py
 py -3.12 test_a_connect.py
 py -3.12 test_photo_ocr.py
+py -3.12 test_review_photo.py
 py -3.12 test_reset.py
 ```
 모두 `모두 통과 ✅` 이면 성공. 배포는 `../docs/배포_안내.md`.

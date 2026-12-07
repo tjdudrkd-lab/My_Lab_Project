@@ -124,3 +124,7 @@ uid, token, platform(web/android/ios), updated_at
 
 ## users 에 추가된 칸 (기사)
 location_consent(true), location_consent_at — 가입 때 '운행 중 차량 위치 수집' 동의
+
+## reservation_photos — 어르신이 올린 예약증 사진 (문서 이름 = 예약 번호)
+reservation_id, user_id, content_type("image/jpeg"), data(base64, 700KB 아래), created_at
+- 운영자 확인용. 확정·취소하면 삭제, 14일 지나면 삭제. reservations 에 has_photo: true

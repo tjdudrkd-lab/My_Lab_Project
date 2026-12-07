@@ -84,7 +84,8 @@ r3 = main.add_by_text(main.TextIn(text="12월 17일 오전 9시 30분 원주세�
 check(r3["status"] == "확인 필요" and any("영수증 불일치 반복" in x for x in r3["check_reasons"]),
       f"표시된 어르신이 직접 넣은 예약 → 확인 필요: {r3['check_reasons'][-1]}")
 r4 = main.add_by_text(main.TextIn(text="12월 18일 오전 10시 원주세브란스기독병원 진료"), user=E2)
-check(r4["status"] == "확정", "표시 없는 어르신 예약은 그대로 확정")
+check(r4["status"] == "확인 필요" and not any("영수증 불일치" in x for x in r4["check_reasons"]),
+      "표시 없는 어르신 예약: 불일치 표시는 없음 (운영자 확인 대기만)")
 check(main.edit_reservation(r3["reservation_id"], main.EditIn(time="10:00"), user=OP)["status"] == "확정",
       "운영자가 보고 고치면 확정 가능 (운영자 수정은 막지 않음)")
 
@@ -93,7 +94,7 @@ check(not done["flagged"] and done["count"] == 0, "운영자가 사정 확인 �
 hist = S.get("users", E1["uid"])["receipt_flag_history"][-1]
 check(hist["cleared_by"] == OP["uid"], "푼 사람은 로그인한 운영자로 기록")
 r5 = main.add_by_text(main.TextIn(text="12월 24일 오전 9시 30분 원주세브란스기독병원 진료"), user=E1)
-check(r5["status"] == "확정", "표시를 푼 뒤 예약은 다시 바로 확정")
+check(not any("영수증 불일치" in x for x in r5["check_reasons"]), "표시를 푼 뒤 예약에는 불일치 표시가 없음")
 
 print("\n③ 보호자 안내문 위치 문구")
 res = {"name": "김순자", "hospital": "원주세브란스기독병원", "visit_date": "2026-12-10", "visit_time": "09:30",

@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/logout_button.dart';
 import '../widgets/manager_card.dart';
 import '../widgets/notification_bell.dart';
+import '../widgets/open_link.dart';
 import '../widgets/settings_button.dart';
 import '../widgets/stat_box.dart';
 import 'auth/operator_review_screen.dart';
@@ -846,6 +847,52 @@ class _VehicleRows extends StatelessWidget {
   }
 }
 
+/// 어르신이 올린 예약증 사진 (운영자 확인 카드 안). 누르면 새 탭에서 크게.
+/// 서버가 1시간짜리 서명 주소를 주고, 운영자가 확정·취소하면 사진을 지워요.
+class _UploadedPhoto extends StatelessWidget {
+  final String url;
+
+  const _UploadedPhoto({required this.url});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => openLink(context, url),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(children: [
+            Icon(Icons.photo_outlined, size: 18, color: AppColors.navy),
+            SizedBox(width: 6),
+            Expanded(
+              child: Text('어르신이 올린 사진 · 눌러서 크게 보기',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.navy)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image.network(
+              url,
+              height: 180,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                height: 56,
+                alignment: Alignment.center,
+                color: AppColors.background,
+                child: const Text('사진을 불러오지 못했어요 · 눌러서 열기',
+                    style: TextStyle(fontSize: 13, color: AppColors.sub)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 확인 필요 예약 카드 (DESIGN_v2 4-7): 이름 어르신 + [신뢰도] / 병원 · 날짜 / 확인할 점 / [수정][취소][맞아요, 확정]
 class _CheckCard extends StatelessWidget {
   final Reservation reservation;
@@ -907,6 +954,10 @@ class _CheckCard extends StatelessWidget {
               [if (r.needCompanion) '보호자 동행 필요', if (r.prep.isNotEmpty) '준비: ${r.prep.join(', ')}'].join(' · '),
               style: const TextStyle(fontSize: 13, color: AppColors.sub),
             ),
+          ],
+          if (r.photoUrl.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _UploadedPhoto(url: '${Api.baseUrl}${r.photoUrl}'),
           ],
           const SizedBox(height: 10),
           NoticeLine(

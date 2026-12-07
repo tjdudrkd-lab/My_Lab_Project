@@ -237,3 +237,4 @@ backend/test_a_connect_data.json
 backend/test_photo_ocr_data.json
 ai_reader/tests/photo_cases/
 backend/test_session_keep_data.json
+backend/test_review_photo_data.json

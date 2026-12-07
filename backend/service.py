@@ -75,8 +75,11 @@ def _backend_checks(r, store):
     return reasons
 
 
-def add_reservation_from_text(text, user_id, pickup_stop, today=None, use_llm=True, extra_reasons=()):
-    """글자 입력 -> A 판독 -> 모양 맞추기 -> 검증 -> 저장. extra_reasons: 사진이 흐림 등 밖에서 본 확인할 점."""
+def add_reservation_from_text(text, user_id, pickup_stop, today=None, use_llm=True, extra_reasons=(), review=False):
+    """글자 입력 -> A 판독 -> 모양 맞추기 -> 검증 -> 저장. extra_reasons: 사진이 흐림 등 밖에서 본 확인할 점.
+
+    review=True (어르신·보호자가 직접 넣은 예약): 잘 읽혀도 '확인 필요' → 운영자가 보고 확정해야 배차돼요.
+    """
     store = get_store()
     a = read_text(text, today=today, use_llm=use_llm)
     r = to_reservation(a, user_id, pickup_stop)
@@ -86,6 +89,8 @@ def add_reservation_from_text(text, user_id, pickup_stop, today=None, use_llm=Tr
     if flag:
         r["check_reasons"].append(f"영수증 불일치 반복({flag.get('count')}회): 운영자 확인 후 확정")
     r["check_reasons"] += list(extra_reasons)
+    if review:
+        r["check_reasons"].append(REVIEW_NOTE)
     r["status"] = "확인 필요" if (a.get("status") != "정상" or r["check_reasons"]) else "확정"
     r["created_at"] = now_iso()
     store.put("reservations", r["reservation_id"], r)
@@ -117,6 +122,77 @@ def add_fake_users(user_ids):
 
 def list_reservations(date=None, status=None):
     return get_store().find("reservations", date=date, status=status)
+
+
+# 어르신·보호자가 직접 넣은 예약: 운영자가 확인해야 확정 (12/7 서영 요청)
+REVIEW_NOTE = "어르신이 올린 예약: 운영자가 확인하고 확정하면 배차돼요"
+
+# ---------- 예약 사진 (운영자 확인용) ----------
+# 어르신이 찍어 올린 예약증 사진을 운영자가 판독 결과와 같이 볼 수 있게 잠깐 보관.
+# - 진료 정보가 담긴 민감한 사진이라: 운영자가 확정·취소하면 바로 지우고, 늦어도 14일 뒤 지움
+# - Firestore 문서 1MB 한도 → 긴 변 1600px JPEG 로 줄여 700KB 아래로 (opencv 없으면 원본이 작을 때만)
+PHOTO_COL = "reservation_photos"
+PHOTO_DAYS = 14
+PHOTO_MAX = 700_000
+
+
+def _shrink_photo(data):
+    try:
+        import cv2
+        import numpy as np
+    except ImportError:
+        return data if len(data) <= PHOTO_MAX else None
+    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        return None
+    for side, q in ((1600, 75), (1280, 65), (1024, 55)):
+        h, w = img.shape[:2]
+        f = min(1.0, side / max(h, w))
+        small = cv2.resize(img, None, fx=f, fy=f, interpolation=cv2.INTER_AREA) if f < 1 else img
+        ok, buf = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, q])
+        if ok and len(buf) <= PHOTO_MAX:
+            return buf.tobytes()
+    return None
+
+
+def save_reservation_photo(reservation_id, user_id, data):
+    """예약증 사진 저장 → True. 너무 크거나 사진이 아니면 False (예약은 그대로)."""
+    import base64
+
+    small = _shrink_photo(data) if data else None
+    if not small:
+        return False
+    store = get_store()
+    store.put(PHOTO_COL, reservation_id, {"reservation_id": reservation_id, "user_id": user_id,
+                                          "content_type": "image/jpeg", "created_at": now_iso(),
+                                          "data": base64.b64encode(small).decode("ascii")})
+    store.update("reservations", reservation_id, {"has_photo": True})
+    return True
+
+
+def get_reservation_photo(reservation_id):
+    """→ (바이트, 종류) 또는 None. 14일 지난 사진은 지움."""
+    import base64
+
+    doc = get_store().get(PHOTO_COL, reservation_id)
+    if not doc:
+        return None
+    try:
+        old = datetime.fromisoformat(doc["created_at"]) < datetime.now(timezone.utc) - timedelta(days=PHOTO_DAYS)
+    except (KeyError, ValueError):
+        old = False
+    if old:
+        delete_reservation_photo(reservation_id)
+        return None
+    return base64.b64decode(doc["data"]), doc.get("content_type", "image/jpeg")
+
+
+def delete_reservation_photo(reservation_id):
+    store = get_store()
+    if store.get(PHOTO_COL, reservation_id) is not None:
+        store.delete(PHOTO_COL, reservation_id)
+    if (store.get("reservations", reservation_id) or {}).get("has_photo"):
+        store.update("reservations", reservation_id, {"has_photo": False})
 
 
 def set_reservation_status(reservation_id, status, operator_id="operator"):
