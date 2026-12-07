@@ -78,9 +78,56 @@ class ReservationRepository {
     final mine = (await _serverReservations()).where((r) => r.userId == userId).toList();
     final r = _pickUpcoming(mine);
     if (r == null) return null;
+    return _tripFor(r, name, relation: relation, drivers: drivers);
+  }
+
+  /// 예약 하나 → 탑승권(Trip). 운영자 승인 여부까지 확인해서 '확정 전'을 가림
+  Future<Trip> _tripFor(Reservation r, String name,
+      {String relation = '', Map<String, dynamic> drivers = const {}}) async {
     final plan = await _serverPlanJson(r.date);
     return tripFromPlan(
-        reservation: r, plan: plan, name: name, relation: relation, drivers: drivers);
+        reservation: r,
+        plan: plan,
+        name: name,
+        relation: relation,
+        drivers: drivers,
+        approved: await _approvedFor(r.date, plan, r.id));
+  }
+
+  /// 운영자가 승인했는지: 계획 전체 '승인됨' 또는 내 가는편 운행만 따로 승인됨
+  Future<bool> _approvedFor(String date, Map<String, dynamic>? plan, String reservationId) async {
+    if (plan == null) return false;
+    if (plan['status'] == '승인됨') return true;
+    String? tripId;
+    for (final t in (plan['trips'] as List? ?? const [])) {
+      final trip = Map<String, dynamic>.from(t as Map);
+      if (trip['direction'] != '가는편') continue;
+      for (final s in (trip['stops'] as List? ?? const [])) {
+        final riders = (s as Map)['riders'] as List? ?? const [];
+        if (riders.any((rd) => rd is Map && rd['reservation_id'] == reservationId)) {
+          tripId = trip['trip_id'] as String?;
+        }
+      }
+    }
+    if (tripId == null) return false;
+    return (await _approvedTrips(date)).contains(tripId);
+  }
+
+  /// 같은 어르신의 다가오는 탑승권 전부 (탑승권 화면에서 옆으로 넘기기). 가까운 날 먼저.
+  /// 체험 모드·못 받으면 지금 탑승권 하나만
+  Future<List<Trip>> getUpcomingTripsLike(Trip trip) async {
+    final userId = trip.reservation.userId;
+    if (!isServer || userId.isEmpty) return [trip];
+    final today = ymd(DateTime.now());
+    final mine = (await _serverReservations())
+        .where((r) => r.userId == userId && !r.isCancelled && r.date.compareTo(today) >= 0)
+        .toList()
+      ..sort((a, b) => '${a.date} ${a.time}'.compareTo('${b.date} ${b.time}'));
+    if (mine.length <= 1) return [trip];
+    final drivers = await _driverContacts();
+    return [
+      for (final r in mine) await _tripFor(r, trip.elderName, relation: trip.relation, drivers: drivers),
+    ];
   }
 
   /// 차량별 기사 연락처 {V1: {name, phone}}. 못 받아도 일정은 보여줌
@@ -147,9 +194,7 @@ class ReservationRepository {
     if (!isServer) {
       return Trip.fromJson(fakeTripJson.first).withReservation(reservation);
     }
-    final plan = await _serverPlanJson(reservation.date);
-    if (plan == null) return null;
-    final trip = tripFromPlan(reservation: reservation, plan: plan, name: Session.name);
+    final trip = await _tripFor(reservation, Session.name);
     return trip.hasPickup ? trip : null;
   }
 

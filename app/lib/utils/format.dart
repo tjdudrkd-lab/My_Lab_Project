@@ -88,6 +88,22 @@ String placeArea(String place) {
   return parts.isEmpty ? place : parts.first;
 }
 
+/// 오늘부터 그 날짜까지 며칠 남았는지 (오늘 0, 내일 1, 지난 날은 음수)
+int daysUntil(String date) {
+  final d = DateTime.tryParse(date);
+  if (d == null) return 0;
+  final now = DateTime.now();
+  return DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+}
+
+/// "D-3" / "오늘" / "내일"
+String dDay(String date) {
+  final n = daysUntil(date);
+  if (n == 0) return '오늘';
+  if (n == 1) return '내일';
+  return n > 0 ? 'D-$n' : '지난 일정';
+}
+
 /// DateTime → "2026-11-20"
 String ymd(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

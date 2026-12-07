@@ -3,7 +3,12 @@ import '../models/trip.dart';
 import '../utils/format.dart';
 import 'stops.dart';
 
+/// 차 시간 확정: 진료 며칠 전부터 차 시간을 보여 주는지.
+/// 이보다 먼 예약은 운행 계획이 있어도 '확정 전'으로 보여 줌 (진료 시간만 보임)
+const confirmDaysBefore = 3;
+
 /// 서버 운행 계획(B의 make_plan 결과) 안에서 내 예약을 찾아 Trip(어르신·보호자 화면용)을 만듦.
+/// approved: 운영자가 이 운행(또는 계획 전체)을 승인했는지. 승인 전이면 차 시간을 안 보여 줌 (확정 전)
 /// B의 rider_view가 깃허브에 올라오면 이 파일 대신 그 결과를 쓰면 됨.
 ///
 /// - 가는 편: direction "가는편" 운행의 내 거점 시각·장소·차량
@@ -14,8 +19,12 @@ Trip tripFromPlan({
   required String name,
   String relation = '',
   Map<String, dynamic> drivers = const {}, // 차량별 기사 연락처 (서버 GET /drivers)
+  bool approved = true,
 }) {
   final r = reservation;
+  final days = daysUntil(r.date);
+  // 확정 = 운행 계획 있음 + 운영자 승인 + 진료 3일 전 이내. 아니면 차 시간·차 번호를 비워 둠
+  final confirmed = plan != null && approved && days <= confirmDaysBefore;
   var pickupTime = '';
   var pickupPoint = stopName(r.pickupStop);
   var vehicle = '';
@@ -24,7 +33,7 @@ Trip tripFromPlan({
   var homeTime = '';
   var note = '';
 
-  for (final t in _list(plan?['trips'])) {
+  for (final t in confirmed ? _list(plan?['trips']) : const []) {
     final trip = _map(t);
     for (final s in _list(trip['stops'])) {
       final stop = _map(s);
@@ -52,6 +61,11 @@ Trip tripFromPlan({
       final m = _map(e);
       if (m['reservation_id'] == r.id) note = '예약 내용을 직원이 확인한 뒤 차 시간을 알려 드려요';
     }
+  }
+  if (!confirmed && note.isEmpty && days >= 0) {
+    note = days > confirmDaysBefore
+        ? '아직 확정 전이에요. 차 타는 시간은 진료 $confirmDaysBefore일 전에 정해져요'
+        : '아직 확정 전이에요. 운영센터에서 차 시간을 정하고 있어요';
   }
 
   final events = <TripEvent>[];
