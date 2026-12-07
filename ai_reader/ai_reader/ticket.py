@@ -7,6 +7,10 @@ PDF 변환은 컴퓨터에 있는 것을 차례로 써요:
   1) playwright (pip install playwright && playwright install chromium)
   2) Chrome / Edge / Chromium 브라우저 (윈도우 Edge는 기본 설치되어 있어 보통 이걸로 됨)
   3) wkhtmltopdf
+
+서버(Docker)에는 브라우저가 없어 PDF를 못 만들고 HTML만 남아요 (D 서버는 그때 .html 주소를 돌려줌).
+서버에서도 PDF를 만들려면 backend/Dockerfile의 apt-get install 줄에 chromium 을 넣으면 돼요
+(docs/for_D_server.md "PDF" 참고). HTML에는 휴대폰 화면에 맞게 줄여 보이는 설정을 넣어 뒀어요.
 """
 
 from __future__ import annotations
@@ -122,7 +126,8 @@ def html_to_pdf(html_path: Path, pdf_path: Path) -> str:
         errors.append(f"playwright: {type(ex).__name__}")
 
     for exe in _browser_candidates():
-        cmd = [exe, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+        cmd = [exe, "--headless=new", "--disable-gpu", "--disable-dev-shm-usage",  # Docker의 작은 /dev/shm 대비
+               "--no-pdf-header-footer",
                "--print-to-pdf-no-header", f"--print-to-pdf={pdf_path.resolve()}",
                html_path.resolve().as_uri()]
         if hasattr(os, "geteuid") and os.geteuid() == 0:

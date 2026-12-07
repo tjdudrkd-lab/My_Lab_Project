@@ -139,3 +139,22 @@ def receipt_check_clear(user_id: str, note: str = "", operator_id: str = "operat
         _not_found(e)
 ```
 역할 확인(운영자만)은 D가 쓰는 방식대로 붙여 주세요.
+
+---
+
+## 추가 (2026-12-07): 서버에서 탑승권·다음 예약 요청서 PDF 만들기
+
+**지금 상황**: `backend/Dockerfile`에 브라우저가 없어 `make_ticket_pdf()` / `make_next_visit_card()`가 PDF를 못 만들어요.
+그래서 서버는 `.html`을 돌려주고, 앱이 그 HTML을 휴대폰에서 열면 종이 크기(A5)로 고정된 페이지라 잘려 보였어요.
+- A가 한 것: HTML에 휴대폰 화면 맞춤 설정을 넣어, HTML로 열려도 한 장이 화면에 맞게 보여요 (PDF 모양은 그대로).
+- D에 부탁: 진짜 PDF가 나오게 Dockerfile `apt-get install` 줄에 **`chromium`** 하나만 추가해 주세요.
+
+```dockerfile
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-kor fonts-noto-cjk chromium \
+ && rm -rf /var/lib/apt/lists/*
+```
+- A 코드가 `chromium`을 자동으로 찾아 써요. 컨테이너가 root라 `--no-sandbox`, Docker의 작은 공유 메모리 대비 `--disable-dev-shm-usage`도 A 코드가 붙여요.
+- 이미지가 200~300MB 정도 커지고, PDF 한 장 만들 때 잠깐 메모리를 150~250MB 써요. Render 무료(512MB)에서도 보통 되지만,
+  안내물을 한꺼번에 많이 만들면 느릴 수 있어요.
+- 확인: 배포 뒤 탑승권 주소가 `.pdf`로 끝나면 성공이에요 (`.html`이면 아직 브라우저를 못 찾은 것).
