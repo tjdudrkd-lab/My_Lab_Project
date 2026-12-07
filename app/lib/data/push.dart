@@ -87,7 +87,10 @@ class Push {
   }
 
   /// 로그아웃할 때: 이 기기로 더 이상 안 오게 (다른 사람이 같은 휴대폰으로 로그인할 수 있어서)
-  static Future<void> disableOnLogout() async {
+  static Future<void> disableOnLogout() => disable();
+
+  /// 알림 끄기 (설정 창 [끄기] · 로그아웃). 서버 등록 지우기 + 이 브라우저 구독 해제
+  static Future<void> disable() async {
     final prefs = await _prefs();
     final token = prefs?.getString(_tokenKey);
     if (token == null || token.isEmpty) return;
