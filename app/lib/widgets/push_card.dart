@@ -32,6 +32,14 @@ class _PushCardState extends State<PushCard> {
     showNote(context, err ?? '휴대폰 알림을 켰어요');
   }
 
+  Future<void> _turnOff() async {
+    setState(() => _busy = true);
+    await Push.disable();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showNote(context, '휴대폰 알림을 껐어요. 앱 안 알림함에는 계속 와요');
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<PushState>(
@@ -44,7 +52,7 @@ class _PushCardState extends State<PushCard> {
     );
   }
 
-  /// 설정 창: "휴대폰 알림   [켜기] / 켜짐"
+  /// 설정 창: "휴대폰 알림   [켜기]" / "켜짐 [끄기]"
   Widget _row(PushState s) {
     final on = s == PushState.on;
     return Column(
@@ -55,9 +63,22 @@ class _PushCardState extends State<PushCard> {
             const Text('휴대폰 알림',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.ink)),
             const Spacer(),
-            if (on)
-              Tag.done('켜짐')
-            else if (s == PushState.off)
+            if (on) ...[
+              Tag.done('켜짐'),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 80,
+                child: PillButton(
+                  label: _busy ? '끄는 중' : '끄기',
+                  height: 40,
+                  fontSize: 15,
+                  background: Colors.white,
+                  foreground: AppColors.ink,
+                  borderColor: AppColors.line,
+                  onPressed: _busy ? null : _turnOff,
+                ),
+              ),
+            ] else if (s == PushState.off)
               SizedBox(
                 width: 96,
                 child: PillButton(
