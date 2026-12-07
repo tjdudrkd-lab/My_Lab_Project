@@ -5,6 +5,7 @@ import 'data/session.dart';
 import 'data/text_size.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/start_screen.dart';
+import 'widgets/ratio_scale.dart';
 
 /// 어느 화면에서든 로그인 화면으로 보낼 때 씀 (로그인 만료)
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -32,16 +33,19 @@ class HangeoleumApp extends StatelessWidget {
     return MaterialApp(
       navigatorKey: navigatorKey,
       title: '한걸음',
+      // 화면 비율 맞춤(RatioScale): 기준 폭 390 모양을 휴대폰 폭에 맞춰 0.9~1.2배로 통째로 늘리고 줄임
       // 글자 크기: 휴대폰 설정 × 앱 설정(톱니바퀴). 바꾸면 모든 화면이 바로 다시 그려짐
-      builder: (context, child) => ValueListenableBuilder<int>(
-        valueListenable: TextSize.level,
-        builder: (context, _, __) {
-          final mq = MediaQuery.of(context);
-          return MediaQuery(
-            data: mq.copyWith(textScaler: TextSize.combine(mq.textScaler)),
-            child: child ?? const SizedBox.shrink(),
-          );
-        },
+      builder: (context, child) => RatioScale(
+        child: ValueListenableBuilder<int>(
+          valueListenable: TextSize.level,
+          builder: (context, _, __) {
+            final mq = MediaQuery.of(context);
+            return MediaQuery(
+              data: mq.copyWith(textScaler: TextSize.combine(mq.textScaler)),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+        ),
       ),
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
