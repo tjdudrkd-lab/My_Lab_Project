@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import 'keep_words_text.dart';
 
 /// 아이콘 + 큰 제목 + 설명 한 줄짜리 큰 버튼 (가입 유형 고르기, 로그인 뒤 내 화면 모음).
 /// 첫 화면(역할 고르기) 카드와 같은 모양:
@@ -70,7 +71,7 @@ class BigButton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
+        KeepWordsText(
           label,
           style: TextStyle(
             color: fg,
@@ -81,7 +82,7 @@ class BigButton extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
+        KeepWordsText(
           description,
           style: TextStyle(
             color: _dark ? Colors.white.withAlpha(225) : (_white ? AppColors.sub : AppColors.ink),
