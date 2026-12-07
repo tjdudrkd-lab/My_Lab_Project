@@ -229,6 +229,26 @@ py -m uvicorn main:app --reload
   그다음 `py -3.12 -m pip install -r requirements.txt` (opencv 추가됨)
 - 배포 서버: Docker 방식으로 바꿔야 함 → `docs/배포_안내.md` '사진 판독 켜기'
 
+## 어르신이 올린 예약 → 운영자 알림 · 사진 · 접수 목록 · 미리 알림 (12/7)
+
+**새 접수 알림 (사진 같이)**
+- 어르신·보호자가 글자·사진으로 넣은 예약: **잘 읽히면 그대로 확정**(배차에 들어감), 애매하면 '확인 필요'
+- 그리고 **운영자에게 알림**: 앱 할 일 "새로 접수된 예약 n건" + 운영자 휴대폰 푸시 "새 예약 접수: 김영감 님 2026-12-08 10:00 (사진 있음)"
+- `GET /reservations/new` (운영자): 아직 안 본 새 접수 + 이름 + `photo_url` · `POST /reservations/{예약}/seen` [확인했어요]
+- **예약증 사진**: `reservation_photos/{예약}` 에 긴 변 1600px JPEG(700KB 아래). `GET /photos/{예약}?exp=…&sig=…` (1시간 서명)
+  - **예약 취소·진료일 지남·14일**이면 삭제 (진료 정보가 담긴 민감한 사진). 어르신 본인 목록에는 사진 주소 안 줌
+
+**접수 목록 (운영 계획 승인 뒤)**
+- `GET /reservations/{날짜}/received` 에 `photo_url`, `after_approval`(승인 뒤에 들어온 예약 → 계획 다시 짜기 필요)
+- 앱: 계획을 승인하면 운행 계획 아래 '접수 목록' 카드 (배차/빠짐/승인 뒤 접수/사진 버튼)
+
+**탑승 이틀 전·하루 전 미리 알림 (어르신·보호자)** — `reminders.py`
+- 모레·내일 '확정' 예약 → 어르신 + 연결된 보호자에게 앱 알림함 + 휴대폰 푸시 (type `미리알림`)
+- 계획이 승인돼 있으면 "오전 8:32에 문막읍 행정복지센터 앞에서 셔틀을 타세요", 아니면 "차 시간은 정해지면 알려 드려요". 하루 전에는 준비물·보호자 동행도
+- 한 번씩만 (notifications/{날짜}_{예약}_D2_senior …). 한국 09~20시에만
+- 언제 보내나: 서버에 요청이 오면 30분에 한 번 자동 확인 + `POST /reminders/run`(운영자) + `GET /reminders/run?key=…`(외부 예약 실행, 환경변수 `REMINDER_KEY`)
+- 무료 서버는 잠들어서, **매일 아침 한 번 깨우는 예약 실행**을 걸어 두면 확실 → `docs/배포_안내.md` '미리 알림'
+
 ### 시험 한 번에 (backend 폴더에서)
 ```
 py -3.12 test_auth.py
@@ -240,6 +260,7 @@ py -3.12 test_access.py
 py -3.12 test_d_final.py
 py -3.12 test_a_connect.py
 py -3.12 test_photo_ocr.py
+py -3.12 test_review_photo.py
 py -3.12 test_reset.py
 ```
 모두 `모두 통과 ✅` 이면 성공. 배포는 `../docs/배포_안내.md`.

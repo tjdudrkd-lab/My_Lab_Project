@@ -318,11 +318,19 @@ def received(date):
     store = get_store()
     names = {}
     out = []
+    # D (12/7): 운영 계획 승인 뒤 '접수 목록'용 — 승인 뒤에 들어온 예약 표시 + 어르신이 올린 사진 주소
+    import files_link
+
+    approved_at = (store.get("plans", date) or {}).get("approved_at") or ""
     for r in service.list_reservations(date=date):
         uid = r.get("user_id", "")
         if uid not in names:
             names[uid] = (store.get("users", uid) or {}).get("name", "") if uid else ""
-        out.append({**r, "name": names[uid]})
+        row = {**r, "name": names[uid],
+               "after_approval": bool(approved_at and (r.get("created_at") or "") > approved_at)}
+        if r.get("has_photo"):
+            row["photo_url"] = files_link.sign_photo(r["reservation_id"])
+        out.append(row)
     out.sort(key=lambda r: (r.get("time") or "", r.get("name") or ""))
     return out
 

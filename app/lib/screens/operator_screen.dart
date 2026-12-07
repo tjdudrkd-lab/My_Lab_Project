@@ -10,11 +10,14 @@ import '../widgets/common.dart';
 import '../widgets/logout_button.dart';
 import '../widgets/manager_card.dart';
 import '../widgets/notification_bell.dart';
+import '../widgets/open_link.dart';
 import '../widgets/settings_button.dart';
 import '../widgets/stat_box.dart';
+import '../widgets/uploaded_photo.dart';
 import 'auth/operator_review_screen.dart';
 import 'operator_event_screen.dart';
 import 'operator_guides_screen.dart';
+import 'operator_new_screen.dart';
 import 'reservation_edit_screen.dart';
 
 /// 운영자: 운행 계획(만들기·AI 매니저·승인 → 안내문 보내기) + 확인 필요 예약 + 이용 제한 검토
@@ -176,6 +179,9 @@ class _OperatorScreenState extends State<OperatorScreen> {
         setState(() => _tab = 0);
         await _openGuides();
       }
+    } else if (link == 'new') {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const OperatorNewScreen()));
+      if (mounted) await _load(); // [확인했어요]·상태가 바뀌었을 수 있어서 다시 불러옴
     } else if (link == 'checks') {
       setState(() => _tab = 1);
     } else if (link == 'flags') {
@@ -384,10 +390,14 @@ class _OperatorScreenState extends State<OperatorScreen> {
       ];
     }
     final late = _received.where((r) => !r.isCancelled && r.id.isNotEmpty && !assigned.contains(r.id)).toList();
-    if (late.isEmpty) return const [];
     return [
+      if (late.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        _ReceivedCard(items: late, assigned: assigned, late: true, onCheckTap: toChecks),
+      ],
+      // 운영 계획 승인 뒤: '접수 목록' 따로 (배차/빠짐, 승인 뒤 접수 표시, 어르신이 올린 사진)
       const SizedBox(height: 10),
-      _ReceivedCard(items: late, assigned: assigned, late: true, onCheckTap: toChecks),
+      _ReceivedCard(title: '접수 목록', items: _received, assigned: assigned, onCheckTap: toChecks),
     ];
   }
 
@@ -920,6 +930,10 @@ class _CheckCard extends StatelessWidget {
               style: const TextStyle(fontSize: 13, color: AppColors.sub),
             ),
           ],
+          if (r.photoUrl.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            UploadedPhoto(path: r.photoUrl),
+          ],
           const SizedBox(height: 10),
           NoticeLine(
             r.checkReasons.isEmpty
@@ -979,8 +993,9 @@ class _ReceivedCard extends StatelessWidget {
   final Set<String>? assigned;
   final bool late; // 승인 뒤에 새로 들어와 차에 안 탄 예약만
   final VoidCallback onCheckTap;
+  final String? title; // 승인 뒤 '접수 목록'
 
-  const _ReceivedCard({required this.items, this.assigned, this.late = false, required this.onCheckTap});
+  const _ReceivedCard({required this.items, this.assigned, this.late = false, required this.onCheckTap, this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -997,7 +1012,7 @@ class _ReceivedCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(late ? '승인 뒤 들어온 예약' : assigned == null ? '접수된 예약' : '접수된 예약 다시 보기',
+              Text(title ?? (late ? '승인 뒤 들어온 예약' : assigned == null ? '접수된 예약' : '접수된 예약 다시 보기'),
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               const SizedBox(width: 8),
               Tag.info('${live.length}건'),
@@ -1012,6 +1027,7 @@ class _ReceivedCard extends StatelessWidget {
                 '차에 안 탔어요. 확인 필요 탭에서 보고 전화 안내·대체 수단을 정해 주세요'
               else if (assigned != null)
                 out > 0 ? '배차에서 빠진 예약 $out건' : '모든 예약이 배차에 들어갔어요',
+              if (!late && live.any((r) => r.afterApproval)) '승인 뒤 접수 ${live.where((r) => r.afterApproval).length}건 (계획 다시 짜기 필요)',
               if (needCheck > 0) '확인 필요 $needCheck건',
               if (cancelled > 0) '취소 $cancelled건',
             ].join(' · ').ifEmpty('계획을 만들기 전에 이 날 들어온 예약을 확인해요'),
@@ -1051,6 +1067,7 @@ class _ReceivedLine extends StatelessWidget {
     final place = r.pickupStop.isNotEmpty ? placeArea(stopName(r.pickupStop)) : '';
     final check = r.status == '확인 필요';
     final tags = <Widget>[
+      if (r.afterApproval && !off) const Tag.warn('승인 뒤 접수'),
       if (r.needCompanion && !off) const Tag.warn('동행'),
       if (off)
         const Tag(text: '취소', background: Color(0xFFE9ECF1), foreground: AppColors.sub)
@@ -1091,6 +1108,14 @@ class _ReceivedLine extends StatelessWidget {
               ),
             ),
             for (final t in tags) Padding(padding: const EdgeInsets.only(left: 4), child: t),
+            // 어르신이 올린 예약증 사진 (있을 때만): 눌러서 크게
+            if (r.photoUrl.isNotEmpty && !off)
+              IconButton(
+                tooltip: '올린 사진 보기',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.photo_outlined, color: AppColors.navy),
+                onPressed: () => openLink(context, '${Api.baseUrl}${r.photoUrl}'),
+              ),
           ],
         ),
       ),

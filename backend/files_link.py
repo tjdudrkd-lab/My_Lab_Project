@@ -58,3 +58,29 @@ def check(date, reservation_id, name, exp, sig, now=None):
     if exp < (time.time() if now is None else now):
         return None, (403, "주소 기간이 지났어요. 앱에서 다시 눌러 주세요")
     return path, None
+
+
+# ---------- 예약증 사진 (운영자 확인용) ----------
+PHOTO_TTL = 60 * 60  # 1시간: 운영자 화면에서 볼 때마다 새 주소
+
+
+def sign_photo(reservation_id, ttl=PHOTO_TTL, now=None):
+    path = f"/photos/{reservation_id}"
+    exp = int((time.time() if now is None else now) + ttl)
+    return f"{path}?exp={exp}&sig={_sig(path, exp)}"
+
+
+def check_photo(reservation_id, exp, sig, now=None):
+    """서명이 맞고 기간 안이면 None, 아니면 (오류코드, 메시지)."""
+    if any(x in reservation_id for x in ("/", "\\", "..")):
+        return 404, "없는 사진이에요"
+    path = f"/photos/{reservation_id}"
+    try:
+        exp = int(exp)
+    except (TypeError, ValueError):
+        return 403, "열 수 없는 주소예요. 앱에서 다시 눌러 주세요"
+    if not sig or not hmac.compare_digest(_sig(path, exp), str(sig)):
+        return 403, "열 수 없는 주소예요. 앱에서 다시 눌러 주세요"
+    if exp < (time.time() if now is None else now):
+        return 403, "주소 기간이 지났어요. 앱에서 다시 눌러 주세요"
+    return None
