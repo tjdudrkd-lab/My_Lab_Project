@@ -75,9 +75,15 @@ class _GuardianScreenState extends State<GuardianScreen> {
         }
         final trips = snap.data ?? const <Trip>[];
         if (trips.isEmpty) {
+          // 지난 예약은 탑승권으로 안 보여 줌 → 새 예약 넣는 방법 안내
           return const AppPage(
             top: AppTopBar(title: '보호자', trailing: LogoutButton()),
-            children: [CenterMessage(text: '다가오는 병원 일정이 없어요')],
+            children: [
+              SizedBox(height: 40),
+              _EmptyTrip(),
+              SizedBox(height: 16),
+              PushCard(), // 일정이 없어도 미리 휴대폰 알림을 켜 둘 수 있게
+            ],
           );
         }
         final trip = trips[_selected < trips.length ? _selected : 0];
@@ -288,6 +294,30 @@ class _GuardianScreenState extends State<GuardianScreen> {
 }
 
 /// 지금 상황 (파란 칸)
+/// 다가오는 일정이 없을 때
+class _EmptyTrip extends StatelessWidget {
+  const _EmptyTrip();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SoftCard(
+      child: Column(
+        children: [
+          IconDot(icon: Icons.event_available, tone: Tone.info, size: 56),
+          SizedBox(height: 14),
+          Text('다가오는 병원 일정이 없어요',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: AppColors.ink)),
+          SizedBox(height: 8),
+          Text('어르신이 [병원 가는 날]에서 진료 예약 서류를 찍으면\n여기에 탑승권과 셔틀 시간이 나와요',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, height: 1.5, fontWeight: FontWeight.w600, color: AppColors.sub)),
+        ],
+      ),
+    );
+  }
+}
+
 class _NowTile extends StatelessWidget {
   final Trip trip;
 

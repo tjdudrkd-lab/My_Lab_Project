@@ -14,6 +14,7 @@ import '../driver_screen.dart';
 import '../elder_screen.dart';
 import '../guardian_screen.dart';
 import '../operator_screen.dart';
+import '../reservation_history_screen.dart';
 import '../ticket_screen.dart';
 import 'auth_widgets.dart';
 import 'guardian_link_screen.dart';
@@ -39,7 +40,7 @@ Future<void> logoutAndGoLogin(BuildContext context) async {
 /// 역할 추가 신청 버튼 이름 (내 계정에 역할을 하나 더 붙이는 것. 다른 사람 등록이 아님)
 const addRoleLabel = {'elder': '나도 셔틀 타기', 'guardian': '가족 돌보기'};
 const addRoleSub = {
-  'elder': '만 65세 이상이면 내 병원 셔틀도 이용할 수 있어요',
+  'elder': '만 65세 이상이면 병원 셔틀을 이용할 수 있어요',
   'guardian': '배우자·부모님의 병원 일정과 탑승 알림을 받아요',
 };
 
@@ -57,7 +58,7 @@ class HubScreen extends StatelessWidget {
       final trip = await ReservationRepository().getElderToday();
       if (!context.mounted) return;
       if (trip == null) {
-        showNote(context, '다가오는 병원 예약이 없어요. [내 병원 셔틀]에서 서류를 찍어 주세요.');
+        showNote(context, '다가오는 병원 예약이 없어요. [병원 가는 날]에서 서류를 찍어 주세요.');
         return;
       }
       _go(context, TicketScreen(trip: trip));
@@ -105,8 +106,8 @@ class HubScreen extends StatelessWidget {
         if (roles.contains('elder')) ...[
           if (many) const _GroupTitle('내가 타는 셔틀'),
           BigButton(
-            label: '내 병원 셔틀',
-            description: '서류를 찍고 차 타는 시간을 확인해요',
+            label: '병원 가는 날',
+            description: '예약 서류 찍기 · 차 시간 · 진료 끝 알리기',
             icon: Icons.elderly,
             color: AppColors.navy,
             large: true,
@@ -119,6 +120,14 @@ class HubScreen extends StatelessWidget {
             icon: Icons.confirmation_number_outlined,
             color: AppColors.yellow,
             onTap: () => _openTicket(context),
+          ),
+          const SizedBox(height: 12),
+          BigButton(
+            label: '병원 예약 기록',
+            description: '다가오는 예약과 다녀온 진료를 모아 봐요',
+            icon: Icons.event_note_outlined,
+            color: Colors.white,
+            onTap: () => _go(context, const ReservationHistoryScreen(forGuardian: false)),
           ),
           const SizedBox(height: 12),
           BigButton(
@@ -139,6 +148,14 @@ class HubScreen extends StatelessWidget {
             color: AppColors.yellow,
             large: true,
             onTap: () => _go(context, const GuardianScreen()),
+          ),
+          const SizedBox(height: 12),
+          BigButton(
+            label: '병원 예약 기록',
+            description: '어르신의 다가오는 예약과 다녀온 진료를 봐요',
+            icon: Icons.event_note_outlined,
+            color: Colors.white,
+            onTap: () => _go(context, const ReservationHistoryScreen(forGuardian: true)),
           ),
           const SizedBox(height: 12),
           BigButton(

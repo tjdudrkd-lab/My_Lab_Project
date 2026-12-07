@@ -57,8 +57,10 @@ class ReservationRepository {
     }
   }
 
-  /// 다가오는 예약 중 가장 가까운 것. 없으면 가장 최근 예약
-  Reservation? _pickUpcoming(List<Reservation> list) {
+  /// 다가오는 예약(오늘 포함) 중 가장 가까운 것.
+  /// 없으면 null → 화면에 "예약을 넣어 주세요" (지난 예약을 탑승권처럼 보여 주지 않음).
+  /// allowPast=true (기사·운영자 첫 날짜 고르기)일 때만 가장 최근 예약
+  Reservation? _pickUpcoming(List<Reservation> list, {bool allowPast = false}) {
     final active = list.where((r) => !r.isCancelled && r.date.isNotEmpty).toList()
       ..sort((a, b) => '${a.date} ${a.time}'.compareTo('${b.date} ${b.time}'));
     if (active.isEmpty) return null;
@@ -66,7 +68,7 @@ class ReservationRepository {
     for (final r in active) {
       if (r.date.compareTo(today) >= 0) return r;
     }
-    return active.last;
+    return allowPast ? active.last : null;
   }
 
   /// 한 어르신의 다가오는 일정 (예약 + 운행 계획)
@@ -192,6 +194,39 @@ class ReservationRepository {
       if (reservation != null && reservation.id.isNotEmpty) 'reservation_id': reservation.id,
     });
     return ReceiptResult.fromServer(Map<String, dynamic>.from(res as Map));
+  }
+
+  // ── 병원 예약 기록 (어르신·보호자) ─────────────────────
+
+  /// 어르신별 예약 기록: 다가오는 것 + 지난 것 + 취소 (정렬은 화면에서).
+  /// forGuardian=false → 내 것 1묶음 / true → 연결된 어르신마다 1묶음 (보호자 화면 탭)
+  Future<List<({String name, List<Reservation> items})>> getReservationHistory(
+      {required bool forGuardian}) async {
+    if (!isServer) {
+      final all = fakeReservationJson.map(Reservation.fromJson).toList();
+      final names = forGuardian ? {for (final r in all) r.patientName}.toList() : ['김순자'];
+      return [for (final n in names) (name: n, items: all.where((r) => r.patientName == n).toList())];
+    }
+    final all = (await _serverReservations()).where((r) => r.date.isNotEmpty).toList();
+    if (!forGuardian) {
+      final uid = Session.uid;
+      return [(name: Session.name, items: all.where((r) => r.userId == uid).toList())];
+    }
+    final links = await Api.get('/auth/links') as Map;
+    final elders = [
+      for (final e in (links['elders'] as List? ?? const []))
+        Map<String, dynamic>.from(e as Map),
+    ];
+    if (elders.isEmpty) {
+      throw const UserMessage('연결된 어르신이 없어요.\n"어르신 연결하기"에서 어르신 번호 6자리를 넣어 주세요.');
+    }
+    return [
+      for (final e in elders)
+        (
+          name: e['elder_name'] as String? ?? '',
+          items: all.where((r) => r.userId == (e['elder_id'] as String? ?? '')).toList(),
+        ),
+    ];
   }
 
   // ── 보호자 ─────────────────────────────────────────
@@ -488,7 +523,7 @@ class ReservationRepository {
   /// 화면에 처음 띄울 운행 날짜: 다가오는 예약 날짜 (없으면 가장 최근)
   Future<String> pickServiceDate() async {
     if (!isServer) return fakePlanJson['date'] as String;
-    final r = _pickUpcoming(await _serverReservations());
+    final r = _pickUpcoming(await _serverReservations(), allowPast: true);
     return r?.date ?? ymd(DateTime.now());
   }
 
