@@ -11,6 +11,7 @@
   보낸 결과: send_status "보냄" / "못 보냄"(보호자 연결 없음 등 → send_detail 에 이유, 전화로 안내)
 - 고른 안내문만 보내기 (앱 체크 칸) · 못 보낸 것 다시 · 이미 보낸 것도 resend=True 로 한 번 더 (send_count 기록)
 - 안 보낸 안내문 목록: 오늘 이후 날짜에서 승인했는데 아직 안 보낸 전날안내 → 운영자 알림
+- 접수된 예약 보기: 그날 들어온 예약 전부(확정·확인 필요·취소) + 어르신 이름. 계획 짜기 전 확인·짠 뒤 다시 확인용
 
 AI 운영 매니저 계획(plan["manager"])은 매니저 승인(/manager/{날짜}/approve)으로 한 번에 승인함.
 """
@@ -309,3 +310,28 @@ def unsent_list(today=None):
 def get_unsent(user=Depends(current_user)):
     _operator(user)
     return unsent_list()
+
+
+# ---------- 접수된 예약 (계획 짜기 전·후 확인용) ----------
+def received(date):
+    """그날 접수된 예약 전부 + 어르신 이름(name). 진료 시각 순. 취소도 포함 (앱에서 회색)"""
+    store = get_store()
+    names = {}
+    out = []
+    for r in service.list_reservations(date=date):
+        uid = r.get("user_id", "")
+        if uid not in names:
+            names[uid] = (store.get("users", uid) or {}).get("name", "") if uid else ""
+        out.append({**r, "name": names[uid]})
+    out.sort(key=lambda r: (r.get("time") or "", r.get("name") or ""))
+    return out
+
+
+@router.get("/reservations/{date}/received", summary="운영자: 그날 접수된 예약 (이름 포함, 취소 포함)")
+def get_received(date: str, user=Depends(current_user)):
+    _operator(user)
+    try:
+        import labels  # D: 확인 필요 이유를 읽기 쉬운 글로
+        return labels.readable(received(date))
+    except ImportError:
+        return received(date)
