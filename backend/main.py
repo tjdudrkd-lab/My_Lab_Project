@@ -235,6 +235,48 @@ def reservation_log(upcoming: bool = True, limit: int = 300, user=Depends(curren
     return labels.readable([_with_name_photo(r) for r in rows[:max(1, min(limit, 1000))]])
 
 
+def pending_reservations(today=None):
+    """배차가 아직 확정되지 않은 접수: 취소 아님 + 진료일이 오늘 이후 + 승인된 '가는편' 운행에 안 탄 예약.
+    각 줄에 이름·올린 사람·사진 주소 + stage: '계획 전' / '승인 전' (계획은 있는데 그 운행이 아직 승인 안 됨) / '배차 빠짐' (승인된 계획에 없음)"""
+    from operator_tools import approved_trips  # C 파일: 운행별 승인 (계획 전체 승인이면 모든 운행)
+
+    today = today or datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d")
+    store = get_store()
+    by_date = {}
+    for r in store.find("reservations"):
+        if r.get("status") == "취소" or (r.get("date") or "") < today:
+            continue
+        by_date.setdefault(r["date"], []).append(r)
+    out = []
+    for date, rows in by_date.items():
+        plan = service.get_plan(date)
+        on_plan, on_approved = set(), set()
+        if plan:
+            ok = set(approved_trips(date, plan))
+            for t in plan.get("trips", []):
+                if t.get("direction") != "가는편":
+                    continue
+                ids = {rd["reservation_id"] for s in t.get("stops", []) for rd in s.get("riders", [])}
+                on_plan |= ids
+                if t.get("trip_id") in ok:
+                    on_approved |= ids
+        for r in rows:
+            rid = r["reservation_id"]
+            if rid in on_approved:
+                continue
+            stage = "계획 전" if not plan else ("승인 전" if rid in on_plan else "배차 빠짐")
+            out.append({**_with_name_photo(r), "stage": stage})
+    out.sort(key=lambda r: (r.get("date") or "", r.get("time") or "", r.get("name") or ""))
+    return out
+
+
+@app.get("/reservations/pending",
+         summary="운영자: 접수 목록 - 배차가 아직 확정되지 않은 예약 (달력용, 날짜·시각순, 이름·사진 주소·stage) [운영자]")
+def get_pending(user=Depends(current_user)):
+    _guard(access.need_role, user, "operator")
+    return labels.readable(pending_reservations())
+
+
 @app.post("/reservations/{reservation_id}/seen", summary="운영자: 새 접수 예약 [확인했어요] [운영자]")
 def mark_seen(reservation_id: str, user=Depends(current_user)):
     _guard(access.need_role, user, "operator")
