@@ -5,6 +5,7 @@ import '../data/stops.dart';
 import '../models/plan.dart';
 import '../utils/format.dart';
 import 'common.dart';
+import 'keep_words_text.dart';
 
 /// 운행 1건 카드 (기사 운행 일정 · 운영자 운행 일정 보기에서 같이 씀). DESIGN_v2 P5 흰 카드.
 /// 가는 편: 거점마다 타는 사람 → 병원 도착 / 귀가 편: 병원 정문 승차 → 거점마다 내리는 사람
@@ -138,7 +139,7 @@ class _PlaceRow extends StatelessWidget {
           Icon(icon, color: AppColors.navy, size: 26),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            child: KeepWordsText(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
           ),
         ],
       ),

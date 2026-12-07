@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../app_colors.dart';
 import '../../data/api.dart';
 import '../../data/session.dart';
+import '../../widgets/keep_words_text.dart';
 import '../../widgets/logo.dart';
 import '../../widgets/settings_button.dart';
 import 'auth_widgets.dart';
@@ -86,21 +87,9 @@ class _LoginScreenState extends State<LoginScreen> {
         const Row(children: [HangeoleumLogo(), Spacer(), SettingsButton()]),
         const SizedBox(height: 28),
         if (widget.notice != null) NoticeBox(widget.notice!),
-        const Text.rich(
-          TextSpan(
-            style: TextStyle(
-              fontSize: 38,
-              fontWeight: FontWeight.w900,
-              color: AppColors.ink,
-              height: 1.25,
-              letterSpacing: -1.5,
-            ),
-            children: [
-              TextSpan(text: '병원 가는 날도\n'),
-              TextSpan(text: '든든하게', style: TextStyle(color: AppColors.navy)),
-            ],
-          ),
-        ),
+        // 좁은 휴대폰·큰 글자에서 '날 / 도'처럼 낱말이 끊기지 않게 낱말 단위로 줄바꿈
+        const KeepWordsText('병원 가는 날도', style: _heading),
+        const KeepWordsText('든든하게', style: _headingNavy),
         const SizedBox(height: 28),
         LabeledField(label: '휴대폰 번호', controller: _phone, hint: '예: 01012345678 (- 없이 숫자만)', digits: 11),
         LabeledField(
@@ -113,3 +102,18 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 }
+
+const _heading = TextStyle(
+  fontSize: 38,
+  fontWeight: FontWeight.w900,
+  color: AppColors.ink,
+  height: 1.25,
+  letterSpacing: -1.5,
+);
+const _headingNavy = TextStyle(
+  fontSize: 38,
+  fontWeight: FontWeight.w900,
+  color: AppColors.navy,
+  height: 1.25,
+  letterSpacing: -1.5,
+);

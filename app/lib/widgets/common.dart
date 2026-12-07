@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
+import 'keep_words_text.dart';
 
 /// 휴대폰 폭으로 가운데 정렬. Chrome에서 볼 때도 앱처럼 보이게 함.
 class PhoneFrame extends StatelessWidget {
@@ -104,7 +105,7 @@ class AppTopBar extends StatelessWidget {
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-      child: Row(
+      child: LayoutBuilder(builder: (context, box) => Row(
         children: [
           back,
           Expanded(
@@ -126,11 +127,16 @@ class AppTopBar extends StatelessWidget {
           ),
           if (trailing != null) ...[
             const SizedBox(width: 8),
-            trailing!,
+            // 좁은 휴대폰(320px)·큰 글자에서 오른쪽 버튼(날짜·알림·설정·로그아웃)이 넘치지 않게:
+            // 줄 폭의 72%까지 쓰고, 그보다 길면 통째로 살짝 줄여서 보여 줌 (보통 휴대폰에서는 그대로)
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.72),
+              child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: trailing!),
+            ),
           ] else if (centerTitle)
             const SizedBox(width: 50),
         ],
-      ),
+      )),
     );
   }
 }
@@ -232,7 +238,7 @@ class PillButton extends StatelessWidget {
             children: [
               if (iconWidget != null) iconWidget,
               const SizedBox(height: 4),
-              Text(label, style: textStyle),
+              KeepWordsText(label, style: textStyle, textAlign: TextAlign.center),
             ],
           )
         : Row(
@@ -505,7 +511,7 @@ class CenterMessage extends StatelessWidget {
       child: Center(
         child: text == null
             ? const CircularProgressIndicator()
-            : Text(text!,
+            : KeepWordsText(text!,
                 style: const TextStyle(fontSize: 17, color: AppColors.sub)),
       ),
     );
@@ -551,10 +557,10 @@ class NoticeLine extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (title != null) ...[
-                  Text(title!, style: TextStyle(fontSize: fontSize + 1, fontWeight: FontWeight.w800, color: fg)),
+                  KeepWordsText(title!, style: TextStyle(fontSize: fontSize + 1, fontWeight: FontWeight.w800, color: fg)),
                   const SizedBox(height: 2),
                 ],
-                Text(text,
+                KeepWordsText(text,
                     style: TextStyle(
                         fontSize: fontSize,
                         height: 1.45,
@@ -634,7 +640,7 @@ class StatusBanner extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(text,
+            child: KeepWordsText(text,
                 style: TextStyle(
                     fontSize: 15, fontWeight: FontWeight.w800, color: running ? Colors.white : AppColors.amber)),
           ),
