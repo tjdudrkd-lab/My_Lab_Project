@@ -26,14 +26,15 @@ class Inbox {
     }
   }
 
-  /// 운영자: 할 일 + 오늘 탑승 확인 (탑승 기록을 못 불러와도 할 일은 보여 줌)
+  /// 운영자: 할 일(처리하면 빠짐) + 알림 기록(접수·수정·취소·탑승, 처리해도 남음. 최근 2주)
+  /// 기록을 못 불러와도 할 일은 보여 줌
   static Future<List<AppNotification>> _operator() async {
     final todos = await _repo.getOperatorTodos();
-    List<AppNotification> boardings = const [];
+    List<AppNotification> feed = const [];
     try {
-      boardings = await _repo.getOperatorBoardings();
+      feed = await _repo.getOperatorFeed();
     } catch (_) {}
-    return [...todos, ...boardings];
+    return [...todos, ...feed];
   }
 
   /// 여러 역할이면 합쳐서. 할 일(운영자)이 맨 위, 나머지는 최신순.

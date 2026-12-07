@@ -165,13 +165,36 @@ print(f"   {rid} 빠짐 · 남은 {len(after)}명 시각 그대로")
 print("⑭ 예약 고치기: 운행에서 빼고 확인 필요")
 rid2 = sorted(i for i in set(after) - sent if db.get("reservations", i)["status"] != "취소")[0]
 r_old = db.get("reservations", rid2)
-res = ot.change_reservation(rid2, {"time": "15:40"}, "u_x", today=_dt.date(2026, 11, 20))
+print("  ", fails(ot.change_reservation, rid2, {"time": "15:40"}, "u_x", today=_dt.date(2026, 11, 18), kind=ValueError))  # D-3
+res = ot.change_reservation(rid2, {"time": "15:40"}, "u_x", today=_dt.date(2026, 11, 10))
 assert res["status"] == "확인 필요" and res["time"] == "15:40" and res["replanned"], res
 assert "고쳤어요" in res["check_reasons"][0]
 assert rid2 not in {rd["reservation_id"] for t in service.get_plan(DAY2)["trips"] for s in t["stops"] for rd in s["riders"]}
-print("  ", fails(ot.change_reservation, rid2, {"date": "2026-11-01"}, "u_x", today=_dt.date(2026, 11, 20), kind=ValueError))
+print("  ", fails(ot.change_reservation, rid2, {"date": "2026-11-01"}, "u_x", today=_dt.date(2026, 11, 10), kind=ValueError))
 print("  ", fails(ot.change_reservation, rid, {"time": "11:00"}, "u_x", kind=ValueError))
 print(f"   {r_old.get('time')} → 15:40 확인 필요")
+
+print("⑮ 확정 뒤 계획 다시 만들기: 승인 풀림 + 안 보낸 안내문 지움 + 바뀐 사람만 변경안내")
+service.set_reservation_status(rid2, "확정", "u_op")
+assert ot.approved_trips(DAY2), "승인된 운행이 있어야 함"
+res = ot.replan_for_reservation(rid2, "u_op")
+assert res["approval_reset"] and ot.approved_trips(DAY2) == [], res
+assert service.get_plan(DAY2)["status"] == "승인 대기"
+assert rid2 in ot._pickups(service.get_plan(DAY2)), "고친 예약이 다시 배차돼야 함"
+left = [n for n in service.list_notifications(date=DAY2) if (n.get("type") or "전날안내") == "전날안내"
+        and not n.get("sent") and (n.get("send_status") or "") in ot.SENDABLE]
+assert left == [], left
+assert all(n.get("send_status") in ("보냄", "못 보냄") or n.get("sent") for n in service.list_notifications(date=DAY2)
+           if n.get("type") == "전날안내")   # 보낸 것(·못 보낸 기록)만 남음
+print(f"   승인 해제 · 다시 배차 · 변경안내 {res['plans'][0]['guides']}건")
+assert ot.replan_for_reservation(rid, "u_op")["plans"][0]["approval_reset"] is False   # 이미 풀림
+
+print("⑯ 운영자 알림 기록: 처리해도 남음")
+feed = ot.operator_feed(days=3650, today=_dt.date(2026, 12, 31))
+kinds = {x["kind"] for x in feed}
+assert {"접수", "취소"} <= kinds, kinds
+assert feed == sorted(feed, key=lambda x: x["time"], reverse=True)
+print(f"   {len(feed)}건 ({', '.join(sorted(kinds))})")
 
 store._store.path.unlink(missing_ok=True)
 print("\n운영자 도구 시험 모두 통과 ✅")

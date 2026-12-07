@@ -84,6 +84,10 @@ def add_reservation_from_text(text, user_id, pickup_stop, today=None, use_llm=Tr
     a = read_text(text, today=today, use_llm=use_llm)
     r = to_reservation(a, user_id, pickup_stop)
     r["check_reasons"] += _backend_checks(r, store)
+    # 그날 운행 계획을 이미 승인했으면(일부 운행 승인 포함) 새 예약은 차에 자동으로 안 들어감 → 운영자가 정함 (C, 12/7)
+    plan = store.get("plans", r["date"]) if r.get("date") else None
+    if plan and (plan.get("status") == "승인됨" or (store.get("trip_approvals", r["date"]) or {}).get("trips")):
+        r["check_reasons"].append("운행 계획 확정 후 접수: 차에 넣을지(전화 안내·대체 수단) 운영자가 정해요")
     # 남용 방지 ③ (A abuse.py): 영수증 불일치가 반복된 어르신은 운영자가 보고 확정. 병원 이용을 막지는 않음
     flag = (store.get("users", user_id) or {}).get("receipt_flag")
     if flag:
@@ -396,7 +400,14 @@ def make_guides(date, only=None, kind="전날안내", today=None, use_llm=True):
                 "sent": False,
                 "created_at": now_iso(),
             }
-            store.put("notifications", f"{date}_{rid}_{target}", doc)
+            doc_id = f"{date}_{rid}_{target}"
+            # 가족에게 이미 보인 안내(보낸 전날안내·변경안내)는 덮어쓰기 전에 따로 남김 → 알림함에서 안 사라짐 (C, 12/7)
+            old = store.get("notifications", doc_id)
+            if old and (old.get("sent") or old.get("send_status") == "보냄"
+                        or (old.get("type") not in (None, "전날안내") and not old.get("send_status"))):
+                stamp = (old.get("sent_at") or old.get("created_at") or now_iso())[11:19].replace(":", "")
+                store.put("notifications", f"{doc_id}_{old.get('type') or '안내'}_{stamp}", {**old, "archived": True})
+            store.put("notifications", doc_id, doc)
             made.append(doc)
     return made
 
