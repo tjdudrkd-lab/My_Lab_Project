@@ -15,13 +15,71 @@ class PushCard extends StatefulWidget {
   State<PushCard> createState() => _PushCardState();
 }
 
-class _PushCardState extends State<PushCard> {
+class _PushCardState extends State<PushCard> with WidgetsBindingObserver {
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Push.refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 휴대폰 설정에서 허용하고 돌아오면 상태 다시 보기
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) Push.refresh();
+  }
+
+  /// 막혔을 때: 허용으로 바꾸는 방법 안내 → [허용했어요] 누르면 다시 확인하고 바로 켜기
+  Future<void> _showHelp() async {
+    final done = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('알림 허용하는 방법',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.ink)),
+        content: const SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _HelpStep(title: '크롬으로 열었을 때',
+                  text: '주소창 왼쪽 아이콘(자물쇠 모양) 누르기 → 권한 → 알림 → "허용"'),
+              _HelpStep(title: '홈 화면의 한걸음 아이콘으로 열었을 때',
+                  text: '아이콘을 길게 누르기 → 앱 정보(ⓘ) → 알림 → 켜기'),
+              _HelpStep(title: '삼성 인터넷으로 열었을 때',
+                  text: '아래 메뉴(≡) → 설정 → 사이트 및 다운로드 → 알림에서 한걸음 "허용"'),
+              _HelpStep(title: '아이폰 (홈 화면에 추가한 한걸음)',
+                  text: '설정 앱 → 알림 → 한걸음 → 알림 허용 켜기'),
+              _HelpStep(title: '컴퓨터 크롬',
+                  text: '주소창 왼쪽 아이콘 누르기 → 알림 → "허용"', last: true),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('닫기')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('허용했어요'),
+          ),
+        ],
+      ),
+    );
+    if (done != true || !mounted) return;
+    final s = await Push.refresh();
+    if (!mounted) return;
+    if (s == PushState.off) {
+      await _turnOn(); // 이제 허락돼 있으니 묻지 않고 바로 켜짐
+    } else if (s == PushState.blocked) {
+      showNote(context, '아직 막혀 있어요. 순서대로 "허용"으로 바꾼 뒤 다시 눌러 주세요. 안 되면 페이지를 새로고침해 주세요');
+    }
   }
 
   Future<void> _turnOn() async {
@@ -88,8 +146,20 @@ class _PushCardState extends State<PushCard> {
                   onPressed: _busy ? null : _turnOn,
                 ),
               )
+            else if (s == PushState.blocked)
+              SizedBox(
+                width: 112,
+                child: PillButton(
+                  label: '허용 방법',
+                  height: 40,
+                  fontSize: 15,
+                  background: AppColors.yellow,
+                  foreground: AppColors.ink,
+                  onPressed: _showHelp,
+                ),
+              )
             else
-              Tag.warn(s == PushState.blocked ? '막힘' : '안 됨'),
+              const Tag.warn('안 됨'),
           ],
         ),
         const SizedBox(height: 6),
@@ -130,8 +200,43 @@ class _PushCardState extends State<PushCard> {
                 onPressed: _busy ? null : _turnOn,
               ),
             ],
+            if (s == PushState.blocked) ...[
+              const SizedBox(height: 12),
+              PillButton(
+                label: '허용하는 방법 보기',
+                icon: Icons.help_outline,
+                height: 54,
+                fontSize: 16,
+                background: AppColors.yellow,
+                foreground: AppColors.ink,
+                onPressed: _showHelp,
+              ),
+            ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _HelpStep extends StatelessWidget {
+  final String title;
+  final String text;
+  final bool last;
+  const _HelpStep({required this.title, required this.text, this.last = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.navy)),
+          const SizedBox(height: 3),
+          Text(text,
+              style: const TextStyle(fontSize: 15, height: 1.45, fontWeight: FontWeight.w600, color: AppColors.ink)),
+        ],
       ),
     );
   }
