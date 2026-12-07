@@ -142,19 +142,21 @@ def receipt_check_clear(user_id: str, note: str = "", operator_id: str = "operat
 
 ---
 
-## 추가 (2026-12-07): 서버에서 탑승권·다음 예약 요청서 PDF 만들기
+## 추가 (2026-12-07): 서버에서 탑승권·다음 예약 요청서 PDF 만들기 — **D가 할 일 없음**
 
-**지금 상황**: `backend/Dockerfile`에 브라우저가 없어 `make_ticket_pdf()` / `make_next_visit_card()`가 PDF를 못 만들어요.
-그래서 서버는 `.html`을 돌려주고, 앱이 그 HTML을 휴대폰에서 열면 종이 크기(A5)로 고정된 페이지라 잘려 보였어요.
-- A가 한 것: HTML에 휴대폰 화면 맞춤 설정을 넣어, HTML로 열려도 한 장이 화면에 맞게 보여요 (PDF 모양은 그대로).
-- D에 부탁: 진짜 PDF가 나오게 Dockerfile `apt-get install` 줄에 **`chromium`** 하나만 추가해 주세요.
+**원인**: `backend/Dockerfile`에 브라우저가 없어 HTML → PDF 변환이 안 됐어요. 그래서 서버가 `.html`을 돌려주고,
+휴대폰에서 열면 종이 크기(A5)로 고정된 페이지라 잘려 보였어요.
 
-```dockerfile
-RUN apt-get update \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-kor fonts-noto-cjk chromium \
- && rm -rf /var/lib/apt/lists/*
-```
-- A 코드가 `chromium`을 자동으로 찾아 써요. 컨테이너가 root라 `--no-sandbox`, Docker의 작은 공유 메모리 대비 `--disable-dev-shm-usage`도 A 코드가 붙여요.
-- 이미지가 200~300MB 정도 커지고, PDF 한 장 만들 때 잠깐 메모리를 150~250MB 써요. Render 무료(512MB)에서도 보통 되지만,
-  안내물을 한꺼번에 많이 만들면 느릴 수 있어요.
-- 확인: 배포 뒤 탑승권 주소가 `.pdf`로 끝나면 성공이에요 (`.html`이면 아직 브라우저를 못 찾은 것).
+**A가 고친 것 (A 파일만, D 코드·Dockerfile 그대로)**
+- 브라우저가 없으면 A 코드가 **PDF를 직접 그려요** (`ai_reader/pdf_draw.py`, 파이썬 기본 기능만, 추가 설치 없음).
+  서버에 이미 깔린 한글 글꼴(`fonts-noto-cjk`)에서 글자 모양을 읽어 넣어요. 모양은 HTML 탑승권·요청서와 같아요.
+- 그래서 `make_ticket_pdf()` / `make_next_visit_card()`가 서버에서도 `ticket.pdf` / `card.pdf`를 돌려줘요.
+  `service.py`는 바꿀 것 없이 주소가 `.pdf`로 나가요 (백엔드 테스트 15개도 그대로 통과).
+- 파일은 30KB 안팎, 한 장 만드는 데 0.1초 정도. 크롬·안드로이드(pdfium)와 다른 PDF 보기 프로그램에서 확인했어요.
+- 한글 글꼴마저 없는 컴퓨터에서는 예전처럼 RuntimeError + `.html`만 남아요 (지금 service.py의 대비 코드 그대로 동작).
+- HTML에도 휴대폰 화면 맞춤 설정을 넣어 뒀어요 (혹시 HTML로 열릴 때).
+
+**선택 사항**
+- `chromium` 설치는 **필요 없어요** (예전에 부탁했던 것 취소). 이미지가 커지고 메모리도 많이 써서 안 넣는 게 나아요.
+- 서버 환경변수 `AI_PDF_ENGINE=draw`를 넣으면 브라우저를 찾는 과정을 건너뛰어 조금 더 빨라요 (안 넣어도 됨).
+- 확인: 배포 뒤 탑승권 주소가 `.pdf`로 끝나면 성공이에요.
