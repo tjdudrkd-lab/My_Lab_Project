@@ -11,6 +11,7 @@ import '../models/reservation.dart';
 import '../models/trip.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/logout_button.dart';
 import '../widgets/notification_bell.dart';
 import '../widgets/settings_button.dart';
 import '../widgets/timeline.dart';
@@ -355,7 +356,9 @@ class _ElderScreenState extends State<ElderScreen> {
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   NotificationBell(roles: ['elder']),
                   SizedBox(width: 8),
-                  SettingsButton(), // 로그아웃은 설정 맨 아래에만 (어르신이 잘못 눌러 로그인이 풀리지 않게)
+                  SettingsButton(),
+                  SizedBox(width: 8),
+                  LogoutButton(),
                 ]),
               ),
               children: body,

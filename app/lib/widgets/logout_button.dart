@@ -13,8 +13,7 @@ class LogoutButton extends StatelessWidget {
 
   const LogoutButton({super.key, this.compact = false});
 
-  /// 한 번 더 묻고 로그아웃 (설정 화면 맨 아래 버튼도 이걸 씀)
-  static Future<void> confirm(BuildContext context) async {
+  Future<void> _confirm(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -35,7 +34,7 @@ class LogoutButton extends StatelessWidget {
     if (compact) {
       return Tooltip(
         message: '로그아웃',
-        child: CircleButton(icon: Icons.logout, outlined: true, onTap: () => confirm(context)),
+        child: CircleButton(icon: Icons.logout, outlined: true, onTap: () => _confirm(context)),
       );
     }
     const shape = StadiumBorder(side: BorderSide(color: AppColors.line, width: 1.5));
@@ -44,7 +43,7 @@ class LogoutButton extends StatelessWidget {
       shape: shape,
       child: InkWell(
         customBorder: shape,
-        onTap: () => confirm(context),
+        onTap: () => _confirm(context),
         child: const Padding(
           padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
