@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
+import '../data/session.dart';
 import '../data/text_size.dart';
 import 'common.dart';
+import 'logout_button.dart';
 import 'push_card.dart';
 
-/// 오른쪽 위 설정(톱니바퀴). 누르면 아래에서 '글자 크기' 막대 5칸 + '휴대폰 알림' 켜기가 올라옴.
+/// 오른쪽 위 설정(톱니바퀴). 누르면 아래에서 '글자 크기' 막대 5칸 + '휴대폰 알림' 켜기 + 맨 아래 작은 로그아웃이 올라옴.
 /// 막대를 움직이면 앱 전체 글자가 바로 바뀌고, 기기에 저장돼요.
 class SettingsButton extends StatelessWidget {
   const SettingsButton({super.key});
@@ -86,6 +88,18 @@ class _SettingsSheet extends StatelessWidget {
               ),
               const Divider(height: 32, color: AppColors.line),
               const PushCard(compact: true),
+              // 로그아웃: 어르신 화면은 위에 버튼이 없어서(잘못 누르지 않게) 여기에만 있음. 한 번 더 물어봄
+              if (Session.loggedIn) ...[
+                const Divider(height: 32, color: AppColors.line),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () => LogoutButton.confirm(context),
+                    icon: const Icon(Icons.logout, size: 18, color: AppColors.sub),
+                    label: const Text('이 휴대폰에서 로그아웃',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.sub)),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
